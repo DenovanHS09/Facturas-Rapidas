@@ -613,7 +613,6 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var unit by remember(initial) { mutableStateOf(initial?.unit ?: "") }
     var price by remember(initial) { mutableStateOf(initial?.unitPrice ?: "0") }
-    var surchargePercent by remember(initial) { mutableStateOf(initial?.surchargePercent ?: "-1") }
     var validation by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo producto" else "Editar producto") },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -621,18 +620,13 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
             OutlinedTextField(name, { name = it; validation = null }, label = { Text("Descripción / producto *") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(unit, { unit = it }, label = { Text("Unidad de medida") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(price, { price = it; validation = null }, label = { Text("Precio unitario *") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(surchargePercent, { surchargePercent = it }, label = { Text("Recargo % (-1 = automático)") }, modifier = Modifier.fillMaxWidth())
             validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { Button(onClick = {
             val parsed = price.trim().replace(',', '.').toBigDecimalOrNull()
             if (name.isBlank()) validation = "La descripción del producto es obligatoria."
             else if (parsed == null || parsed.signum() < 0) validation = "Introduce un precio válido, igual o mayor que cero."
-            else {
-                val surcharge = surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()
-                if (surcharge == null || surcharge < BigDecimal("-1")) validation = "El recargo debe ser -1 (automático) o un porcentaje igual o mayor que cero."
-                else onSave(ProductEntity(initial?.id ?: UUID.randomUUID().toString(), code.trim(), name.trim(), unit.trim(), parsed.toPlainString(), surcharge.stripTrailingZeros().toPlainString()))
-            }
+            else onSave(ProductEntity(initial?.id ?: UUID.randomUUID().toString(), code.trim(), name.trim(), unit.trim(), parsed.toPlainString(), "-1"))
         }) { Text("Guardar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
