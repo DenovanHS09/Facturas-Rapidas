@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import com.empa.facturasrapidas.data.local.AppDatabase
+import com.empa.facturasrapidas.data.local.C3XlsxImporter
 import com.empa.facturasrapidas.data.local.ClientEntity
 import com.empa.facturasrapidas.data.local.DocumentDetails
 import com.empa.facturasrapidas.data.local.DocumentDraft
@@ -116,12 +117,53 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     val repository = remember(db) { DocumentRepository(db) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val c3Picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val imported = withContext(Dispatchers.IO) { C3XlsxImporter.read(context, uri) }
+                var created = 0
+                var skipped = 0
+                imported.forEach { item ->
+                    val reference = "C3 \${item.c3Number} · \${item.warehouse}".trim()
+                    if (db.invoiceDao().findByC3Reference(reference) != null) {
+                        skipped++
+                    } else {
+                        val client = clients.firstOrNull { it.name.trim().equals(item.clientName.trim(), ignoreCase = true) }
+                            ?: throw IllegalArgumentException("Registra primero el cliente '\${item.clientName}' para importar sus facturas.")
+                        val product = products.firstOrNull {
+                            (item.productCode.isNotBlank() && it.code.equals(item.productCode, ignoreCase = true)) ||
+                                it.name.equals(item.productName, ignoreCase = true)
+                        }
+                        repository.saveDocument(false, null, DocumentDraft(
+                            clientId = client.id,
+                            lines = listOf(DraftLine(
+                                productId = product?.id,
+                                description = item.productName,
+                                quantity = item.quantity,
+                                unitPrice = item.unitPrice,
+                                productCode = item.productCode,
+                                unit = item.unit.ifBlank { product?.unit.orEmpty() },
+                                warehouse = item.warehouse,
+                                surchargePercent = item.surchargePercent
+                            )),
+                            issueDate = item.issueDate,
+                            notes = item.comment,
+                            c3Reference = reference
+                        ))
+                        created++
+                    }
+                }
+                "Importación C3 terminada: $created factura(s) creada(s), $skipped ya existían."
+            }.onSuccess { notice = it }.onFailure { error = it.message ?: "No se pudo importar el archivo C3." }
+        }
+    }
     var section by remember { mutableStateOf("Inicio") }
     var editorOffer by remember { mutableStateOf(false) }
     var editorDetails by remember { mutableStateOf<DocumentDetails?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf<DocumentDetails?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
 
     fun openDetails(id: String, isOffer: Boolean) {
         scope.launch {
@@ -153,7 +195,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
         }
     ) { padding ->
         when (section) {
-            "Inicio" -> DashboardScreen(Modifier.padding(padding)) { section = it }
+            "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }) { section = it }
             "Facturas" -> DocumentList(
                 Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
                 clients, false, onOpen = { openDetails(it, false) }
@@ -241,6 +283,11 @@ private fun FacturasRapidasApp(db: AppDatabase) {
         )
     }
 
+    notice?.let {
+        AlertDialog(onDismissRequest = { notice = null }, title = { Text("Importación C3") }, text = { Text(it) },
+            confirmButton = { TextButton(onClick = { notice = null }) { Text("Aceptar") } })
+    }
+
     error?.let {
         AlertDialog(
             onDismissRequest = { error = null },
@@ -252,7 +299,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
 }
 
 @Composable
-private fun DashboardScreen(modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
+private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Unit, onOpen: (String) -> Unit) {
     val modules = listOf(
         Triple("Facturas", "Crear y consultar facturas", Icons.Default.ReceiptLong),
         Triple("Ofertas", "Preparar ofertas convertibles", Icons.Default.Description),
@@ -277,6 +324,13 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onOpen: (String) -> U
                     }
                 }
             }
+        }
+        item {
+            OutlinedButton(onClick = onImportC3, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Description, contentDescription = null)
+                Text("Importar facturas desde Excel C3")
+            }
+            Text("Cada hoja del libro se procesa como una factura independiente, conservando su bodega y recargo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
