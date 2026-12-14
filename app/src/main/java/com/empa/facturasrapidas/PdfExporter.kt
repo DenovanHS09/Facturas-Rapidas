@@ -243,7 +243,7 @@ private object SpanishAmountWords {
             val u = (number % 10).toInt()
             return if (u == 0) tens[t] else "${tens[t]} Y ${units[u]}"
         }
-        if (number == 100) return "CIEN"
+        if (number == 100L) return "CIEN"
         if (number < 1000) {
             val h = (number / 100).toInt()
             val rest = number % 100
