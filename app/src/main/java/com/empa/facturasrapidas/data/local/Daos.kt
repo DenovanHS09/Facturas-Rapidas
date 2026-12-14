@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
 }
 @Dao interface ProductDao {
  @Query("SELECT * FROM products ORDER BY name COLLATE NOCASE") fun observeAll(): Flow<List<ProductEntity>>
- @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(product: ProductEntity)
+ @Query("SELECT * FROM products WHERE id = :id LIMIT 1") suspend fun findById(id: String): ProductEntity?\n @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(product: ProductEntity)
  @Query("DELETE FROM products WHERE id = :id") suspend fun deleteById(id: String)
  @Query("SELECT COUNT(*) FROM document_lines WHERE productId = :id") suspend fun documentReferences(id: String): Int
 }
