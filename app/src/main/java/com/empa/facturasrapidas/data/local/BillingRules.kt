@@ -27,7 +27,7 @@ object BillingRules {
     fun amounts(lines: List<DocumentLineEntity>): Amounts {
         val subtotal = lines.fold(BigDecimal.ZERO) { acc, line -> acc.add(line.lineTotal.toBigDecimal()) }
         val surcharge = lines.fold(BigDecimal.ZERO) { acc, line -> acc.add(line.surchargeAmount.toBigDecimal()) }
-        return Amounts(money(subtotal), money(surcharge), money(subtotal.add(surcharge)))
+        return Amounts(subtotal.setScale(2, RoundingMode.HALF_UP), surcharge.setScale(2, RoundingMode.HALF_UP), subtotal.add(surcharge).setScale(2, RoundingMode.HALF_UP))
     }
 
     fun money(value: BigDecimal): String = value.setScale(2, RoundingMode.HALF_UP).toPlainString()
