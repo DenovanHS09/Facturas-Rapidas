@@ -7,7 +7,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 @Dao interface ClientDao {
- @Query("SELECT * FROM clients ORDER BY name COLLATE NOCASE") fun observeAll(): Flow<List<ClientEntity>>
+ @Query("SELECT * FROM clients ORDER BY name COLLATE NOCASE") fun observeAll(): Flow<List<ClientEntity>>\n @Query("SELECT * FROM clients WHERE id = :id LIMIT 1") suspend fun findById(id: String): ClientEntity?
  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(client: ClientEntity)
  @Query("DELETE FROM clients WHERE id = :id") suspend fun deleteById(id: String)
  @Query("SELECT COUNT(*) FROM invoices WHERE clientId = :id") suspend fun invoiceReferences(id: String): Int
