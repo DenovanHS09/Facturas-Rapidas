@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Compilación y pruebas unitarias
+    name: Compilación, firma predeterminada y pruebas
     runs-on: ubuntu-latest
     steps:
       - name: Descargar código
@@ -30,6 +30,9 @@ jobs:
 
       - name: Compilar APK debug
         run: gradle :app:assembleDebug
+
+      - name: Compilar APK release con firma Android predeterminada
+        run: gradle :app:assembleRelease
 
       - name: Ejecutar pruebas unitarias
         run: gradle :app:testDebugUnitTest
