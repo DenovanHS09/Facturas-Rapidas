@@ -535,7 +535,9 @@ private fun DocumentDetailDialog(
                 details.lines.forEach { line ->
                     Column {
                         Text(line.description, style = MaterialTheme.typography.bodyMedium)
-                        Text("${line.quantity} × ${line.unitPrice} = ${line.lineTotal}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${line.productCode} · ${line.quantity} ${line.unit} × ${line.unitPrice}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Recargo: ${line.surchargePercent}% (${line.surchargeAmount}) · Total línea: ${(line.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO).add(line.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)}")
+                        if (line.warehouse.isNotBlank()) Text("Bodega: ${line.warehouse}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Text("TOTAL: $total", style = MaterialTheme.typography.titleLarge)
