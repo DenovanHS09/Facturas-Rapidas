@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import com.empa.facturasrapidas.data.local.AppDatabase
 import com.empa.facturasrapidas.data.local.C3XlsxImporter
+import com.empa.facturasrapidas.data.local.DatabaseBackup
 import com.empa.facturasrapidas.data.local.ClientEntity
 import com.empa.facturasrapidas.data.local.DocumentDetails
 import com.empa.facturasrapidas.data.local.DocumentDraft
@@ -117,7 +118,17 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     val repository = remember(db) { DocumentRepository(db) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val c3Picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val backupSavePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { withContext(Dispatchers.IO) { DatabaseBackup.export(context, db, uri) } }
+                .onSuccess { notice = "Respaldo creado correctamente." }
+                .onFailure { error = it.message ?: "No se pudo crear el respaldo." }
+        }
+    }
+    val backupOpenPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreUri = uri
+    }
+        val c3Picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             runCatching {
                 val imported = withContext(Dispatchers.IO) { C3XlsxImporter.read(context, uri) }
@@ -164,6 +175,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     var details by remember { mutableStateOf<DocumentDetails?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
     fun openDetails(id: String, isOffer: Boolean) {
         scope.launch {
@@ -195,7 +207,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
         }
     ) { padding ->
         when (section) {
-            "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }) { section = it }
+            "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }, onBackup = { backupSavePicker.launch("Facturas-Rapidas-Respaldo.frbk") }, onRestore = { backupOpenPicker.launch(arrayOf("application/octet-stream", "application/x-sqlite3", "*/*")) }) { section = it }
             "Facturas" -> DocumentList(
                 Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
                 clients, false, onOpen = { openDetails(it, false) }
@@ -283,6 +295,28 @@ private fun FacturasRapidasApp(db: AppDatabase) {
         )
     }
 
+    restoreUri?.let { selectedUri ->
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text("Restaurar respaldo") },
+            text = { Text("Esta operación sustituirá los datos actuales por los del respaldo seleccionado. Antes de continuar, crea una copia del estado actual. ¿Deseas restaurarlo?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    restoreUri = null
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { DatabaseBackup.restore(context, db, selectedUri) } }
+                            .onSuccess {
+                                notice = "Respaldo restaurado correctamente. La aplicación actualizará sus datos."
+                                (context as? ComponentActivity)?.recreate()
+                            }
+                            .onFailure { error = it.message ?: "No se pudo restaurar el respaldo." }
+                    }
+                }) { Text("Restaurar") }
+            },
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Cancelar") } }
+        )
+    }
+
     notice?.let {
         AlertDialog(onDismissRequest = { notice = null }, title = { Text("Importación C3") }, text = { Text(it) },
             confirmButton = { TextButton(onClick = { notice = null }) { Text("Aceptar") } })
@@ -299,7 +333,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
 }
 
 @Composable
-private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Unit, onOpen: (String) -> Unit) {
+private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onOpen: (String) -> Unit) {
     val modules = listOf(
         Triple("Facturas", "Crear y consultar facturas", Icons.Default.ReceiptLong),
         Triple("Ofertas", "Preparar ofertas convertibles", Icons.Default.Description),
@@ -331,6 +365,10 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
                 Text("Importar facturas desde Excel C3")
             }
             Text("Cada hoja del libro se procesa como una factura independiente, conservando su bodega y recargo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            OutlinedButton(onClick = onBackup, modifier = Modifier.fillMaxWidth()) { Text("Crear copia de seguridad") }
+            OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth()) { Text("Restaurar copia de seguridad") }
         }
     }
 }
