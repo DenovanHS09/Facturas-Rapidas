@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT * FROM invoices ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<InvoiceEntity>>
  @Query("SELECT * FROM invoices WHERE id = :id LIMIT 1") suspend fun findById(id: String): InvoiceEntity?
  @Query("SELECT COUNT(*) FROM invoices") suspend fun count(): Int
+ @Query("SELECT * FROM invoices WHERE c3Reference = :reference LIMIT 1") suspend fun findByC3Reference(reference: String): InvoiceEntity?
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(invoice: InvoiceEntity)
  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(invoice: InvoiceEntity)
 }
