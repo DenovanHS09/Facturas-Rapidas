@@ -124,12 +124,12 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 var created = 0
                 var skipped = 0
                 imported.forEach { item ->
-                    val reference = "C3 \${item.c3Number} · \${item.warehouse}".trim()
+                    val reference = "C3 ${item.c3Number} · ${item.warehouse}".trim()
                     if (db.invoiceDao().findByC3Reference(reference) != null) {
                         skipped++
                     } else {
                         val client = clients.firstOrNull { it.name.trim().equals(item.clientName.trim(), ignoreCase = true) }
-                            ?: throw IllegalArgumentException("Registra primero el cliente '\${item.clientName}' para importar sus facturas.")
+                            ?: throw IllegalArgumentException("Registra primero el cliente '${item.clientName}' para importar sus facturas.")
                         val product = products.firstOrNull {
                             (item.productCode.isNotBlank() && it.code.equals(item.productCode, ignoreCase = true)) ||
                                 it.name.equals(item.productName, ignoreCase = true)
