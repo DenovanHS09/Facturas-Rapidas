@@ -1,6 +1,11 @@
 package com.empa.facturasrapidas
 
 import android.os.Bundle
+import android.content.Intent
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import android.print.PrintManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -105,6 +110,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     val products by db.productDao().observeAll().collectAsState(initial = emptyList())
     val companyProfile by db.companyProfileDao().observe().collectAsState(initial = null)
     val repository = remember(db) { DocumentRepository(db) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var section by remember { mutableStateOf("Inicio") }
     var editorOffer by remember { mutableStateOf(false) }
@@ -210,6 +216,22 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                             openDetails(invoiceId, false)
                         }
                         .onFailure { error = it.message ?: "No se pudo convertir la oferta" }
+                }
+            },
+            onPdfAction = { action ->
+                scope.launch {
+                    runCatching {
+                        val clientId = document.invoice?.clientId ?: document.offer?.clientId
+                        val client = clients.firstOrNull { it.id == clientId }
+                        val file = withContext(Dispatchers.IO) {
+                            PdfExporter.create(context, document, companyProfile, client)
+                        }
+                        when (action) {
+                            "preview" -> PdfExporter.preview(context, file)
+                            "share" -> PdfExporter.share(context, file)
+                            "print" -> PdfExporter.print(context, file)
+                        }
+                    }.onFailure { error = it.message ?: "No se pudo generar el PDF" }
                 }
             }
         )
@@ -406,7 +428,8 @@ private fun DocumentDetailDialog(
     clients: List<ClientEntity>,
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
-    onConvert: () -> Unit
+    onConvert: () -> Unit,
+    onPdfAction: (String) -> Unit
 ) {
     val invoice = details.invoice
     val offer = details.offer
@@ -439,10 +462,17 @@ private fun DocumentDetailDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
         dismissButton = {
-            Row {
-                if (offer?.convertedInvoiceId == null && offer != null) TextButton(onClick = onConvert) { Text("Convertir") }
-                if (offer?.convertedInvoiceId == null) TextButton(onClick = onEdit) { Text("Editar") }
-                else if (invoice != null) TextButton(onClick = onEdit) { Text("Editar") }
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                Row {
+                    TextButton(onClick = { onPdfAction("preview") }) { Text("Vista previa PDF") }
+                    TextButton(onClick = { onPdfAction("share") }) { Text("Compartir") }
+                    TextButton(onClick = { onPdfAction("print") }) { Text("Imprimir") }
+                }
+                Row {
+                    if (offer?.convertedInvoiceId == null && offer != null) TextButton(onClick = onConvert) { Text("Convertir") }
+                    if (offer?.convertedInvoiceId == null) TextButton(onClick = onEdit) { Text("Editar") }
+                    else if (invoice != null) TextButton(onClick = onEdit) { Text("Editar") }
+                }
             }
         }
     )
