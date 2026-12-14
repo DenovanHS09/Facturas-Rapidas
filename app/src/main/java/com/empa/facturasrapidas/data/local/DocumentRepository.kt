@@ -14,7 +14,11 @@ data class DraftLine(
     val productId: String? = null,
     val description: String,
     val quantity: String,
-    val unitPrice: String
+    val unitPrice: String,
+    val productCode: String = "",
+    val unit: String = "",
+    val surchargePercent: String = "-1",
+    val warehouse: String = ""
 )
 
 data class DocumentDraft(
@@ -24,7 +28,11 @@ data class DocumentDraft(
     val dueDate: String = "",
     val validUntil: String = "",
     val notes: String = "",
-    val paymentTerms: String = ""
+    val paymentTerms: String = "",
+    val paymentMethod: String = "",
+    val operation: String = "",
+    val contract: String = "",
+    val c3Reference: String = ""
 )
 
 data class DocumentDetails(
@@ -36,7 +44,7 @@ data class DocumentDetails(
 )
 
 class DocumentRepository(private val db: AppDatabase) {
-    private fun money(value: BigDecimal) = value.setScale(2, RoundingMode.HALF_UP).toPlainString()
+    private fun money(value: BigDecimal) = BillingRules.money(value)
 
     suspend fun createDocument(isOffer: Boolean, clientId: String?, description: String, quantityText: String, priceText: String, notes: String): String =
         saveDocument(isOffer, null, DocumentDraft(clientId, listOf(DraftLine(description = description, quantity = quantityText, unitPrice = priceText)), notes = notes))
@@ -52,27 +60,56 @@ class DocumentRepository(private val db: AppDatabase) {
         }
         val id = documentId ?: UUID.randomUUID().toString()
         val type = if (isOffer) "OFERTA" else "FACTURA"
+        val client = draft.clientId?.let { db.clientDao().findById(it) }
         val normalizedLines = draft.lines.map { line ->
-            val quantity = line.quantity.toBigDecimalOrNull() ?: throw IllegalArgumentException("Cantidad no válida")
-            val price = line.unitPrice.toBigDecimalOrNull() ?: throw IllegalArgumentException("Precio no válido")
+            val quantity = line.quantity.trim().replace(',', '.').toBigDecimalOrNull()
+                ?: throw IllegalArgumentException("Cantidad no válida")
+            val price = line.unitPrice.trim().replace(',', '.').toBigDecimalOrNull()
+                ?: throw IllegalArgumentException("Precio no válido")
             require(quantity > BigDecimal.ZERO) { "La cantidad debe ser mayor que cero" }
             require(price >= BigDecimal.ZERO) { "El precio no puede ser negativo" }
             require(line.description.isNotBlank()) { "La descripción es obligatoria" }
-            val total = quantity.multiply(price).setScale(2, RoundingMode.HALF_UP)
-            DocumentLineEntity(UUID.randomUUID().toString(), id, type, line.productId, line.description.trim(),
-                quantity.stripTrailingZeros().toPlainString(), money(price), money(total))
+            val base = quantity.multiply(price).setScale(2, RoundingMode.HALF_UP)
+            val product = line.productId?.let { db.productDao().findById(it) }
+            val explicitPercent = line.surchargePercent.replace(',', '.').toBigDecimalOrNull()
+            val percent = if (explicitPercent != null && explicitPercent >= BigDecimal.ZERO) explicitPercent
+                else BillingRules.surchargePercent(client, product ?: ProductEntity(
+                    id = "", code = line.productCode, name = line.description, unit = line.unit,
+                    unitPrice = line.unitPrice, surchargePercent = "-1"
+                ))
+            val surcharge = base.multiply(percent).divide(BigDecimal("100"), 2, RoundingMode.HALF_UP)
+            DocumentLineEntity(
+                id = UUID.randomUUID().toString(), documentId = id, documentType = type,
+                productId = line.productId, description = line.description.trim(),
+                quantity = quantity.stripTrailingZeros().toPlainString(), unitPrice = money(price),
+                lineTotal = money(base), productCode = line.productCode.ifBlank { product?.code.orEmpty() },
+                unit = line.unit.ifBlank { product?.unit.orEmpty() }, surchargePercent = percent.stripTrailingZeros().toPlainString(),
+                surchargeAmount = money(surcharge), warehouse = line.warehouse.trim()
+            )
         }
-        val total = normalizedLines.fold(BigDecimal.ZERO) { sum, line -> sum.add(line.lineTotal.toBigDecimal()) }
+        val amounts = BillingRules.amounts(normalizedLines)
         val number = existingInvoice?.number ?: existingOffer?.number ?: if (isOffer)
             "OF-" + (db.offerDao().count() + 1).toString().padStart(6, '0')
         else "FA-" + (db.invoiceDao().count() + 1).toString().padStart(6, '0')
 
         if (isOffer) {
-            db.offerDao().save(OfferEntity(id, number, draft.clientId, draft.issueDate, draft.validUntil,
-                existingOffer?.status ?: "BORRADOR", money(total), existingOffer?.convertedInvoiceId, draft.notes, draft.paymentTerms))
+            db.offerDao().save(OfferEntity(
+                id = id, number = number, clientId = draft.clientId, issueDate = draft.issueDate,
+                validUntil = draft.validUntil, status = existingOffer?.status ?: "BORRADOR",
+                total = amounts.total.toPlainString(), convertedInvoiceId = existingOffer?.convertedInvoiceId,
+                notes = draft.notes, paymentTerms = draft.paymentTerms, subtotal = amounts.subtotal.toPlainString(),
+                surchargeTotal = amounts.surcharge.toPlainString(), paymentMethod = draft.paymentMethod,
+                operation = draft.operation, contract = draft.contract
+            ))
         } else {
-            db.invoiceDao().save(InvoiceEntity(id, number, draft.clientId, draft.issueDate,
-                existingInvoice?.status ?: "BORRADOR", money(total), money(total), draft.notes, draft.dueDate, draft.paymentTerms))
+            db.invoiceDao().save(InvoiceEntity(
+                id = id, number = number, clientId = draft.clientId, issueDate = draft.issueDate,
+                status = existingInvoice?.status ?: "BORRADOR", subtotal = amounts.subtotal.toPlainString(),
+                total = amounts.total.toPlainString(), notes = draft.notes, dueDate = draft.dueDate,
+                paymentTerms = draft.paymentTerms, surchargeTotal = amounts.surcharge.toPlainString(),
+                paymentMethod = draft.paymentMethod, operation = draft.operation,
+                contract = draft.contract, c3Reference = draft.c3Reference
+            ))
         }
         db.documentLineDao().deleteForDocument(id, type)
         db.documentLineDao().insertAll(normalizedLines)
@@ -96,8 +133,13 @@ class DocumentRepository(private val db: AppDatabase) {
         val id = UUID.randomUUID().toString()
         val number = "FA-" + (db.invoiceDao().count() + 1).toString().padStart(6, '0')
         val lines = db.documentLineDao().getForDocument(offerId, "OFERTA")
-        db.invoiceDao().insert(InvoiceEntity(id, number, offer.clientId, currentDate(), subtotal = offer.total,
-            total = offer.total, notes = "Generada desde la oferta " + offer.number, paymentTerms = offer.paymentTerms))
+        db.invoiceDao().insert(InvoiceEntity(
+            id = id, number = number, clientId = offer.clientId, issueDate = currentDate(),
+            subtotal = offer.subtotal, total = offer.total, surchargeTotal = offer.surchargeTotal,
+            notes = "Generada desde la oferta " + offer.number, paymentTerms = offer.paymentTerms,
+            paymentMethod = offer.paymentMethod, operation = offer.operation, contract = offer.contract,
+            totalInWords = offer.totalInWords
+        ))
         if (lines.isNotEmpty()) db.documentLineDao().insertAll(lines.map {
             it.copy(id = UUID.randomUUID().toString(), documentId = id, documentType = "FACTURA")
         })
