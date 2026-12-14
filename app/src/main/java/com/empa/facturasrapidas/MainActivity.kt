@@ -639,10 +639,20 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
     var legalName by remember(profile) { mutableStateOf(profile.legalName) }
     var address by remember(profile) { mutableStateOf(profile.address) }
     var ministry by remember(profile) { mutableStateOf(profile.ministry) }
+    var companyCode by remember(profile) { mutableStateOf(profile.companyCode) }
+    var unitName by remember(profile) { mutableStateOf(profile.unitName) }
+    var nit by remember(profile) { mutableStateOf(profile.nit) }
+    var bankPayee by remember(profile) { mutableStateOf(profile.bankPayee) }
+    var bankAccount by remember(profile) { mutableStateOf(profile.bankAccount) }
+    var bankBranch by remember(profile) { mutableStateOf(profile.bankBranch) }
     var phone by remember(profile) { mutableStateOf(profile.phone) }
     var email by remember(profile) { mutableStateOf(profile.email) }
     var footer by remember(profile) { mutableStateOf(profile.footer) }
+    var preparedBy by remember(profile) { mutableStateOf(profile.preparedBy) }
+    var preparedByRole by remember(profile) { mutableStateOf(profile.preparedByRole) }
     var logoUri by remember(profile) { mutableStateOf(profile.logoUri) }
+    var signatureUri by remember(profile) { mutableStateOf(profile.signatureUri) }
+    var stampUri by remember(profile) { mutableStateOf(profile.stampUri) }
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -652,20 +662,33 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
     Column(modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Perfil de empresa", style = MaterialTheme.typography.titleLarge)
         Text("Estos datos se utilizarán como encabezado y pie de los documentos PDF.")
-        OutlinedTextField(legalName, { legalName = it }, label = { Text("Nombre legal / entidad") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(ministry, { ministry = it }, label = { Text("Organismo / MINCIN / UEB") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(ministry, { ministry = it }, label = { Text("Organismo (MINCIN)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(legalName, { legalName = it }, label = { Text("Empresa") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(companyCode, { companyCode = it }, label = { Text("Código de empresa") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(unitName, { unitName = it }, label = { Text("UEB / Unidad") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(address, { address = it }, label = { Text("Dirección") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(nit, { nit = it }, label = { Text("NIT") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(bankPayee, { bankPayee = it }, label = { Text("Beneficiario bancario") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text("Cuenta bancaria") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(bankBranch, { bankBranch = it }, label = { Text("Sucursal bancaria") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(phone, { phone = it }, label = { Text("Teléfono") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(email, { email = it }, label = { Text("Correo electrónico") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(footer, { footer = it }, label = { Text("Pie de documento / información adicional") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+        OutlinedTextField(preparedBy, { preparedBy = it }, label = { Text("Realizada por") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(preparedByRole, { preparedByRole = it }, label = { Text("Cargo del responsable") }, modifier = Modifier.fillMaxWidth())
         OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (logoUri == null) "Seleccionar logotipo" else "Cambiar logotipo") }
+        Text("La firma y el cuño se incorporarán al PDF cuando se seleccionen imágenes para ellos.")
         if (logoUri != null) {
             Text("Logotipo seleccionado: ${logoUri!!.substringAfterLast('/').take(48)}")
             TextButton(onClick = { logoUri = null }) { Text("Quitar logotipo") }
         }
-        Button(onClick = { onSave(com.empa.facturasrapidas.data.local.CompanyProfileEntity(
+        Button(onClick = { onSave(profile.copy(
             legalName = legalName.trim(), address = address.trim(), ministry = ministry.trim(),
-            phone = phone.trim(), email = email.trim(), footer = footer.trim(), logoUri = logoUri
+            companyCode = companyCode.trim(), unitName = unitName.trim(), nit = nit.trim(),
+            bankPayee = bankPayee.trim(), bankAccount = bankAccount.trim(), bankBranch = bankBranch.trim(),
+            phone = phone.trim(), email = email.trim(), footer = footer.trim(), logoUri = logoUri,
+            preparedBy = preparedBy.trim(), preparedByRole = preparedByRole.trim(),
+            signatureUri = signatureUri, stampUri = stampUri
         )) }, modifier = Modifier.fillMaxWidth()) { Text("Guardar perfil") }
     }
 }
