@@ -3,95 +3,237 @@ package com.empa.facturasrapidas
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.room.Room
+import com.empa.facturasrapidas.data.local.AppDatabase
+import com.empa.facturasrapidas.data.local.ClientEntity
+import com.empa.facturasrapidas.data.local.DocumentDetails
+import com.empa.facturasrapidas.data.local.DocumentDraft
+import com.empa.facturasrapidas.data.local.DocumentRepository
+import com.empa.facturasrapidas.data.local.DraftLine
+import com.empa.facturasrapidas.data.local.ProductEntity
 import com.empa.facturasrapidas.ui.theme.FacturasRapidasTheme
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.util.UUID
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val database = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "facturas-rapidas.db")
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+            .build()
         setContent {
             FacturasRapidasTheme {
-                DashboardScreen()
+                FacturasRapidasApp(database)
             }
         }
     }
 }
 
-private data class DashboardAction(
-    val title: String,
-    val description: String,
-    val icon: ImageVector
+private data class DocumentRow(val id: String, val number: String, val total: String, val clientId: String?, val date: String, val status: String)
+
+private data class LineForm(
+    val id: String = UUID.randomUUID().toString(),
+    val productId: String? = null,
+    val description: String = "",
+    val quantity: String = "1",
+    val unitPrice: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DashboardScreen() {
-    val actions = listOf(
-        DashboardAction("Facturas", "Crear y consultar facturas", Icons.Default.ReceiptLong),
-        DashboardAction("Ofertas", "Preparar ofertas comerciales", Icons.Default.Description),
-        DashboardAction("Clientes", "Directorio de clientes", Icons.Default.People),
-        DashboardAction("Productos", "Catálogo y códigos de productos", Icons.Default.Inventory2),
-        DashboardAction("Empresa", "Datos y logotipo institucional", Icons.Default.Business)
-    )
+private fun FacturasRapidasApp(db: AppDatabase) {
+    val invoices by db.invoiceDao().observeAll().collectAsState(initial = emptyList())
+    val offers by db.offerDao().observeAll().collectAsState(initial = emptyList())
+    val clients by db.clientDao().observeAll().collectAsState(initial = emptyList())
+    val products by db.productDao().observeAll().collectAsState(initial = emptyList())
+    val repository = remember(db) { DocumentRepository(db) }
+    val scope = rememberCoroutineScope()
+    var section by remember { mutableStateOf("Inicio") }
+    var editorOffer by remember { mutableStateOf(false) }
+    var editorDetails by remember { mutableStateOf<DocumentDetails?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf<DocumentDetails?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun openDetails(id: String, isOffer: Boolean) {
+        scope.launch {
+            runCatching { repository.getDetails(id, isOffer) }
+                .onSuccess { details = it }
+                .onFailure { error = it.message ?: "No se pudo abrir el documento" }
+        }
+    }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Facturas Rápidas") }) }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-        ) {
-            Text("Facturación, sin complicaciones", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Herramientas para agilizar el trabajo diario.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        topBar = {
+            TopAppBar(
+                title = { Text(section) },
+                navigationIcon = {
+                    if (section != "Inicio") IconButton(onClick = { section = "Inicio" }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                    }
+                }
             )
-            Spacer(Modifier.height(20.dp))
-            Text("Módulos", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(10.dp))
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(actions) { action ->
-                    DashboardCard(action)
+        },
+        floatingActionButton = {
+            if (section == "Facturas" || section == "Ofertas") {
+                FloatingActionButton(onClick = {
+                    editorOffer = section == "Ofertas"
+                    editorDetails = null
+                    showEditor = true
+                }) { Icon(Icons.Default.Add, contentDescription = "Nuevo documento") }
+            }
+        }
+    ) { padding ->
+        when (section) {
+            "Inicio" -> DashboardScreen(Modifier.padding(padding)) { section = it }
+            "Facturas" -> DocumentList(
+                Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
+                clients, false, onOpen = { openDetails(it, false) }
+            )
+            "Ofertas" -> DocumentList(
+                Modifier.padding(padding), offers.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
+                clients, true, onOpen = { openDetails(it, true) }
+            )
+            "Clientes" -> SimpleCatalogScreen(Modifier.padding(padding), "Clientes", clients.map { it.name })
+            "Productos" -> SimpleCatalogScreen(Modifier.padding(padding), "Productos", products.map { "${it.code} · ${it.name} · ${it.unitPrice}" })
+            "Empresa" -> SimpleCatalogScreen(Modifier.padding(padding), "Perfil de empresa", listOf("Los datos de empresa se configurarán en el siguiente bloque."))
+        }
+    }
+
+    if (showEditor) {
+        DocumentEditor(
+            isOffer = editorOffer,
+            initial = editorDetails,
+            clients = clients,
+            products = products,
+            onDismiss = { showEditor = false },
+            onSave = { draft ->
+                scope.launch {
+                    runCatching { repository.saveDocument(editorOffer, editorDetails?.id, draft) }
+                        .onSuccess {
+                            showEditor = false
+                            editorDetails = null
+                            openDetails(it, editorOffer)
+                        }
+                        .onFailure { error = it.message ?: "No se pudo guardar el documento" }
+                }
+            }
+        )
+    }
+
+    details?.let { document ->
+        DocumentDetailDialog(
+            details = document,
+            clients = clients,
+            onDismiss = { details = null },
+            onEdit = {
+                editorOffer = document.type == "OFERTA"
+                editorDetails = document
+                details = null
+                showEditor = true
+            },
+            onConvert = {
+                scope.launch {
+                    runCatching { repository.convertOffer(document.id) }
+                        .onSuccess { invoiceId ->
+                            details = null
+                            section = "Facturas"
+                            openDetails(invoiceId, false)
+                        }
+                        .onFailure { error = it.message ?: "No se pudo convertir la oferta" }
+                }
+            }
+        )
+    }
+
+    error?.let {
+        AlertDialog(
+            onDismissRequest = { error = null },
+            title = { Text("No se pudo completar") },
+            text = { Text(it) },
+            confirmButton = { TextButton(onClick = { error = null }) { Text("Aceptar") } }
+        )
+    }
+}
+
+@Composable
+private fun DashboardScreen(modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
+    val modules = listOf(
+        Triple("Facturas", "Crear y consultar facturas", Icons.Default.ReceiptLong),
+        Triple("Ofertas", "Preparar ofertas convertibles", Icons.Default.Description),
+        Triple("Clientes", "Directorio de clientes", Icons.Default.People),
+        Triple("Productos", "Catálogo de productos", Icons.Default.Inventory2),
+        Triple("Empresa", "Datos institucionales", Icons.Default.Business)
+    )
+    LazyColumn(modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Spacer(Modifier.height(8.dp))
+            Text("Facturación, sin complicaciones", style = MaterialTheme.typography.headlineSmall)
+            Text("Herramientas para agilizar el trabajo diario.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+        }
+        items(modules) { item ->
+            Card(Modifier.fillMaxWidth().clickable { onOpen(item.first) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Row(Modifier.padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Icon(item.third, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Column {
+                        Text(item.first, style = MaterialTheme.typography.titleMedium)
+                        Text(item.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -99,30 +241,194 @@ private fun DashboardScreen() {
 }
 
 @Composable
-private fun DashboardCard(action: DashboardAction) {
-    Card(
-        modifier = Modifier.height(142.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Icon(
-                imageVector = action.icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Column {
-                Text(action.title, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    action.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+private fun DocumentList(
+    modifier: Modifier,
+    documents: List<DocumentRow>,
+    clients: List<ClientEntity>,
+    isOffer: Boolean,
+    onOpen: (String) -> Unit
+) {
+    if (documents.isEmpty()) {
+        Column(modifier.fillMaxSize().padding(24.dp)) {
+            Text(if (isOffer) "Todavía no hay ofertas" else "Todavía no hay facturas", style = MaterialTheme.typography.titleMedium)
+            Text("Pulsa + para crear el primer documento.")
+        }
+    } else {
+        LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(documents) { document ->
+                Card(Modifier.fillMaxWidth().clickable { onOpen(document.id) }) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(document.number, style = MaterialTheme.typography.titleMedium)
+                        Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
+                        Text("Fecha: ${document.date} · ${document.status}")
+                        Text("Total: ${document.total}", style = MaterialTheme.typography.bodyLarge)
+                        Text("Toca para ver detalles", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun SimpleCatalogScreen(modifier: Modifier, title: String, values: List<String>) {
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        values.forEach { Text(it) }
+        Text("La gestión completa de este catálogo se incorporará en el bloque correspondiente.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DocumentEditor(
+    isOffer: Boolean,
+    initial: DocumentDetails?,
+    clients: List<ClientEntity>,
+    products: List<ProductEntity>,
+    onDismiss: () -> Unit,
+    onSave: (DocumentDraft) -> Unit
+) {
+    val initialHeader = initial?.invoice
+    val initialOffer = initial?.offer
+    val lines = remember(initial) {
+        mutableStateListOf<LineForm>().apply {
+            initial?.lines?.forEach { add(LineForm(it.id, it.productId, it.description, it.quantity, it.unitPrice)) }
+            if (isEmpty()) add(LineForm())
+        }
+    }
+    var clientId by remember(initial) { mutableStateOf(initialHeader?.clientId ?: initialOffer?.clientId) }
+    var issueDate by remember(initial) { mutableStateOf(initialHeader?.issueDate ?: initialOffer?.issueDate ?: SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())) }
+    var dueDate by remember(initial) { mutableStateOf(initialHeader?.dueDate ?: "") }
+    var validUntil by remember(initial) { mutableStateOf(initialOffer?.validUntil ?: "") }
+    var notes by remember(initial) { mutableStateOf(initialHeader?.notes ?: initialOffer?.notes ?: "") }
+    var paymentTerms by remember(initial) { mutableStateOf(initialHeader?.paymentTerms ?: initialOffer?.paymentTerms ?: "") }
+    var clientMenu by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) if (isOffer) "Nueva oferta" else "Nueva factura" else "Editar ${if (isOffer) "oferta" else "factura"}") },
+        text = {
+            Column(Modifier.fillMaxWidth().height(520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box {
+                    OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente (opcional)")
+                    }
+                    DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
+                        DropdownMenuItem(text = { Text("Sin cliente") }, onClick = { clientId = null; clientMenu = false })
+                        clients.forEach { client ->
+                            DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false })
+                        }
+                    }
+                }
+                OutlinedTextField(issueDate, { issueDate = it }, label = { Text("Fecha de emisión (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (isOffer) {
+                    OutlinedTextField(validUntil, { validUntil = it }, label = { Text("Válida hasta (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    OutlinedTextField(dueDate, { dueDate = it }, label = { Text("Fecha de vencimiento (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                }
+                Text("Conceptos", style = MaterialTheme.typography.titleMedium)
+                lines.forEachIndexed { index, line ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Concepto ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                            var productMenu by remember(line.id) { mutableStateOf(false) }
+                            if (products.isNotEmpty()) {
+                                Box {
+                                    TextButton(onClick = { productMenu = true }) { Text("Elegir del catálogo") }
+                                    DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
+                                        products.forEach { product ->
+                                            DropdownMenuItem(text = { Text("${product.code} · ${product.name}") }, onClick = {
+                                                lines[index] = line.copy(productId = product.id, description = product.name, unitPrice = product.unitPrice)
+                                                productMenu = false
+                                            })
+                                        }
+                                    }
+                                }
+                            }
+                            OutlinedTextField(line.description, { lines[index] = line.copy(description = it) }, label = { Text("Descripción") }, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(line.quantity, { lines[index] = line.copy(quantity = it) }, label = { Text("Cantidad") }, modifier = Modifier.weight(1f), singleLine = true)
+                                OutlinedTextField(line.unitPrice, { lines[index] = line.copy(unitPrice = it) }, label = { Text("Precio unitario") }, modifier = Modifier.weight(1f), singleLine = true)
+                            }
+                            Text("Importe: ${lineTotal(line.quantity, line.unitPrice)}")
+                            if (lines.size > 1) TextButton(onClick = { lines.removeAt(index) }) { Text("Eliminar concepto") }
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { lines.add(LineForm()) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Text("Agregar concepto")
+                }
+                Text("Total: ${lines.map { lineTotal(it.quantity, it.unitPrice).toBigDecimalOrNull() ?: BigDecimal.ZERO }.fold(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP)}", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(paymentTerms, { paymentTerms = it }, label = { Text("Condiciones de pago") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(notes, { notes = it }, label = { Text(if (isOffer) "Observaciones" else "Notas") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                onSave(DocumentDraft(
+                    clientId = clientId,
+                    lines = lines.map { DraftLine(it.productId, it.description, it.quantity, it.unitPrice) },
+                    issueDate = issueDate.trim(),
+                    dueDate = dueDate.trim(),
+                    validUntil = validUntil.trim(),
+                    notes = notes.trim(),
+                    paymentTerms = paymentTerms.trim()
+                ))
+            }) { Text("Guardar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
+}
+
+internal fun lineTotal(quantity: String, price: String): String = runCatching {
+    quantity.toBigDecimal().multiply(price.toBigDecimal()).setScale(2, RoundingMode.HALF_UP).toPlainString()
+}.getOrDefault("0.00")
+
+@Composable
+private fun DocumentDetailDialog(
+    details: DocumentDetails,
+    clients: List<ClientEntity>,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onConvert: () -> Unit
+) {
+    val invoice = details.invoice
+    val offer = details.offer
+    val number = invoice?.number ?: offer?.number.orEmpty()
+    val clientId = invoice?.clientId ?: offer?.clientId
+    val total = invoice?.total ?: offer?.total.orEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(number) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
+                Text("Fecha: ${invoice?.issueDate ?: offer?.issueDate.orEmpty()}")
+                Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
+                if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${invoice.dueDate}")
+                if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${offer.validUntil}")
+                Text("Conceptos", style = MaterialTheme.typography.titleMedium)
+                details.lines.forEach { line ->
+                    Column {
+                        Text(line.description, style = MaterialTheme.typography.bodyMedium)
+                        Text("${line.quantity} × ${line.unitPrice} = ${line.lineTotal}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Text("TOTAL: $total", style = MaterialTheme.typography.titleLarge)
+                val notes = invoice?.notes ?: offer?.notes.orEmpty()
+                val terms = invoice?.paymentTerms ?: offer?.paymentTerms.orEmpty()
+                if (terms.isNotBlank()) Text("Condiciones: $terms")
+                if (notes.isNotBlank()) Text("Observaciones: $notes")
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+        dismissButton = {
+            Row {
+                if (offer?.convertedInvoiceId == null && offer != null) TextButton(onClick = onConvert) { Text("Convertir") }
+                if (offer?.convertedInvoiceId == null) TextButton(onClick = onEdit) { Text("Editar") }
+                else if (invoice != null) TextButton(onClick = onEdit) { Text("Editar") }
+            }
+        }
+    )
 }
