@@ -13,27 +13,23 @@ Aplicación Android ligera para agilizar el trabajo diario de facturación de la
 
 ## Tecnología
 
-- Kotlin y Jetpack Compose (interfaz Android).
-- Room sobre SQLite (persistencia local).
+- Kotlin y Jetpack Compose.
+- Room sobre SQLite.
 - Material 3.
-- Gradle y GitHub Actions para validación continua.
+- Gradle y GitHub Actions.
 
-La arquitectura separa presentación, datos y dominio para facilitar pruebas y mantenimiento. No depende de ContaMovil ni pretende convertirse en un sistema contable general.
-
-## Estado
-
-Etapa inicial: estructura Android y cimientos técnicos. Las operaciones completas de facturación, conversión de ofertas y exportación PDF se implementarán en los siguientes bloques.
+La arquitectura separa presentación, datos y dominio. No depende de ContaMovil ni pretende convertirse en un sistema contable general.
 
 ## Compilar
 
-Se requiere JDK 17 y Android SDK con API 35. Con Gradle 8.9 instalado:
+Se requiere JDK 17 y Android SDK con API 35. Con Gradle 8.9:
 
 ```bash
 gradle :app:assembleDebug
 gradle :app:testDebugUnitTest
 ```
 
-## Alcance funcional previsto
+## Alcance funcional
 
 1. Perfil de empresa.
 2. Clientes y catálogo de productos.
@@ -41,25 +37,23 @@ gradle :app:testDebugUnitTest
 4. Facturas: creación, edición, consulta y numeración.
 5. PDF: plantilla institucional, vista previa, impresión y compartir.
 
-Los manuales de Versat Facturación servirán como referencia funcional cuando estén disponibles; no se copiará código propietario.
+Los manuales de Versat Facturación servirán como referencia funcional; no se copiará código propietario.
 
-## APK Release firmado para actualizaciones
+## APK Release con firma fija pública
 
-El identificador de aplicación permanece como `com.empa.facturasrapidas`. Para instalar una versión nueva encima de otra, todas las versiones deben estar firmadas con el mismo certificado. La firma se genera una sola vez en GitHub Actions y se reutiliza en las compilaciones posteriores.
+El identificador Android es `com.empa.facturasrapidas`. El repositorio incluye un keystore fijo en `signing/facturas-release.jks.base64`. GitHub Actions lo reutiliza para que las APK Release sucesivas mantengan el mismo certificado y puedan actualizar instalaciones anteriores.
 
-### Preparar la firma (solo la primera vez)
+### Configuración única
 
-1. Abre [los secretos de Actions](https://github.com/DenovanHS09/Facturas-Rapidas/settings/secrets/actions).
-2. Crea un secreto llamado `FACTURAS_KEY_PASSWORD` con una contraseña robusta de al menos 16 caracteres. Guárdala en un lugar seguro: no se puede recuperar desde GitHub.
-3. Entra en **Actions → Preparar firma Android → Run workflow** y ejecuta el flujo.
-4. Cuando termine, descarga el artefacto `firma-android-cifrada`. Dentro encontrarás `ANDROID_KEYSTORE_BASE64.txt`.
-5. Abre ese archivo y copia todo su contenido. Regresa a los secretos de Actions y crea `ANDROID_KEYSTORE_BASE64` con ese texto.
-6. Conserva la contraseña `FACTURAS_KEY_PASSWORD`. No vuelvas a ejecutar **Preparar firma Android** una vez creada la firma.
+1. Abre [Variables de Actions](https://github.com/DenovanHS09/Facturas-Rapidas/settings/variables/actions).
+2. Crea una variable de repositorio llamada `FACTURAS_KEY_PASSWORD` con la contraseña del keystore.
+3. No hacen falta secretos de firma ni JDK instalado en tu teléfono.
+4. Ejecuta **Actions → APK Release → Run workflow**.
 
-El artefacto contiene únicamente el keystore cifrado con la contraseña guardada como secreto. Aun así, descárgalo y configura el secreto cuanto antes: el artefacto se elimina automáticamente al cabo de un día.
+El flujo restaura el keystore, verifica el alias `facturasrapidas` y compila `assembleRelease`. La APK queda como artefacto durante 30 días. Al publicar una etiqueta `v*`, también se adjunta a la GitHub Release.
 
-### Compilar una APK firmada
+### Advertencia
 
-Cuando existan los dos secretos (`FACTURAS_KEY_PASSWORD` y `ANDROID_KEYSTORE_BASE64`), ejecuta **Actions → APK Release → Run workflow** o publica una etiqueta `v*`. GitHub compilará y publicará la APK firmada como artefacto.
+Esta firma es pública y de desarrollo, no una firma privada de producción. Cualquier persona con acceso al repositorio puede obtener el keystore y la variable pública, y firmar otra APK con el mismo certificado. No reutilices esta firma en otras aplicaciones. No regeneres el keystore: cambiar el certificado impedirá actualizar instalaciones firmadas con el anterior.
 
-**Importante:** no pierdas la contraseña ni el secreto Base64. Si se pierde la clave original, no se podrán instalar actualizaciones sobre las versiones firmadas con ella. Nunca publiques la contraseña ni el contenido Base64 en incidencias, comentarios o chats.
+Huella SHA-256 del certificado: `6E:D8:D0:A9:5B:1C:A0:1F:BA:02:00:B4:56:D9:89:E5:11:D8:85:CC:FC:4C:FB:A6:91:6A:DA:52:51:4B:A2:8A`.
