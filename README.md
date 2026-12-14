@@ -33,7 +33,8 @@ El workflow **APK Release** se ejecuta manualmente desde Actions o al publicar u
 1. Perfil de empresa.
 2. Clientes y catálogo de productos.
 3. Ofertas: creación, edición, consulta y conversión.
-4. Facturas: creación, edición, consulta y numeración.
-5. PDF: plantilla institucional, vista previa, impresión y compartir.
+4. Facturas: creación, edición, consulta y numeración; recargo independiente por concepto y observaciones generales.
+5. PDF: plantilla institucional, vista previa, impresión y compartir; detalle del recargo por línea.
+6. Importación de libros Excel C3: cada hoja se convierte en una factura independiente por bodega, con fecha, producto, cantidad, precio, recargo y comentario; se evita repetir una referencia C3 ya importada.
 
-Los manuales de Versat Facturación servirán como referencia funcional; no se copiará código propietario.
+La importación se ha contrastado con los libros C3 de ejemplo disponibles (hojas con campos Fecha, C3, Cuenta, Cliente, Producto, Código, Precio Unitario, Bodega, Cantidad y Comentario, así como el formato Campo/Valor). Los manuales de Versat Facturación servirán como referencia funcional; no se copiará código propietario.\n\n**Pendiente:** implementar y probar el respaldo/restauración integral de la base de datos y validar la importación en el teléfono con los libros C3 reales de trabajo.
