@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   release:
-    name: Compilar APK release con firma fija
+    name: Compilar APK release con firma Android predeterminada
     runs-on: ubuntu-latest
     steps:
       - name: Descargar código
@@ -25,23 +25,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Restaurar y verificar firma fija
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ vars.FACTURAS_KEY_PASSWORD }}
-          ANDROID_KEY_ALIAS: facturasrapidas
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Falta la variable pública FACTURAS_KEY_PASSWORD en Settings > Secrets and variables > Actions > Variables" && exit 1)
-          test -s signing/facturas-release.jks.base64
-          mkdir -p "$RUNNER_TEMP/facturas-signing"
-          base64 --decode signing/facturas-release.jks.base64 > "$RUNNER_TEMP/facturas-signing/facturas-release.jks"
-          keytool -list -keystore "$RUNNER_TEMP/facturas-signing/facturas-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/facturas-signing/facturas-release.jks" >> "$GITHUB_ENV"
-          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-      - name: Compilar APK release firmada
+      - name: Compilar APK release
         run: gradle :app:assembleRelease
       - name: Publicar APK como artefacto
         uses: actions/upload-artifact@v4
