@@ -12,6 +12,7 @@ data class ImportedC3Invoice(
     val c3Number: String,
     val issueDate: String,
     val clientName: String,
+    val accountCode: String,
     val productName: String,
     val productCode: String,
     val unit: String,
@@ -59,17 +60,22 @@ object C3XlsxImporter {
                 val labelPercent = Regex("RECARGO\\s*([0-9]+(?:[.,][0-9]+)?)\\s*%").find(label)?.groupValues?.get(1)
                 labelPercent ?: value.replace("%", "").replace(',', '.').takeIf { it.toBigDecimalOrNull() != null } ?: "0"
             } ?: "0"
+            val quantityEntry = fields.entries.firstOrNull { it.key.startsWith("CANTIDAD") }
+            val inferredUnit = quantityEntry?.key?.substringAfter("(")?.substringBefore(")")?.takeIf { it.isNotBlank() }.orEmpty()
+            val warehouse = listOf(fields["BODEGA"], fields["NOMBRE BODEGA"], fields["ZONA"]?.let { "Zona $it" }).filter { !it.isNullOrBlank() }.joinToString(" · ")
+            val comment = listOf(fields["COMENTARIO"], fields["OBSERVACIÓN"], fields["OBSERVACION"]).filter { !it.isNullOrBlank() }.distinct().joinToString("\\n")
             ImportedC3Invoice(
-                c3Number = fields["C3"].orEmpty(),
+                c3Number = fields["C3"].orEmpty().ifBlank { fields["FACTURA"].orEmpty() },
                 issueDate = normalizeDate(fields["FECHA"].orEmpty()),
                 clientName = fields["CLIENTE"].orEmpty(),
+                accountCode = fields["CUENTA"].orEmpty(),
                 productName = product,
                 productCode = fields["CÓDIGO"] ?: fields["CODIGO"].orEmpty(),
-                unit = fields["UM"].orEmpty(),
-                quantity = fields["CANTIDAD"].orEmpty(),
+                unit = fields["UM"].orEmpty().ifBlank { inferredUnit },
+                quantity = quantityEntry?.value.orEmpty(),
                 unitPrice = fields["PRECIO UNITARIO"] ?: fields["PRECIO"].orEmpty(),
-                warehouse = fields["BODEGA"].orEmpty(),
-                comment = fields["COMENTARIO"] ?: fields["OBSERVACIÓN"] ?: fields["OBSERVACION"].orEmpty(),
+                warehouse = warehouse,
+                comment = comment,
                 surchargePercent = surcharge
             )
         }
