@@ -1,0 +1,49 @@
+package com.empa.facturasrapidas.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao interface ClientDao {
+ @Query("SELECT * FROM clients ORDER BY name COLLATE NOCASE") fun observeAll(): Flow<List<ClientEntity>>
+ @Query("SELECT * FROM clients WHERE id = :id LIMIT 1") suspend fun findById(id: String): ClientEntity?
+ @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(client: ClientEntity)
+ @Query("DELETE FROM clients WHERE id = :id") suspend fun deleteById(id: String)
+ @Query("SELECT COUNT(*) FROM invoices WHERE clientId = :id") suspend fun invoiceReferences(id: String): Int
+ @Query("SELECT COUNT(*) FROM offers WHERE clientId = :id") suspend fun offerReferences(id: String): Int
+}
+@Dao interface ProductDao {
+ @Query("SELECT * FROM products ORDER BY name COLLATE NOCASE") fun observeAll(): Flow<List<ProductEntity>>
+ @Query("SELECT * FROM products WHERE id = :id LIMIT 1") suspend fun findById(id: String): ProductEntity?
+ @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(product: ProductEntity)
+ @Query("DELETE FROM products WHERE id = :id") suspend fun deleteById(id: String)
+ @Query("SELECT COUNT(*) FROM document_lines WHERE productId = :id") suspend fun documentReferences(id: String): Int
+}
+@Dao interface InvoiceDao {
+ @Query("SELECT * FROM invoices ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<InvoiceEntity>>
+ @Query("SELECT * FROM invoices WHERE id = :id LIMIT 1") suspend fun findById(id: String): InvoiceEntity?
+ @Query("SELECT COUNT(*) FROM invoices") suspend fun count(): Int
+ @Query("SELECT * FROM invoices WHERE c3Reference = :reference LIMIT 1") suspend fun findByC3Reference(reference: String): InvoiceEntity?
+ @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(invoice: InvoiceEntity)
+ @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(invoice: InvoiceEntity)
+}
+@Dao interface OfferDao {
+ @Query("SELECT * FROM offers ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<OfferEntity>>
+ @Query("SELECT * FROM offers WHERE id = :id LIMIT 1") suspend fun findById(id: String): OfferEntity?
+ @Query("SELECT COUNT(*) FROM offers") suspend fun count(): Int
+ @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(offer: OfferEntity)
+ @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(offer: OfferEntity)
+ @Query("UPDATE offers SET status = 'CONVERTIDA', convertedInvoiceId = :invoiceId WHERE id = :offerId AND convertedInvoiceId IS NULL") suspend fun markConverted(offerId: String, invoiceId: String): Int
+}
+@Dao interface DocumentLineDao {
+ @Query("SELECT * FROM document_lines WHERE documentId = :documentId AND documentType = :documentType ORDER BY rowid") fun observeForDocument(documentId: String, documentType: String): Flow<List<DocumentLineEntity>>
+ @Query("SELECT * FROM document_lines WHERE documentId = :documentId AND documentType = :documentType ORDER BY rowid") suspend fun getForDocument(documentId: String, documentType: String): List<DocumentLineEntity>
+ @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertAll(lines: List<DocumentLineEntity>)
+ @Query("DELETE FROM document_lines WHERE documentId = :documentId AND documentType = :documentType") suspend fun deleteForDocument(documentId: String, documentType: String)
+}
+@Dao interface CompanyProfileDao {
+ @Query("SELECT * FROM company_profile WHERE id = 1 LIMIT 1") fun observe(): Flow<CompanyProfileEntity?>
+ @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(profile: CompanyProfileEntity)
+}

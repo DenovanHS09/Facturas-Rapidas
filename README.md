@@ -1,0 +1,41 @@
+# Facturas Rápidas
+
+Aplicación Android ligera para agilizar el trabajo diario de facturación de la EMPA. El proyecto se limita a facturas, ofertas, clientes, productos y datos de la empresa.
+
+## Tecnología
+
+- Kotlin y Jetpack Compose.
+- Room sobre SQLite.
+- Material 3.
+- Gradle y GitHub Actions.
+- Funcionamiento local sin conexión.
+
+## Compilar
+
+Se requiere JDK 17 y Android SDK con API 35. Con Gradle 8.9:
+
+```bash
+gradle :app:assembleDebug
+gradle :app:assembleRelease
+gradle :app:testDebugUnitTest
+```
+
+## APK y firma
+
+Los workflows de GitHub Actions compilan tanto la APK Debug como la APK Release usando la firma de depuración predeterminada que Android Gradle Plugin genera automáticamente. No se necesita configurar contraseñas, secretos, variables, archivos de keystore ni instalar JDK en el teléfono.
+
+El workflow **APK Release** se ejecuta manualmente desde Actions o al publicar una etiqueta `v*`. La APK se publica como artefacto descargable durante 30 días; con una etiqueta también se adjunta a GitHub Release.
+
+**Importante:** GitHub Actions utiliza runners efímeros. La firma debug predeterminada puede regenerarse en cada ejecución, por lo que una APK Release nueva podría no instalarse como actualización encima de una compilación anterior. Si Android informa que la firma no coincide, desinstala la versión anterior antes de instalar la nueva; esto puede borrar los datos locales de la aplicación. Exporta o respalda los datos antes de hacerlo.
+
+## Alcance funcional
+
+1. Perfil de empresa.
+2. Clientes y catálogo de productos.
+3. Ofertas: creación, edición, consulta y conversión.
+4. Facturas: creación, edición, consulta y numeración; recargo independiente por concepto y observaciones generales.
+5. PDF: plantilla institucional, vista previa, impresión y compartir; detalle del recargo por línea.
+6. Importación de libros Excel C3: cada hoja se convierte en una factura independiente por bodega, con fecha, producto, cantidad, precio, recargo y comentario; se evita repetir una referencia C3 ya importada.
+7. Respaldo y restauración de la base SQLite, con comprobación de integridad antes de sustituir los datos.
+
+La importación se ha contrastado con los libros C3 de ejemplo disponibles (hojas con campos Fecha, C3, Cuenta, Cliente, Producto, Código, Precio Unitario, Bodega, Cantidad y Comentario, así como el formato Campo/Valor). Los manuales de Versat Facturación servirán como referencia funcional; no se copiará código propietario.\n\n**Pendiente de validación física:** probar la importación y la separación por bodega en el teléfono con libros C3 actuales; verificar respaldo/restauración en el dispositivo y comprobar el acceso a imágenes de empresa (logotipo, firma y cuño), cuyas referencias de origen no se copian dentro del respaldo SQLite.
