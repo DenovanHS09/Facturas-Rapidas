@@ -161,6 +161,17 @@ object PdfExporter {
         text("Cargo: ______________  CI: _____________", LEFT, y, small)
         text("Firma: ______________  Fecha: __________", 310f, y, small); y += 15f
         text("Firma: ______________  Fecha: __________", LEFT, y, small)
+        fun drawProfileImage(uriText: String?, bounds: Rect) {
+            if (uriText.isNullOrBlank()) return
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()?.let { bitmap ->
+                canvas?.drawBitmap(bitmap, null, bounds, normal)
+                bitmap.recycle()
+            }
+        }
+        drawProfileImage(company?.signatureUri, Rect(45, 735, 155, 780))
+        drawProfileImage(company?.stampUri, Rect(170, 720, 245, 795))
         company?.footer?.takeIf { it.isNotBlank() }?.let { text(it, LEFT, 820f, small) }
         finishPage()
         FileOutputStream(file).use { document.writeTo(it) }
