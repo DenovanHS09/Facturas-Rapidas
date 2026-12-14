@@ -12,129 +12,165 @@ import android.os.ParcelFileDescriptor
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
-import android.print.PageRange
 import android.print.PrintManager
+import android.print.PageRange
 import androidx.core.content.FileProvider
 import com.empa.facturasrapidas.data.local.ClientEntity
 import com.empa.facturasrapidas.data.local.CompanyProfileEntity
 import com.empa.facturasrapidas.data.local.DocumentDetails
 import java.io.File
-import java.io.FileOutputStream
 import java.io.FileInputStream
-import java.io.FileOutputStream as StreamOutput
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.io.FileOutputStream
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.Locale
 
 object PdfExporter {
+    private const val PAGE_WIDTH = 595
+    private const val PAGE_HEIGHT = 842
+    private const val LEFT = 34f
+    private const val RIGHT = 561f
+
     fun create(context: Context, details: DocumentDetails, company: CompanyProfileEntity?, client: ClientEntity?): File {
         val invoice = details.invoice
         val offer = details.offer
-        val number = invoice?.number ?: offer?.number.orEmpty()
         val isOffer = offer != null
+        val number = invoice?.number ?: offer?.number.orEmpty()
         val file = File(context.cacheDir, "documentos").apply { mkdirs() }
             .let { File(it, "${number.replace(Regex("[^A-Za-z0-9_-]"), "_")}.pdf") }
         val document = PdfDocument()
-        val pageWidth = 595
-        val pageHeight = 842
-        val left = 42f
-        val right = 553f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 10f }
-        val bold = Paint(paint).apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-        val title = Paint(bold).apply { textSize = 20f }
-        val muted = Paint(paint).apply { color = android.graphics.Color.DKGRAY; textSize = 9f }
+        val normal = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 8.5f }
+        val bold = Paint(normal).apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+        val small = Paint(normal).apply { textSize = 7.5f }
+        val title = Paint(bold).apply { textSize = 17f }
         var pageNumber = 0
         var page: PdfDocument.Page? = null
         var canvas: android.graphics.Canvas? = null
         var y = 0f
+
+        fun text(value: String, x: Float, baseline: Float, paint: Paint = normal) {
+            canvas?.drawText(value.take(100), x, baseline, paint)
+        }
+        fun line(yLine: Float) { canvas?.drawLine(LEFT, yLine, RIGHT, yLine, normal) }
         fun startPage() {
             pageNumber++
-            page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+            page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create())
             canvas = page!!.canvas
-            y = 46f
-            if (pageNumber == 1) {
-                company?.logoUri?.let { uriText ->
-                    runCatching {
-                        context.contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it) }
-                    }.getOrNull()?.let { bitmap ->
-                        val dest = Rect(470, 38, 550, 105)
-                        canvas!!.drawBitmap(bitmap, null, dest, paint)
-                        bitmap.recycle()
-                    }
-                }
-                val companyName = company?.legalName?.takeIf { it.isNotBlank() } ?: "Datos de la empresa no configurados"
-                canvas!!.drawText(companyName.take(75), left, y, bold); y += 16f
-                company?.ministry?.takeIf { it.isNotBlank() }?.let { canvas!!.drawText(it.take(85), left, y, muted); y += 13f }
-                company?.address?.takeIf { it.isNotBlank() }?.let { canvas!!.drawText(it.take(90), left, y, muted); y += 13f }
-                val contact = listOfNotNull(company?.phone?.takeIf { it.isNotBlank() }, company?.email?.takeIf { it.isNotBlank() }).joinToString(" · ")
-                if (contact.isNotBlank()) { canvas!!.drawText(contact.take(95), left, y, muted); y += 18f }
-                canvas!!.drawLine(left, y, right, y, paint); y += 28f
-                canvas!!.drawText(if (isOffer) "OFERTA" else "FACTURA", left, y, title)
-                canvas!!.drawText(number, 390f, y, bold); y += 25f
-                canvas!!.drawText("Fecha de emisión: ${invoice?.issueDate ?: offer?.issueDate.orEmpty()}", left, y, paint); y += 17f
-                val due = invoice?.dueDate?.takeIf { it.isNotBlank() } ?: offer?.validUntil?.takeIf { it.isNotBlank() }
-                due?.let { canvas!!.drawText(if (isOffer) "Válida hasta: $it" else "Vencimiento: $it", left, y, paint); y += 17f }
-                canvas!!.drawText("CLIENTE", left, y, bold); y += 16f
-                canvas!!.drawText((client?.name ?: "No asignado").take(90), left, y, paint); y += 14f
-                client?.taxCode?.takeIf { it.isNotBlank() }?.let { canvas!!.drawText("Identificación: $it".take(90), left, y, muted); y += 13f }
-                client?.address?.takeIf { it.isNotBlank() }?.let { canvas!!.drawText(it.take(90), left, y, muted); y += 13f }
-                y += 12f
-                canvas!!.drawLine(left, y, right, y, paint); y += 19f
-                canvas!!.drawText("CONCEPTO", left, y, bold)
-                canvas!!.drawText("CANT.", 350f, y, bold)
-                canvas!!.drawText("PRECIO", 410f, y, bold)
-                canvas!!.drawText("IMPORTE", 490f, y, bold)
-                y += 10f
-                canvas!!.drawLine(left, y, right, y, paint); y += 18f
+            y = 30f
+            val logo = company?.logoUri
+            if (logo != null) runCatching {
+                context.contentResolver.openInputStream(Uri.parse(logo))?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()?.let { bitmap ->
+                canvas!!.drawBitmap(bitmap, null, Rect(475, 22, 555, 82), normal)
+                bitmap.recycle()
             }
+            text("Organismo: ${company?.ministry?.ifBlank { "MINCIN" } ?: "MINCIN"}", LEFT, y, bold); y += 13f
+            val companyLine = listOf(company?.companyCode, company?.legalName).filter { !it.isNullOrBlank() }.joinToString("  ")
+            if (companyLine.isNotBlank()) { text("Empresa: $companyLine", LEFT, y, bold); y += 13f }
+            if (!company?.unitName.isNullOrBlank()) { text(company!!.unitName, LEFT, y, bold); y += 12f }
+            if (!company?.address.isNullOrBlank()) { text("Dirección: ${company!!.address}", LEFT, y, small); y += 12f }
+            y += 4f
+            line(y); y += 23f
+            text(if (isOffer) "OFERTA" else "FACTURA", 395f, y, title)
+            text("Número: $number", 395f, y + 17f, bold)
+            text("Fecha emisión: ${invoice?.issueDate ?: offer?.issueDate.orEmpty()}", LEFT, y, bold)
+            y += 30f
+            text("NIT: ${company?.nit.orEmpty()}    Contrato: ${invoice?.contract ?: offer?.contract.orEmpty()}", LEFT, y, normal); y += 15f
+            text("Código cliente: —    Cliente: ${client?.name ?: "VENTA SIN CLIENTE"}", LEFT, y, bold); y += 13f
+            text("Dirección: ${client?.address.orEmpty()}", LEFT, y, small); y += 12f
+            text("NIT: ${client?.taxCode.orEmpty()}    Número Ins. RCC: ${client?.registrationNumber.orEmpty()}", LEFT, y, small); y += 12f
+            text("Cuenta bancaria: ${client?.bankAccount.orEmpty()}", LEFT, y, small); y += 12f
+            text("Forma de Pago: ${invoice?.paymentMethod?.ifBlank { client?.paymentMethod.orEmpty() } ?: client?.paymentMethod.orEmpty()}    Operación: ${invoice?.operation?.ifBlank { client?.operation.orEmpty() } ?: client?.operation.orEmpty()}", LEFT, y, normal); y += 15f
+            line(y); y += 16f
+            text("Código", LEFT, y, bold)
+            text("Descripción", 105f, y, bold)
+            text("UM", 328f, y, bold)
+            text("Cantidad", 355f, y, bold)
+            text("Precio", 427f, y, bold)
+            text("Importe", 500f, y, bold)
+            y += 8f; line(y); y += 14f
         }
         fun finishPage() { page?.let { document.finishPage(it) }; page = null; canvas = null }
+        fun nextPage() { finishPage(); startPage() }
+
         startPage()
-        details.lines.forEach { line ->
-            if (y > 755f) { finishPage(); startPage() }
-            val desc = line.description
-            val chunks = desc.chunked(58).ifEmpty { listOf("") }
-            chunks.forEachIndexed { index, chunk ->
-                if (y > 755f) { finishPage(); startPage() }
-                canvas!!.drawText(chunk, left, y, paint)
-                if (index == 0) {
-                    canvas!!.drawText(line.quantity.take(10), 350f, y, paint)
-                    canvas!!.drawText(line.unitPrice.take(12), 410f, y, paint)
-                    canvas!!.drawText(line.lineTotal.take(12), 490f, y, paint)
-                }
-                y += 14f
+        details.lines.forEach { item ->
+            val descriptionWords = item.description.split(Regex("\\s+"))
+            val wrapped = mutableListOf<String>()
+            var current = ""
+            descriptionWords.forEach { word ->
+                val candidate = if (current.isEmpty()) word else "$current $word"
+                if (normal.measureText(candidate) > 205f && current.isNotEmpty()) { wrapped.add(current); current = word }
+                else current = candidate
             }
-            y += 5f
+            if (current.isNotEmpty()) wrapped.add(current)
+            val rowHeight = maxOf(15f, wrapped.size * 11f)
+            if (y + rowHeight > 690f) nextPage()
+            wrapped.forEachIndexed { index, part ->
+                text(if (index == 0) item.productCode else "", LEFT, y, small)
+                text(part, 105f, y, normal)
+                if (index == 0) {
+                    text(item.unit, 328f, y)
+                    text(item.quantity, 355f, y)
+                    text(item.unitPrice, 427f, y)
+                    text(item.lineTotal, 500f, y)
+                }
+                y += 11f
+            }
+            y += 4f
         }
-        if (y > 700f) { finishPage(); startPage() }
-        y += 18f
-        canvas!!.drawLine(left, y, right, y, paint); y += 24f
-        canvas!!.drawText("TOTAL", 410f, y, bold)
-        canvas!!.drawText(invoice?.total ?: offer?.total.orEmpty(), 490f, y, bold)
-        y += 28f
-        val terms = invoice?.paymentTerms ?: offer?.paymentTerms.orEmpty()
-        if (terms.isNotBlank()) { canvas!!.drawText("Condiciones: ${terms.take(100)}", left, y, paint); y += 18f }
+        if (y > 675f) nextPage()
+        y += 8f; line(y); y += 17f
+        val subtotal = invoice?.subtotal ?: offer?.subtotal ?: details.lines.sumOf { it.lineTotal.toBigDecimal() }.toString()
+        val surcharge = invoice?.surchargeTotal ?: offer?.surchargeTotal ?: details.lines.sumOf { it.surchargeAmount.toBigDecimal() }.toString()
+        val total = invoice?.total ?: offer?.total.orEmpty()
+        text("Subtotal productos", 390f, y, normal); text(money(subtotal), 500f, y, normal); y += 14f
+        text("Subtotal", 390f, y, normal); text(money(subtotal), 500f, y, normal); y += 14f
+        text("Rec./Desc.", 390f, y, normal); text(money(surcharge), 500f, y, normal); y += 17f
+        text("Total Factura CUP", 390f, y, bold); text(money(total), 500f, y, bold); y += 22f
+        val words = SpanishAmountWords.cup(total)
+        text("Total en CUP: $words", LEFT, y, bold); y += 22f
+        val bank = listOf(company?.bankPayee, company?.bankAccount?.let { "Cuenta: $it" }, company?.bankBranch?.let { "Sucursal: $it" })
+            .filter { !it.isNullOrBlank() }.joinToString("  ")
+        if (bank.isNotBlank()) { text("Páguese CUP a $bank", LEFT, y, small); y += 22f }
         val notes = invoice?.notes ?: offer?.notes.orEmpty()
         if (notes.isNotBlank()) {
-            canvas!!.drawText("Observaciones:", left, y, bold); y += 15f
-            notes.chunked(85).forEach { chunk ->
-                if (y > 770f) { finishPage(); startPage() }
-                canvas!!.drawText(chunk, left, y, paint); y += 14f
+            text("Comentario / Observaciones:", LEFT, y, bold); y += 12f
+            notes.split(Regex("(?<=\\n)")).forEach { paragraph ->
+                paragraph.chunked(90).forEach { part ->
+                    if (y > 760f) nextPage()
+                    text(part, LEFT, y, small); y += 11f
+                }
             }
+            y += 8f
         }
-        company?.footer?.takeIf { it.isNotBlank() }?.let {
-            if (y > 770f) { finishPage(); startPage() }
-            y += 18f
-            it.chunked(90).forEach { chunk ->
-                if (y > 780f) { finishPage(); startPage() }
-                canvas!!.drawText(chunk, left, y, muted); y += 13f
-            }
-        }
+        if (y > 710f) nextPage()
+        text("Realizada por: ${company?.preparedBy.orEmpty()}", LEFT, y, bold)
+        text("Transportado por:", 225f, y, bold)
+        text("Contabilizada por:", 410f, y, bold); y += 13f
+        text(company?.preparedByRole.orEmpty(), LEFT, y, small)
+        text("________________________", 225f, y, small)
+        text("________________________", 410f, y, small); y += 23f
+        text("Firma: __________________  Fecha: __________", LEFT, y, small)
+        text("CH: __________  Lic: __________", 225f, y, small)
+        text("Firma: __________  Fecha: ______", 410f, y, small); y += 35f
+        text("Recibido por: __________________________", LEFT, y, bold)
+        text("Entregada por: __________________________", 310f, y, bold); y += 17f
+        text("Nombre: _______________________________", LEFT, y, small)
+        text("Nombre: _______________________________", 310f, y, small); y += 15f
+        text("Cargo: ______________  CI: _____________", LEFT, y, small)
+        text("Firma: ______________  Fecha: __________", 310f, y, small); y += 15f
+        text("Firma: ______________  Fecha: __________", LEFT, y, small)
+        company?.footer?.takeIf { it.isNotBlank() }?.let { text(it, LEFT, 820f, small) }
         finishPage()
         FileOutputStream(file).use { document.writeTo(it) }
         document.close()
         return file
     }
+
+    private fun money(value: String): String = runCatching {
+        BigDecimal(value).setScale(2, RoundingMode.HALF_UP).toPlainString()
+    }.getOrDefault("0.00")
 
     private fun uri(context: Context, file: File) =
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -142,14 +178,14 @@ object PdfExporter {
     fun preview(context: Context, file: File) {
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri(context, file), "application/pdf")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(intent, "Vista previa del documento PDF").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(intent, "Vista previa de factura PDF").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     fun share(context: Context, file: File) {
         val intent = Intent(Intent.ACTION_SEND).setType("application/pdf")
             .putExtra(Intent.EXTRA_STREAM, uri(context, file))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(intent, "Compartir documento PDF").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(intent, "Compartir factura PDF").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     fun print(context: Context, file: File) {
@@ -166,5 +202,44 @@ object PdfExporter {
                 } catch (error: Exception) { callback.onWriteFailed(error.message) }
             }
         }, PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300)).setMinMargins(PrintAttributes.Margins.NO_MARGINS).build())
+    }
+}
+
+private object SpanishAmountWords {
+    private val units = listOf("CERO","UNO","DOS","TRES","CUATRO","CINCO","SEIS","SIETE","OCHO","NUEVE","DIEZ","ONCE","DOCE","TRECE","CATORCE","QUINCE","DIECISÉIS","DIECISIETE","DIECIOCHO","DIECINUEVE","VEINTE","VEINTIUNO","VEINTIDÓS","VEINTITRÉS","VEINTICUATRO","VEINTICINCO","VEINTISÉIS","VEINTISIETE","VEINTIOCHO","VEINTINUEVE")
+    private val tens = listOf("","","VEINTE","TREINTA","CUARENTA","CINCUENTA","SESENTA","SETENTA","OCHENTA","NOVENTA")
+    private val hundreds = listOf("","CIENTO","DOSCIENTOS","TRESCIENTOS","CUATROCIENTOS","QUINIENTOS","SEISCIENTOS","SETECIENTOS","OCHOCIENTOS","NOVECIENTOS")
+
+    fun cup(value: String): String {
+        val amount = BigDecimal(value).setScale(2, RoundingMode.HALF_UP)
+        val integer = amount.toLong()
+        val cents = amount.remainder(BigDecimal.ONE).movePointRight(2).abs().toInt()
+        return "${words(integer)} PESOS CON ${cents.toString().padStart(2, '0')}/100"
+    }
+
+    private fun words(number: Long): String {
+        if (number < 0) return "MENOS " + words(-number)
+        if (number < 30) return units[number.toInt()]
+        if (number < 100) {
+            val t = (number / 10).toInt()
+            val u = (number % 10).toInt()
+            return if (u == 0) tens[t] else "${tens[t]} Y ${units[u]}"
+        }
+        if (number == 100) return "CIEN"
+        if (number < 1000) {
+            val h = (number / 100).toInt()
+            val rest = number % 100
+            return listOf(hundreds[h], if (rest > 0) words(rest) else "").filter { it.isNotBlank() }.joinToString(" ")
+        }
+        if (number < 1_000_000) {
+            val thousands = number / 1000
+            val rest = number % 1000
+            val head = if (thousands == 1L) "MIL" else "${words(thousands)} MIL"
+            return listOf(head, if (rest > 0) words(rest) else "").filter { it.isNotBlank() }.joinToString(" ")
+        }
+        val millions = number / 1_000_000
+        val rest = number % 1_000_000
+        val head = if (millions == 1L) "UN MILLÓN" else "${words(millions)} MILLONES"
+        return listOf(head, if (rest > 0) words(rest) else "").filter { it.isNotBlank() }.joinToString(" ")
     }
 }
