@@ -98,7 +98,11 @@ private data class LineForm(
     val productId: String? = null,
     val description: String = "",
     val quantity: String = "1",
-    val unitPrice: String = ""
+    val unitPrice: String = "",
+    val productCode: String = "",
+    val unit: String = "",
+    val surchargePercent: String = "-1",
+    val warehouse: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -339,6 +343,10 @@ private fun DocumentEditor(
     var validUntil by remember(initial) { mutableStateOf(initialOffer?.validUntil ?: "") }
     var notes by remember(initial) { mutableStateOf(initialHeader?.notes ?: initialOffer?.notes ?: "") }
     var paymentTerms by remember(initial) { mutableStateOf(initialHeader?.paymentTerms ?: initialOffer?.paymentTerms ?: "") }
+    var paymentMethod by remember(initial) { mutableStateOf(initialHeader?.paymentMethod ?: initialOffer?.paymentMethod ?: "") }
+    var operation by remember(initial) { mutableStateOf(initialHeader?.operation ?: initialOffer?.operation ?: "MAYORISTA") }
+    var contract by remember(initial) { mutableStateOf(initialHeader?.contract ?: initialOffer?.contract ?: "") }
+    var c3Reference by remember(initial) { mutableStateOf(initialHeader?.c3Reference ?: "") }
     var clientMenu by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -375,19 +383,25 @@ private fun DocumentEditor(
                                     DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
                                         products.forEach { product ->
                                             DropdownMenuItem(text = { Text("${product.code} · ${product.name}") }, onClick = {
-                                                lines[index] = line.copy(productId = product.id, description = product.name, unitPrice = product.unitPrice)
+                                                lines[index] = line.copy(productId = product.id, description = product.name, unitPrice = product.unitPrice, productCode = product.code, unit = product.unit, surchargePercent = product.surchargePercent)
                                                 productMenu = false
                                             })
                                         }
                                     }
                                 }
                             }
+                            OutlinedTextField(line.productCode, { lines[index] = line.copy(productCode = it) }, label = { Text("Código") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             OutlinedTextField(line.description, { lines[index] = line.copy(description = it) }, label = { Text("Descripción") }, modifier = Modifier.fillMaxWidth())
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(line.quantity, { lines[index] = line.copy(quantity = it) }, label = { Text("Cantidad") }, modifier = Modifier.weight(1f), singleLine = true)
                                 OutlinedTextField(line.unitPrice, { lines[index] = line.copy(unitPrice = it) }, label = { Text("Precio unitario") }, modifier = Modifier.weight(1f), singleLine = true)
                             }
-                            Text("Importe: ${lineTotal(line.quantity, line.unitPrice)}")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(line.unit, { lines[index] = line.copy(unit = it) }, label = { Text("UM") }, modifier = Modifier.weight(1f), singleLine = true)
+                                OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text("Recargo % (-1 auto)") }, modifier = Modifier.weight(1f), singleLine = true)
+                            }
+                            OutlinedTextField(line.warehouse, { lines[index] = line.copy(warehouse = it) }, label = { Text("Bodega (opcional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            Text("Importe base: ${lineTotal(line.quantity, line.unitPrice)}")
                             if (lines.size > 1) TextButton(onClick = { lines.removeAt(index) }) { Text("Eliminar concepto") }
                         }
                     }
@@ -397,6 +411,10 @@ private fun DocumentEditor(
                     Text("Agregar concepto")
                 }
                 Text("Total: ${lines.map { lineTotal(it.quantity, it.unitPrice).toBigDecimalOrNull() ?: BigDecimal.ZERO }.fold(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP)}", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(operation, { operation = it }, label = { Text("Operación (MAYORISTA / MINORISTA)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(contract, { contract = it }, label = { Text("Contrato") }, modifier = Modifier.fillMaxWidth())
+                if (!isOffer) OutlinedTextField(c3Reference, { c3Reference = it }, label = { Text("Referencia C3") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(paymentTerms, { paymentTerms = it }, label = { Text("Condiciones de pago") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(notes, { notes = it }, label = { Text(if (isOffer) "Observaciones" else "Notas") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
             }
@@ -405,12 +423,16 @@ private fun DocumentEditor(
             Button(onClick = {
                 onSave(DocumentDraft(
                     clientId = clientId,
-                    lines = lines.map { DraftLine(it.productId, it.description, it.quantity, it.unitPrice) },
+                    lines = lines.map { DraftLine(it.productId, it.description, it.quantity, it.unitPrice, it.productCode, it.unit, it.surchargePercent, it.warehouse) },
                     issueDate = issueDate.trim(),
                     dueDate = dueDate.trim(),
                     validUntil = validUntil.trim(),
                     notes = notes.trim(),
-                    paymentTerms = paymentTerms.trim()
+                    paymentTerms = paymentTerms.trim(),
+                    paymentMethod = paymentMethod.trim(),
+                    operation = operation.trim(),
+                    contract = contract.trim(),
+                    c3Reference = c3Reference.trim()
                 ))
             }) { Text("Guardar") }
         },
@@ -517,6 +539,12 @@ private fun ClientEditorDialog(initial: ClientEntity?, onDismiss: () -> Unit, on
     var address by remember(initial) { mutableStateOf(initial?.address ?: "") }
     var phone by remember(initial) { mutableStateOf(initial?.phone ?: "") }
     var email by remember(initial) { mutableStateOf(initial?.email ?: "") }
+    var registrationNumber by remember(initial) { mutableStateOf(initial?.registrationNumber ?: "") }
+    var bankAccount by remember(initial) { mutableStateOf(initial?.bankAccount ?: "") }
+    var paymentMethod by remember(initial) { mutableStateOf(initial?.paymentMethod ?: "TRANSFERENCIA") }
+    var operation by remember(initial) { mutableStateOf(initial?.operation ?: "MAYORISTA") }
+    var contract by remember(initial) { mutableStateOf(initial?.contract ?: "") }
+    var category by remember(initial) { mutableStateOf(initial?.category ?: "") }
     var validation by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo cliente" else "Editar cliente") },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -525,11 +553,23 @@ private fun ClientEditorDialog(initial: ClientEntity?, onDismiss: () -> Unit, on
             OutlinedTextField(address, { address = it }, label = { Text("Dirección") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(phone, { phone = it }, label = { Text("Teléfono") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(email, { email = it }, label = { Text("Correo electrónico") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text("Número de inscripción RCC") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text("Cuenta bancaria") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago predeterminada") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(operation, { operation = it }, label = { Text("Operación predeterminada") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(contract, { contract = it }, label = { Text("Contrato") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(category, { category = it }, label = { Text("Categoría comercial / DONACION / PMA") }, modifier = Modifier.fillMaxWidth())
             validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { Button(onClick = {
             if (name.isBlank()) validation = "El nombre del cliente es obligatorio."
-            else onSave(ClientEntity(initial?.id ?: UUID.randomUUID().toString(), name.trim(), taxCode.trim(), address.trim(), phone.trim(), email.trim()))
+            else onSave(ClientEntity(
+                id = initial?.id ?: UUID.randomUUID().toString(), name = name.trim(), taxCode = taxCode.trim(),
+                address = address.trim(), phone = phone.trim(), email = email.trim(),
+                registrationNumber = registrationNumber.trim(), bankAccount = bankAccount.trim(),
+                paymentMethod = paymentMethod.trim(), operation = operation.trim(),
+                contract = contract.trim(), category = category.trim()
+            ))
         }) { Text("Guardar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
@@ -569,6 +609,7 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var unit by remember(initial) { mutableStateOf(initial?.unit ?: "") }
     var price by remember(initial) { mutableStateOf(initial?.unitPrice ?: "0") }
+    var surchargePercent by remember(initial) { mutableStateOf(initial?.surchargePercent ?: "-1") }
     var validation by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo producto" else "Editar producto") },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -576,13 +617,18 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
             OutlinedTextField(name, { name = it; validation = null }, label = { Text("Descripción / producto *") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(unit, { unit = it }, label = { Text("Unidad de medida") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(price, { price = it; validation = null }, label = { Text("Precio unitario *") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(surchargePercent, { surchargePercent = it }, label = { Text("Recargo % (-1 = automático)") }, modifier = Modifier.fillMaxWidth())
             validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { Button(onClick = {
             val parsed = price.trim().replace(',', '.').toBigDecimalOrNull()
             if (name.isBlank()) validation = "La descripción del producto es obligatoria."
             else if (parsed == null || parsed.signum() < 0) validation = "Introduce un precio válido, igual o mayor que cero."
-            else onSave(ProductEntity(initial?.id ?: UUID.randomUUID().toString(), code.trim(), name.trim(), unit.trim(), parsed.toPlainString()))
+            else {
+                val surcharge = surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()
+                if (surcharge == null || surcharge < BigDecimal("-1")) validation = "El recargo debe ser -1 (automático) o un porcentaje igual o mayor que cero."
+                else onSave(ProductEntity(initial?.id ?: UUID.randomUUID().toString(), code.trim(), name.trim(), unit.trim(), parsed.toPlainString(), surcharge.stripTrailingZeros().toPlainString()))
+            }
         }) { Text("Guardar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
