@@ -35,9 +35,9 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/facturas-release.jks" >> "$GITHUB_ENV"
       - name: Compilar APK release firmada
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.FACTURAS_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: facturasrapidas
+          ANDROID_KEY_PASSWORD: ${{ secrets.FACTURAS_KEY_PASSWORD }}
         shell: bash
         run: |
           test -n "$ANDROID_KEYSTORE_PASSWORD" && test -n "$ANDROID_KEY_ALIAS" && test -n "$ANDROID_KEY_PASSWORD"
