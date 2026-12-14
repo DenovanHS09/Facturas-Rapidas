@@ -13,13 +13,13 @@ android {
         applicationId = "com.empa.facturasrapidas"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    buildTypes {
-        release {
+    signingConfigs {\n        create("release") {\n            val keyPath = System.getenv("ANDROID_KEYSTORE_PATH")\n            if (!keyPath.isNullOrBlank()) storeFile = file(keyPath)\n            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")\n            keyAlias = System.getenv("ANDROID_KEY_ALIAS")\n            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")\n        }\n    }\n\n    buildTypes {
+        release {\n            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
