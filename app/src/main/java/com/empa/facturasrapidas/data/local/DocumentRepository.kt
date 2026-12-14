@@ -17,7 +17,8 @@ data class DraftLine(
     val unitPrice: String,
     val productCode: String = "",
     val unit: String = "",
-    val warehouse: String = ""
+    val warehouse: String = "",
+    val surchargePercent: String = "0"
 )
 
 data class DocumentDraft(
@@ -31,8 +32,7 @@ data class DocumentDraft(
     val paymentMethod: String = "",
     val operation: String = "",
     val contract: String = "",
-    val c3Reference: String = "",
-    val surchargePercent: String = "0"
+    val c3Reference: String = ""
 )
 
 data class DocumentDetails(
@@ -71,7 +71,7 @@ class DocumentRepository(private val db: AppDatabase) {
             require(line.description.isNotBlank()) { "La descripción es obligatoria" }
             val base = quantity.multiply(price).setScale(2, RoundingMode.HALF_UP)
             val product = line.productId?.let { db.productDao().findById(it) }
-            val percent = BillingRules.parsePercent(draft.surchargePercent)
+            val percent = BillingRules.parsePercent(line.surchargePercent)
             val surcharge = BillingRules.surchargeAmount(base, percent)
             DocumentLineEntity(
                 id = UUID.randomUUID().toString(), documentId = id, documentType = type,
