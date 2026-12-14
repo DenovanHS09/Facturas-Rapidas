@@ -1,0 +1,141 @@
+package com.empa.facturasrapidas.data.local
+
+import android.content.Context
+import android.net.Uri
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.zip.ZipInputStream
+
+data class ImportedC3Invoice(
+    val c3Number: String,
+    val issueDate: String,
+    val clientName: String,
+    val productName: String,
+    val productCode: String,
+    val unit: String,
+    val quantity: String,
+    val unitPrice: String,
+    val warehouse: String,
+    val comment: String,
+    val surchargePercent: String
+)
+
+/**
+ * Lee libros XLSX C3 exportados por Versat. Cada hoja de factura representa
+ * una factura/bodega independiente, como en los archivos C3 de EMPA.
+ */
+object C3XlsxImporter {
+    fun read(context: Context, uri: Uri): List<ImportedC3Invoice> {
+        val entries = linkedMapOf<String, ByteArray>()
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            ZipInputStream(input).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (!entry.isDirectory) entries[entry.name] = zip.readBytes()
+                    zip.closeEntry()
+                }
+            }
+        } ?: throw IllegalArgumentException("No se pudo abrir el archivo C3.")
+        val shared = entries["xl/sharedStrings.xml"]?.let(::readSharedStrings).orEmpty()
+        val sheets = entries.keys.filter { it.matches(Regex("xl/worksheets/sheet\\d+\\.xml")) }
+            .sortedBy { it.substringAfter("sheet").substringBefore(".").toIntOrNull() ?: Int.MAX_VALUE }
+        require(sheets.isNotEmpty()) { "El archivo no contiene hojas de facturas." }
+        val imported = sheets.mapNotNull { path ->
+            val cells = readSheet(entries.getValue(path), shared)
+            val fields = linkedMapOf<String, String>()
+            cells.forEach { (cell, value) ->
+                if (cell.startsWith("A")) {
+                    val row = cell.drop(1)
+                    val key = value.trim().trimEnd(':').uppercase(Locale.ROOT)
+                    val next = cells["B$row"].orEmpty().trim()
+                    if (key.isNotBlank() && next.isNotBlank()) fields[key] = next
+                }
+            }
+            val product = fields["PRODUCTO"].orEmpty()
+            if (product.isBlank()) return@mapNotNull null
+            val surcharge = fields.entries.firstOrNull { it.key.startsWith("RECARGO") }?.let { (label, value) ->
+                val labelPercent = Regex("RECARGO\\s*([0-9]+(?:[.,][0-9]+)?)\\s*%").find(label)?.groupValues?.get(1)
+                labelPercent ?: value.replace("%", "").replace(',', '.').takeIf { it.toBigDecimalOrNull() != null } ?: "0"
+            } ?: "0"
+            ImportedC3Invoice(
+                c3Number = fields["C3"].orEmpty(),
+                issueDate = normalizeDate(fields["FECHA"].orEmpty()),
+                clientName = fields["CLIENTE"].orEmpty(),
+                productName = product,
+                productCode = fields["CÓDIGO"] ?: fields["CODIGO"].orEmpty(),
+                unit = fields["UM"].orEmpty(),
+                quantity = fields["CANTIDAD"].orEmpty(),
+                unitPrice = fields["PRECIO UNITARIO"] ?: fields["PRECIO"].orEmpty(),
+                warehouse = fields["BODEGA"].orEmpty(),
+                comment = fields["COMENTARIO"] ?: fields["OBSERVACIÓN"] ?: fields["OBSERVACION"].orEmpty(),
+                surchargePercent = surcharge
+            )
+        }
+        require(imported.isNotEmpty()) { "No se encontraron hojas C3 con datos de productos." }
+        return imported
+    }
+
+    private fun normalizeDate(value: String): String {
+        if (value.isBlank()) return SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(java.util.Date())
+        val formats = listOf("dd/MM/yyyy", "d/M/yyyy", "yyyy-MM-dd")
+        formats.forEach { pattern ->
+            runCatching {
+                val parsed = SimpleDateFormat(pattern, Locale.ROOT).apply { isLenient = false }.parse(value)
+                if (parsed != null) return SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(parsed)
+            }
+        }
+        throw IllegalArgumentException("Fecha C3 no válida: $value")
+    }
+
+    private fun readSharedStrings(bytes: ByteArray): List<String> {
+        val parser = Xml.newPullParser()
+        parser.setInput(bytes.inputStream(), "UTF-8")
+        val values = mutableListOf<String>()
+        var inItem = false
+        var current = StringBuilder()
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> if (parser.name == "si") { inItem = true; current = StringBuilder() }
+                XmlPullParser.TEXT -> if (inItem) current.append(parser.text)
+                XmlPullParser.END_TAG -> if (parser.name == "si") { values.add(current.toString()); inItem = false }
+            }
+            event = parser.next()
+        }
+        return values
+    }
+
+    private fun readSheet(bytes: ByteArray, shared: List<String>): Map<String, String> {
+        val parser = Xml.newPullParser()
+        parser.setInput(bytes.inputStream(), "UTF-8")
+        val cells = linkedMapOf<String, String>()
+        var reference = ""
+        var type = ""
+        var value = StringBuilder()
+        var inCell = false
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> when (parser.name) {
+                    "c" -> {
+                        inCell = true
+                        reference = parser.getAttributeValue(null, "r").orEmpty()
+                        type = parser.getAttributeValue(null, "t").orEmpty()
+                        value = StringBuilder()
+                    }
+                    "v", "t" -> if (inCell) { /* text captured below */ }
+                }
+                XmlPullParser.TEXT -> if (inCell) value.append(parser.text)
+                XmlPullParser.END_TAG -> if (parser.name == "c" && inCell) {
+                    val raw = value.toString()
+                    cells[reference] = if (type == "s") shared.getOrNull(raw.toIntOrNull() ?: -1).orEmpty() else raw
+                    inCell = false
+                }
+            }
+            event = parser.next()
+        }
+        return cells
+    }
+}
