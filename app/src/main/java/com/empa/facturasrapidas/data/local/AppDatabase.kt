@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ClientEntity::class, ProductEntity::class, InvoiceEntity::class, OfferEntity::class, DocumentLineEntity::class, CompanyProfileEntity::class], version = 3, exportSchema = true)
+@Database(entities = [ClientEntity::class, ProductEntity::class, InvoiceEntity::class, OfferEntity::class, DocumentLineEntity::class, CompanyProfileEntity::class], version = 4, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
  abstract fun clientDao(): ClientDao
  abstract fun productDao(): ProductDao
@@ -26,6 +26,45 @@ abstract class AppDatabase : RoomDatabase() {
     database.execSQL("ALTER TABLE invoices ADD COLUMN paymentTerms TEXT NOT NULL DEFAULT ''")
     database.execSQL("ALTER TABLE offers ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
     database.execSQL("ALTER TABLE offers ADD COLUMN paymentTerms TEXT NOT NULL DEFAULT ''")
+   }
+  }
+  val MIGRATION_3_4 = object : Migration(3, 4) {
+   override fun migrate(database: SupportSQLiteDatabase) {
+    database.execSQL("ALTER TABLE clients ADD COLUMN registrationNumber TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE clients ADD COLUMN bankAccount TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE clients ADD COLUMN paymentMethod TEXT NOT NULL DEFAULT 'TRANSFERENCIA'")
+    database.execSQL("ALTER TABLE clients ADD COLUMN operation TEXT NOT NULL DEFAULT 'MAYORISTA'")
+    database.execSQL("ALTER TABLE clients ADD COLUMN contract TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE clients ADD COLUMN category TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE products ADD COLUMN surchargePercent TEXT NOT NULL DEFAULT '-1'")
+    database.execSQL("ALTER TABLE invoices ADD COLUMN surchargeTotal TEXT NOT NULL DEFAULT '0'")
+    database.execSQL("ALTER TABLE invoices ADD COLUMN paymentMethod TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE invoices ADD COLUMN operation TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE invoices ADD COLUMN contract TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE invoices ADD COLUMN totalInWords TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE invoices ADD COLUMN c3Reference TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE offers ADD COLUMN subtotal TEXT NOT NULL DEFAULT '0'")
+    database.execSQL("ALTER TABLE offers ADD COLUMN surchargeTotal TEXT NOT NULL DEFAULT '0'")
+    database.execSQL("ALTER TABLE offers ADD COLUMN paymentMethod TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE offers ADD COLUMN operation TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE offers ADD COLUMN contract TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE offers ADD COLUMN totalInWords TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE document_lines ADD COLUMN productCode TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE document_lines ADD COLUMN unit TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE document_lines ADD COLUMN surchargePercent TEXT NOT NULL DEFAULT '0'")
+    database.execSQL("ALTER TABLE document_lines ADD COLUMN surchargeAmount TEXT NOT NULL DEFAULT '0'")
+    database.execSQL("ALTER TABLE document_lines ADD COLUMN warehouse TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN organism TEXT NOT NULL DEFAULT 'MINCIN'")
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN companyCode TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN unitName TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN nit TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN bankPayee TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN bankAccount TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN bankBranch TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN preparedBy TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN preparedByRole TEXT NOT NULL DEFAULT ''")
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN signatureUri TEXT")
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN stampUri TEXT")
    }
   }
  }
