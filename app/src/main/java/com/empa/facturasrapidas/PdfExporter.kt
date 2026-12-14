@@ -82,12 +82,14 @@ object PdfExporter {
             text("Cuenta bancaria: ${client?.bankAccount.orEmpty()}", LEFT, y, small); y += 12f
             text("Forma de Pago: ${invoice?.paymentMethod?.ifBlank { client?.paymentMethod.orEmpty() } ?: client?.paymentMethod.orEmpty()}    Operación: ${invoice?.operation?.ifBlank { client?.operation.orEmpty() } ?: client?.operation.orEmpty()}", LEFT, y, normal); y += 15f
             line(y); y += 16f
-            text("Código", LEFT, y, bold)
-            text("Descripción", 105f, y, bold)
-            text("UM", 328f, y, bold)
-            text("Cantidad", 355f, y, bold)
-            text("Precio", 427f, y, bold)
-            text("Importe", 500f, y, bold)
+            text("Código", LEFT, y, small)
+            text("Descripción", 88f, y, small)
+            text("UM", 270f, y, small)
+            text("Cant.", 302f, y, small)
+            text("Precio", 342f, y, small)
+            text("Rec.%", 405f, y, small)
+            text("Recargo", 447f, y, small)
+            text("Total", 510f, y, small)
             y += 8f; line(y); y += 14f
         }
         fun finishPage() { page?.let { document.finishPage(it) }; page = null; canvas = null }
@@ -100,7 +102,7 @@ object PdfExporter {
             var current = ""
             descriptionWords.forEach { word ->
                 val candidate = if (current.isEmpty()) word else "$current $word"
-                if (normal.measureText(candidate) > 205f && current.isNotEmpty()) { wrapped.add(current); current = word }
+                if (normal.measureText(candidate) > 175f && current.isNotEmpty()) { wrapped.add(current); current = word }
                 else current = candidate
             }
             if (current.isNotEmpty()) wrapped.add(current)
@@ -108,12 +110,17 @@ object PdfExporter {
             if (y + rowHeight > 690f) nextPage()
             wrapped.forEachIndexed { index, part ->
                 text(if (index == 0) item.productCode else "", LEFT, y, small)
-                text(part, 105f, y, normal)
+                text(part, 88f, y, small)
                 if (index == 0) {
-                    text(item.unit, 328f, y)
-                    text(item.quantity, 355f, y)
-                    text(item.unitPrice, 427f, y)
-                    text(item.lineTotal, 500f, y)
+                    val lineBase = item.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                    val lineSurcharge = item.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                    val lineFinal = lineBase.add(lineSurcharge)
+                    text(item.unit, 270f, y, small)
+                    text(item.quantity, 302f, y, small)
+                    text(item.unitPrice, 342f, y, small)
+                    text(item.surchargePercent, 405f, y, small)
+                    text(money(item.surchargeAmount), 447f, y, small)
+                    text(money(lineFinal.toPlainString()), 510f, y, small)
                 }
                 y += 11f
             }
