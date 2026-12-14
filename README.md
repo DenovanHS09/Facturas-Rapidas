@@ -1,15 +1,6 @@
 # Facturas Rápidas
 
-Aplicación Android ligera para agilizar el trabajo diario de facturación de la EMPA. El proyecto se limita a **facturas, ofertas, clientes, productos y datos de la empresa**.
-
-## Objetivos
-
-- Crear y consultar facturas.
-- Preparar ofertas y convertirlas posteriormente en facturas.
-- Mantener un catálogo reutilizable de clientes y productos.
-- Configurar los datos institucionales y el logotipo de la empresa.
-- Generar documentos PDF listos para imprimir o compartir.
-- Trabajar sin conexión y conservar los datos localmente.
+Aplicación Android ligera para agilizar el trabajo diario de facturación de la EMPA. El proyecto se limita a facturas, ofertas, clientes, productos y datos de la empresa.
 
 ## Tecnología
 
@@ -17,8 +8,7 @@ Aplicación Android ligera para agilizar el trabajo diario de facturación de la
 - Room sobre SQLite.
 - Material 3.
 - Gradle y GitHub Actions.
-
-La arquitectura separa presentación, datos y dominio. No depende de ContaMovil ni pretende convertirse en un sistema contable general.
+- Funcionamiento local sin conexión.
 
 ## Compilar
 
@@ -30,6 +20,14 @@ gradle :app:assembleRelease
 gradle :app:testDebugUnitTest
 ```
 
+## APK y firma
+
+Los workflows de GitHub Actions compilan tanto la APK Debug como la APK Release usando la firma de depuración predeterminada que Android Gradle Plugin genera automáticamente. No se necesita configurar contraseñas, secretos, variables, archivos de keystore ni instalar JDK en el teléfono.
+
+El workflow **APK Release** se ejecuta manualmente desde Actions o al publicar una etiqueta `v*`. La APK se publica como artefacto descargable durante 30 días; con una etiqueta también se adjunta a GitHub Release.
+
+**Importante:** GitHub Actions utiliza runners efímeros. La firma debug predeterminada puede regenerarse en cada ejecución, por lo que una APK Release nueva podría no instalarse como actualización encima de una compilación anterior. Si Android informa que la firma no coincide, desinstala la versión anterior antes de instalar la nueva; esto puede borrar los datos locales de la aplicación. Exporta o respalda los datos antes de hacerlo.
+
 ## Alcance funcional
 
 1. Perfil de empresa.
@@ -39,9 +37,3 @@ gradle :app:testDebugUnitTest
 5. PDF: plantilla institucional, vista previa, impresión y compartir.
 
 Los manuales de Versat Facturación servirán como referencia funcional; no se copiará código propietario.
-
-## Firma de APK
-
-Tanto la APK Debug como la APK Release utilizan la firma debug predeterminada del Android Gradle Plugin. GitHub Actions compila ambas sin keystore personalizado, contraseñas, secretos ni variables de firma. La APK Release se publica como artefacto durante 30 días y, al crear una etiqueta `v*`, se adjunta a la GitHub Release.
-
-**Importante:** GitHub Actions utiliza runners efímeros. La firma debug predeterminada puede regenerarse entre ejecuciones, por lo que una APK Release nueva podría no instalarse como actualización directa de una APK anterior. Si Android informa de un conflicto de firma, habrá que desinstalar la versión anterior (lo que elimina sus datos locales si no se respaldan antes) e instalar la nueva. Esta firma es para pruebas y distribución controlada, no para publicación estable en producción.
