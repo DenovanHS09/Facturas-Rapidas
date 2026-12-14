@@ -135,7 +135,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 var created = 0
                 var skipped = 0
                 imported.forEach { item ->
-                    val reference = "C3 ${item.c3Number} · ${item.warehouse}".trim()
+                    val reference = "C3 ${item.c3Number} · ${item.warehouse} · ${item.productCode}".trim()
                     if (db.invoiceDao().findByC3Reference(reference) != null) {
                         skipped++
                     } else {
