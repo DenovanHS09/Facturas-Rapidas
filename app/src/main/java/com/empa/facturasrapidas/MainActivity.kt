@@ -101,7 +101,8 @@ private data class LineForm(
     val unitPrice: String = "",
     val productCode: String = "",
     val unit: String = "",
-    val warehouse: String = ""
+    val warehouse: String = "",
+    val surchargePercent: String = "0"
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -332,7 +333,7 @@ private fun DocumentEditor(
     val initialOffer = initial?.offer
     val lines = remember(initial) {
         mutableStateListOf<LineForm>().apply {
-            initial?.lines?.forEach { add(LineForm(it.id, it.productId, it.description, it.quantity, it.unitPrice)) }
+            initial?.lines?.forEach { add(LineForm(id = it.id, productId = it.productId, description = it.description, quantity = it.quantity, unitPrice = it.unitPrice, productCode = it.productCode, unit = it.unit, warehouse = it.warehouse, surchargePercent = it.surchargePercent)) }
             if (isEmpty()) add(LineForm())
         }
     }
@@ -346,7 +347,6 @@ private fun DocumentEditor(
     var operation by remember(initial) { mutableStateOf(initialHeader?.operation ?: initialOffer?.operation ?: "MAYORISTA") }
     var contract by remember(initial) { mutableStateOf(initialHeader?.contract ?: initialOffer?.contract ?: "") }
     var c3Reference by remember(initial) { mutableStateOf(initialHeader?.c3Reference ?: "") }
-    var surchargePercent by remember(initial) { mutableStateOf(initial?.lines?.firstOrNull()?.surchargePercent ?: "0") }
     var clientMenu by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -398,7 +398,11 @@ private fun DocumentEditor(
                             }
                             OutlinedTextField(line.unit, { lines[index] = line.copy(unit = it) }, label = { Text("Unidad de medida") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             OutlinedTextField(line.warehouse, { lines[index] = line.copy(warehouse = it) }, label = { Text("Bodega (opcional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            Text("Importe base: ${lineTotal(line.quantity, line.unitPrice)}")
+                            OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text("Recargo de este producto (%) — 0 = sin recargo") }, supportingText = { Text("Se aplica únicamente a este concepto.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            val lineBase = lineTotal(line.quantity, line.unitPrice).toBigDecimalOrNull() ?: BigDecimal.ZERO
+                            val linePercent = line.surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO }
+                            val lineSurcharge = linePercent?.let { lineBase.multiply(it).divide(BigDecimal("100"), 2, RoundingMode.HALF_UP) } ?: BigDecimal.ZERO
+                            Text("Importe base: ${lineBase.setScale(2, RoundingMode.HALF_UP)} · Recargo: ${lineSurcharge.setScale(2, RoundingMode.HALF_UP)} · Total línea: ${lineBase.add(lineSurcharge).setScale(2, RoundingMode.HALF_UP)}")
                             if (lines.size > 1) TextButton(onClick = { lines.removeAt(index) }) { Text("Eliminar concepto") }
                         }
                     }
@@ -407,26 +411,28 @@ private fun DocumentEditor(
                     Icon(Icons.Default.Add, contentDescription = null)
                     Text("Agregar concepto")
                 }
-                OutlinedTextField(surchargePercent, { surchargePercent = it }, label = { Text("Recargo de esta factura (%) — 0 = sin recargo") }, supportingText = { Text("El porcentaje se aplica a todos los conceptos. No queda asociado a los productos.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 val baseTotal = lines.map { lineTotal(it.quantity, it.unitPrice).toBigDecimalOrNull() ?: BigDecimal.ZERO }.fold(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP)
-                val parsedSurcharge = surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO }
-                val surchargeValue = parsedSurcharge?.let { baseTotal.multiply(it).divide(BigDecimal("100"), 2, RoundingMode.HALF_UP) } ?: BigDecimal.ZERO
-                Text("Subtotal: ${baseTotal.setScale(2, RoundingMode.HALF_UP)}")
-                Text("Recargo: ${surchargeValue.setScale(2, RoundingMode.HALF_UP)}")
+                val surchargeValue = lines.fold(BigDecimal.ZERO) { sum, item ->
+                    val base = lineTotal(item.quantity, item.unitPrice).toBigDecimalOrNull() ?: BigDecimal.ZERO
+                    val percent = item.surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO } ?: BigDecimal.ZERO
+                    sum.add(base.multiply(percent).divide(BigDecimal("100"), 2, RoundingMode.HALF_UP))
+                }.setScale(2, RoundingMode.HALF_UP)
+                Text("Subtotal: ${baseTotal}")
+                Text("Recargos por conceptos: ${surchargeValue}")
                 Text("Total: ${baseTotal.add(surchargeValue).setScale(2, RoundingMode.HALF_UP)}", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(operation, { operation = it }, label = { Text("Operación (MAYORISTA / MINORISTA)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(contract, { contract = it }, label = { Text("Contrato") }, modifier = Modifier.fillMaxWidth())
                 if (!isOffer) OutlinedTextField(c3Reference, { c3Reference = it }, label = { Text("Referencia C3") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(paymentTerms, { paymentTerms = it }, label = { Text("Condiciones de pago") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(notes, { notes = it }, label = { Text(if (isOffer) "Observaciones" else "Notas") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(notes, { notes = it }, label = { Text(if (isOffer) "Comentario / Observaciones de la oferta" else "Comentario / Observaciones de la factura") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             }
         },
         confirmButton = {
             Button(onClick = {
                 onSave(DocumentDraft(
                     clientId = clientId,
-                    lines = lines.map { DraftLine(it.productId, it.description, it.quantity, it.unitPrice, it.productCode, it.unit, it.warehouse) },
+                    lines = lines.map { DraftLine(it.productId, it.description, it.quantity, it.unitPrice, it.productCode, it.unit, it.warehouse, it.surchargePercent.trim().ifBlank { "0" }) },
                     issueDate = issueDate.trim(),
                     dueDate = dueDate.trim(),
                     validUntil = validUntil.trim(),
@@ -435,8 +441,7 @@ private fun DocumentEditor(
                     paymentMethod = paymentMethod.trim(),
                     operation = operation.trim(),
                     contract = contract.trim(),
-                    c3Reference = c3Reference.trim(),
-                    surchargePercent = surchargePercent.trim().ifBlank { "0" }
+                    c3Reference = c3Reference.trim()
                 ))
             }) { Text("Guardar") }
         },
@@ -445,7 +450,7 @@ private fun DocumentEditor(
 }
 
 internal fun lineTotal(quantity: String, price: String): String = runCatching {
-    quantity.toBigDecimal().multiply(price.toBigDecimal()).setScale(2, RoundingMode.HALF_UP).toPlainString()
+    quantity.trim().replace(',', '.').toBigDecimal().multiply(price.trim().replace(',', '.').toBigDecimal()).setScale(2, RoundingMode.HALF_UP).toPlainString()
 }.getOrDefault("0.00")
 
 @Composable
