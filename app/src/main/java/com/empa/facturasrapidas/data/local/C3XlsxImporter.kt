@@ -64,7 +64,7 @@ object C3XlsxImporter {
             val quantityEntry = fields.entries.firstOrNull { it.key.startsWith("CANTIDAD") }
             val inferredUnit = quantityEntry?.key?.substringAfter("(")?.substringBefore(")")?.takeIf { it.isNotBlank() }.orEmpty()
             val warehouse = listOf(fields["BODEGA"], fields["NOMBRE BODEGA"], fields["ZONA"]?.let { "Zona $it" }).filter { !it.isNullOrBlank() }.joinToString(" · ")
-            val comment = listOf(fields["COMENTARIO"], fields["OBSERVACIÓN"], fields["OBSERVACION"]).filter { !it.isNullOrBlank() }.distinct().joinToString("\\n")
+            val comment = listOf(fields["COMENTARIO"], fields["OBSERVACIÓN"], fields["OBSERVACION"]).filter { !it.isNullOrBlank() }.distinct().joinToString("\n")
             ImportedC3Invoice(
                 c3Number = fields["C3"].orEmpty().ifBlank { fields["FACTURA"].orEmpty() },
                 issueDate = normalizeDate(fields["FECHA"].orEmpty()),
