@@ -1,0 +1,55 @@
+name: Preparar firma Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Generar keystore protegido
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Validar contraseña configurada
+        env:
+          KEY_PASSWORD: ${{ secrets.FACTURAS_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Primero crea el secreto FACTURAS_KEY_PASSWORD en Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          if [ "${#KEY_PASSWORD}" -lt 16 ]; then
+            echo "::error::La contraseña debe tener al menos 16 caracteres."
+            exit 1
+          fi
+
+      - name: Crear keystore y exportar Base64
+        env:
+          KEY_PASSWORD: ${{ secrets.FACTURAS_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/facturas-rapidas-release.jks" \
+            -storetype JKS \
+            -storepass "$KEY_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            -alias facturasrapidas \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Facturas Rapidas, OU=EMPA, O=Facturas Rapidas, L=Cuba, ST=Cuba, C=CU"
+          base64 -w 0 "$RUNNER_TEMP/facturas-rapidas-release.jks" > "$RUNNER_TEMP/ANDROID_KEYSTORE_BASE64.txt"
+
+      - name: Publicar solo el keystore cifrado
+        uses: actions/upload-artifact@v4
+        with:
+          name: firma-android-cifrada
+          path: $RUNNER_TEMP/ANDROID_KEYSTORE_BASE64.txt
+          if-no-files-found: error
+          retention-days: 1
