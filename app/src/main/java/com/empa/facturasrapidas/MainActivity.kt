@@ -118,6 +118,9 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     val repository = remember(db) { DocumentRepository(db) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val backupSavePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) scope.launch {
             runCatching { withContext(Dispatchers.IO) { DatabaseBackup.export(context, db, uri) } }
@@ -173,9 +176,6 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     var editorDetails by remember { mutableStateOf<DocumentDetails?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf<DocumentDetails?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var notice by remember { mutableStateOf<String?>(null) }
-    var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
     fun openDetails(id: String, isOffer: Boolean) {
         scope.launch {
