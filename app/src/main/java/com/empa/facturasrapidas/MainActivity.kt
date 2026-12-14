@@ -653,12 +653,14 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
     var logoUri by remember(profile) { mutableStateOf(profile.logoUri) }
     var signatureUri by remember(profile) { mutableStateOf(profile.signatureUri) }
     var stampUri by remember(profile) { mutableStateOf(profile.stampUri) }
-    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            logoUri = uri.toString()
-        }
+    fun persistImage(uri: android.net.Uri?): String? {
+        if (uri == null) return null
+        runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        return uri.toString()
     }
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> logoUri = persistImage(uri) }
+    val signaturePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> signatureUri = persistImage(uri) }
+    val stampPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> stampUri = persistImage(uri) }
     Column(modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Perfil de empresa", style = MaterialTheme.typography.titleLarge)
         Text("Estos datos se utilizarán como encabezado y pie de los documentos PDF.")
@@ -677,7 +679,10 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         OutlinedTextField(preparedBy, { preparedBy = it }, label = { Text("Realizada por") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(preparedByRole, { preparedByRole = it }, label = { Text("Cargo del responsable") }, modifier = Modifier.fillMaxWidth())
         OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (logoUri == null) "Seleccionar logotipo" else "Cambiar logotipo") }
-        Text("La firma y el cuño se incorporarán al PDF cuando se seleccionen imágenes para ellos.")
+        OutlinedButton(onClick = { signaturePicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (signatureUri == null) "Seleccionar firma" else "Cambiar firma") }
+        if (signatureUri != null) TextButton(onClick = { signatureUri = null }) { Text("Quitar firma") }
+        OutlinedButton(onClick = { stampPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (stampUri == null) "Seleccionar cuño" else "Cambiar cuño") }
+        if (stampUri != null) TextButton(onClick = { stampUri = null }) { Text("Quitar cuño") }
         if (logoUri != null) {
             Text("Logotipo seleccionado: ${logoUri!!.substringAfterLast('/').take(48)}")
             TextButton(onClick = { logoUri = null }) { Text("Quitar logotipo") }
