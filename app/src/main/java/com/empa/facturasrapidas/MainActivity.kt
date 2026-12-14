@@ -146,7 +146,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                                 it.name.equals(item.productName, ignoreCase = true)
                         }
                         repository.saveDocument(false, null, DocumentDraft(
-                            clientId = client.id,
+                            clientId = client?.id,
                             lines = listOf(DraftLine(
                                 productId = product?.id,
                                 description = item.productName,
