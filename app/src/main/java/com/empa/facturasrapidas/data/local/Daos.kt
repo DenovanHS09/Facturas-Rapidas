@@ -10,11 +10,14 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT * FROM clients ORDER BY name COLLATE NOCASE") fun observeAll(): Flow<List<ClientEntity>>
  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(client: ClientEntity)
  @Query("DELETE FROM clients WHERE id = :id") suspend fun deleteById(id: String)
+ @Query("SELECT COUNT(*) FROM invoices WHERE clientId = :id") suspend fun invoiceReferences(id: String): Int
+ @Query("SELECT COUNT(*) FROM offers WHERE clientId = :id") suspend fun offerReferences(id: String): Int
 }
 @Dao interface ProductDao {
  @Query("SELECT * FROM products ORDER BY name COLLATE NOCASE") fun observeAll(): Flow<List<ProductEntity>>
  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(product: ProductEntity)
  @Query("DELETE FROM products WHERE id = :id") suspend fun deleteById(id: String)
+ @Query("SELECT COUNT(*) FROM document_lines WHERE productId = :id") suspend fun documentReferences(id: String): Int
 }
 @Dao interface InvoiceDao {
  @Query("SELECT * FROM invoices ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<InvoiceEntity>>
