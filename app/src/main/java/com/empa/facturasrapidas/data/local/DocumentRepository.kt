@@ -17,7 +17,6 @@ data class DraftLine(
     val unitPrice: String,
     val productCode: String = "",
     val unit: String = "",
-    val surchargePercent: String = "-1",
     val warehouse: String = ""
 )
 
@@ -32,7 +31,8 @@ data class DocumentDraft(
     val paymentMethod: String = "",
     val operation: String = "",
     val contract: String = "",
-    val c3Reference: String = ""
+    val c3Reference: String = "",
+    val surchargePercent: String = "0"
 )
 
 data class DocumentDetails(
@@ -71,13 +71,8 @@ class DocumentRepository(private val db: AppDatabase) {
             require(line.description.isNotBlank()) { "La descripción es obligatoria" }
             val base = quantity.multiply(price).setScale(2, RoundingMode.HALF_UP)
             val product = line.productId?.let { db.productDao().findById(it) }
-            val explicitPercent = line.surchargePercent.replace(',', '.').toBigDecimalOrNull()
-            val percent = if (explicitPercent != null && explicitPercent >= BigDecimal.ZERO) explicitPercent
-                else BillingRules.surchargePercent(client, product ?: ProductEntity(
-                    id = "", code = line.productCode, name = line.description, unit = line.unit,
-                    unitPrice = line.unitPrice, surchargePercent = "-1"
-                ))
-            val surcharge = base.multiply(percent).divide(BigDecimal("100"), 2, RoundingMode.HALF_UP)
+            val percent = BillingRules.parsePercent(draft.surchargePercent)
+            val surcharge = BillingRules.surchargeAmount(base, percent)
             DocumentLineEntity(
                 id = UUID.randomUUID().toString(), documentId = id, documentType = type,
                 productId = line.productId, description = line.description.trim(),
