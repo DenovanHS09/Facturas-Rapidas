@@ -2,12 +2,10 @@ package com.empa.facturasrapidas.data.local
 
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.text.Normalizer
-import java.util.Locale
 
 /**
- * Reglas comerciales iniciales de EMPA. El porcentaje explícito del producto
- * tiene prioridad; -1 significa aplicar las reglas automáticas.
+ * El recargo se decide en cada factura/oferta, nunca por producto ni por cliente.
+ * Un porcentaje de cero significa que el documento no lleva recargo.
  */
 object BillingRules {
     data class Amounts(
@@ -16,24 +14,15 @@ object BillingRules {
         val total: BigDecimal
     )
 
-    fun surchargePercent(client: ClientEntity?, product: ProductEntity?): BigDecimal {
-        val explicit = product?.surchargePercent?.replace(',', '.')?.toBigDecimalOrNull()
-        if (explicit != null && explicit >= BigDecimal.ZERO) return explicit
-
-        val clientText = normalize(listOfNotNull(client?.name, client?.category).joinToString(" "))
-        val productText = normalize(product?.name.orEmpty())
-
-        if (clientText.contains("DONACION") || clientText.contains("PMA")) return BigDecimal.ZERO
-        if (productText.contains("DONACION") || productText.contains("PMA")) return BigDecimal.ZERO
-        if (productText.contains("LECHE ENTERA") ||
-            listOf("ARROZ", "FRIJOL", "FRIJOLES", "GRANO", "GRANOS").any(productText::contains)
-        ) return BigDecimal("8")
-
-        if (clientText.contains("COMERCIO") && clientText.contains("CANASTA BASICA")) {
-            return BigDecimal("5.5")
-        }
-        return BigDecimal.ZERO
+    fun parsePercent(value: String): BigDecimal {
+        val percent = value.trim().replace(',', '.').toBigDecimalOrNull()
+            ?: throw IllegalArgumentException("Introduce un porcentaje de recargo válido.")
+        require(percent >= BigDecimal.ZERO) { "El porcentaje no puede ser negativo." }
+        return percent
     }
+
+    fun surchargeAmount(base: BigDecimal, percent: BigDecimal): BigDecimal =
+        base.multiply(percent).divide(BigDecimal("100"), 2, RoundingMode.HALF_UP)
 
     fun amounts(lines: List<DocumentLineEntity>): Amounts {
         val subtotal = lines.fold(BigDecimal.ZERO) { acc, line -> acc.add(line.lineTotal.toBigDecimal()) }
@@ -42,7 +31,4 @@ object BillingRules {
     }
 
     fun money(value: BigDecimal): String = value.setScale(2, RoundingMode.HALF_UP).toPlainString()
-
-    private fun normalize(value: String): String = Normalizer.normalize(value.uppercase(Locale.ROOT), Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "")
 }
