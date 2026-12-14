@@ -1,6 +1,7 @@
 package com.empa.facturasrapidas
 
 import com.empa.facturasrapidas.data.local.BillingRules
+import com.empa.facturasrapidas.data.local.DocumentLineEntity
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -10,15 +11,19 @@ class BillingRulesTest {
         assertEquals(BigDecimal("0.00"), BillingRules.surchargeAmount(BigDecimal("125.50"), BillingRules.parsePercent("0")))
     }
 
-    @Test fun invoiceCanChooseFivePointFivePercent() {
-        assertEquals(BigDecimal("5.50"), BillingRules.surchargeAmount(BigDecimal("100"), BillingRules.parsePercent("5.5")))
+    @Test fun invoiceLinesCanUseDifferentPercentagesAndZeroTogether() {
+        val lines = listOf(
+            line("1000.00", "8", "80.00"),
+            line("500.00", "5.5", "27.50"),
+            line("200.00", "0", "0.00")
+        )
+        val amounts = BillingRules.amounts(lines)
+        assertEquals("1700.00", amounts.subtotal.toPlainString())
+        assertEquals("107.50", amounts.surcharge.toPlainString())
+        assertEquals("1807.50", amounts.total.toPlainString())
     }
 
-    @Test fun invoiceCanChooseEightPercent() {
-        assertEquals(BigDecimal("8.00"), BillingRules.surchargeAmount(BigDecimal("100"), BillingRules.parsePercent("8")))
-    }
-
-    @Test fun commaDecimalSeparatorIsAccepted() {
+    @Test fun commaDecimalSeparatorIsAcceptedForEachLine() {
         assertEquals(BigDecimal("5.50"), BillingRules.surchargeAmount(BigDecimal("100"), BillingRules.parsePercent("5,5")))
     }
 
@@ -31,4 +36,10 @@ class BillingRulesTest {
     fun invalidPercentIsRejected() {
         BillingRules.parsePercent("abc")
     }
+
+    private fun line(base: String, percent: String, surcharge: String) = DocumentLineEntity(
+        id = percent + base, documentId = "doc", documentType = "FACTURA", productId = null,
+        description = "Producto", quantity = "1", unitPrice = base, lineTotal = base,
+        surchargePercent = percent, surchargeAmount = surcharge
+    )
 }
