@@ -46,13 +46,14 @@ object C3XlsxImporter {
         val imported = sheets.mapNotNull { path ->
             val cells = readSheet(entries.getValue(path), shared)
             val fields = linkedMapOf<String, String>()
-            cells.forEach { (cell, value) ->
-                if (cell.startsWith("A")) {
-                    val row = cell.drop(1)
-                    val key = value.trim().trimEnd(':').uppercase(Locale.ROOT)
-                    val next = cells["B$row"].orEmpty().trim()
-                    if (key.isNotBlank() && next.isNotBlank()) fields[key] = next
-                }
+            val threeColumnLayout = cells["B1"].equals("Campo", ignoreCase = true) && cells["C1"].equals("Valor", ignoreCase = true)
+            val rowNumbers = cells.keys.mapNotNull { Regex("\\d+").find(it)?.value?.toIntOrNull() }.distinct()
+            rowNumbers.forEach { row ->
+                val keyCell = if (threeColumnLayout) "B$row" else "A$row"
+                val valueCell = if (threeColumnLayout) "C$row" else "B$row"
+                val key = cells[keyCell].orEmpty().trim().trimEnd(':').uppercase(Locale.ROOT)
+                val value = cells[valueCell].orEmpty().trim()
+                if (key.isNotBlank() && value.isNotBlank()) fields[key] = value
             }
             val product = fields["PRODUCTO"].orEmpty()
             if (product.isBlank()) return@mapNotNull null
