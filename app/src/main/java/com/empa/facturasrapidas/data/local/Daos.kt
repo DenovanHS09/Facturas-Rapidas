@@ -1,4 +1,5 @@
 package com.empa.facturasrapidas.data.local
+
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -20,18 +21,21 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT * FROM invoices WHERE id = :id LIMIT 1") suspend fun findById(id: String): InvoiceEntity?
  @Query("SELECT COUNT(*) FROM invoices") suspend fun count(): Int
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(invoice: InvoiceEntity)
+ @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(invoice: InvoiceEntity)
 }
 @Dao interface OfferDao {
  @Query("SELECT * FROM offers ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<OfferEntity>>
  @Query("SELECT * FROM offers WHERE id = :id LIMIT 1") suspend fun findById(id: String): OfferEntity?
  @Query("SELECT COUNT(*) FROM offers") suspend fun count(): Int
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(offer: OfferEntity)
+ @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(offer: OfferEntity)
  @Query("UPDATE offers SET status = 'CONVERTIDA', convertedInvoiceId = :invoiceId WHERE id = :offerId AND convertedInvoiceId IS NULL") suspend fun markConverted(offerId: String, invoiceId: String): Int
 }
 @Dao interface DocumentLineDao {
  @Query("SELECT * FROM document_lines WHERE documentId = :documentId AND documentType = :documentType ORDER BY rowid") fun observeForDocument(documentId: String, documentType: String): Flow<List<DocumentLineEntity>>
  @Query("SELECT * FROM document_lines WHERE documentId = :documentId AND documentType = :documentType ORDER BY rowid") suspend fun getForDocument(documentId: String, documentType: String): List<DocumentLineEntity>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertAll(lines: List<DocumentLineEntity>)
+ @Query("DELETE FROM document_lines WHERE documentId = :documentId AND documentType = :documentType") suspend fun deleteForDocument(documentId: String, documentType: String)
 }
 @Dao interface CompanyProfileDao {
  @Query("SELECT * FROM company_profile WHERE id = 1 LIMIT 1") fun observe(): Flow<CompanyProfileEntity?>
