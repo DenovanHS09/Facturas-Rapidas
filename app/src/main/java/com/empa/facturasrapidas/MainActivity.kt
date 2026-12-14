@@ -128,8 +128,8 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                     if (db.invoiceDao().findByC3Reference(reference) != null) {
                         skipped++
                     } else {
-                        val client = clients.firstOrNull { it.name.trim().equals(item.clientName.trim(), ignoreCase = true) }
-                            ?: throw IllegalArgumentException("Registra primero el cliente '${item.clientName}' para importar sus facturas.")
+                        val client = clients.firstOrNull { item.clientName.isNotBlank() && it.name.trim().equals(item.clientName.trim(), ignoreCase = true) }
+                            ?: clients.firstOrNull { item.accountCode.isNotBlank() && it.taxCode.trim() == item.accountCode.trim() }
                         val product = products.firstOrNull {
                             (item.productCode.isNotBlank() && it.code.equals(item.productCode, ignoreCase = true)) ||
                                 it.name.equals(item.productName, ignoreCase = true)
@@ -147,7 +147,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                                 surchargePercent = item.surchargePercent
                             )),
                             issueDate = item.issueDate,
-                            notes = item.comment,
+                            notes = listOf(item.comment, item.accountCode.takeIf { it.isNotBlank() }?.let { "Cuenta C3: $it" }).filterNotNull().joinToString("\\n"),
                             c3Reference = reference
                         ))
                         created++
