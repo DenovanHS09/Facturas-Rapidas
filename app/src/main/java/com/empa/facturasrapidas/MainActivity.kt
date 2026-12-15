@@ -183,6 +183,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     var confirmExit by remember { mutableStateOf(false) }
     var selectedC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
     var editorC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
+    var showNewInvoiceChoice by remember { mutableStateOf(false) }
 
     fun openDetails(id: String, isOffer: Boolean) {
         scope.launch {
@@ -211,10 +212,13 @@ private fun FacturasRapidasApp(db: AppDatabase) {
         floatingActionButton = {
             if (section == "Facturas" || section == "Ofertas" || section == "Detalle C3") {
                 FloatingActionButton(onClick = {
-                    editorOffer = section == "Ofertas"
-                    editorDetails = null
-                    editorC3 = if (section == "Detalle C3") selectedC3 else null
-                    showEditor = true
+                    if (section == "Facturas") showNewInvoiceChoice = true
+                    else {
+                        editorOffer = section == "Ofertas"
+                        editorDetails = null
+                        editorC3 = if (section == "Detalle C3") selectedC3 else null
+                        showEditor = true
+                    }
                 }) { Icon(Icons.Default.Add, contentDescription = "Nuevo documento") }
             }
         }
@@ -247,6 +251,19 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 onSave = { profile -> scope.launch { runCatching { db.companyProfileDao().save(profile) }.onFailure { error = it.message ?: "No se pudo guardar el perfil" } } })
         }
     }
+
+    if (showNewInvoiceChoice) AlertDialog(
+        onDismissRequest = { showNewInvoiceChoice = false },
+        title = { Text("¿Qué deseas crear?") },
+        text = { Text("Crea una factura independiente o inicia un comprobante C3 para agrupar varias facturas.") },
+        confirmButton = {
+            Column {
+                TextButton(onClick = { showNewInvoiceChoice = false; editorOffer = false; editorDetails = null; editorC3 = null; showEditor = true }) { Text("Crear Factura Simple") }
+                TextButton(onClick = { showNewInvoiceChoice = false; section = "C3" }) { Text("Crear C3") }
+            }
+        },
+        dismissButton = { TextButton(onClick = { showNewInvoiceChoice = false }) { Text("Cancelar") } }
+    )
 
     if (showEditor) {
         DocumentEditor(
