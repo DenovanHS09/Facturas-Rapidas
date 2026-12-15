@@ -111,6 +111,12 @@ class DocumentRepository(private val db: AppDatabase) {
         id
     }
 
+    suspend fun deleteDraft(documentId: String, isOffer: Boolean) = db.withTransaction {
+        db.documentLineDao().deleteForDocument(documentId, if (isOffer) "OFERTA" else "FACTURA")
+        val deleted = if (isOffer) db.offerDao().deleteDraft(documentId) else db.invoiceDao().deleteDraft(documentId)
+        check(deleted == 1) { "Solo se pueden eliminar documentos que sigan en borrador." }
+    }
+
     suspend fun getDetails(documentId: String, isOffer: Boolean): DocumentDetails = db.withTransaction {
         val type = if (isOffer) "OFERTA" else "FACTURA"
         if (isOffer) {
