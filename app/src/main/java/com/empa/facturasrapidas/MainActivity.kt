@@ -65,6 +65,7 @@ import androidx.room.Room
 import com.empa.facturasrapidas.data.local.AppDatabase
 import com.empa.facturasrapidas.data.local.C3XlsxImporter
 import com.empa.facturasrapidas.data.local.DatabaseBackup
+import com.empa.facturasrapidas.data.local.C3BatchEntity
 import com.empa.facturasrapidas.data.local.ClientEntity
 import com.empa.facturasrapidas.data.local.DocumentDetails
 import com.empa.facturasrapidas.data.local.DocumentDraft
@@ -112,6 +113,7 @@ private data class LineForm(
 @Composable
 private fun FacturasRapidasApp(db: AppDatabase) {
     val invoices by db.invoiceDao().observeAll().collectAsState(initial = emptyList())
+    val c3Batches by db.c3BatchDao().observeAll().collectAsState(initial = emptyList())
     val offers by db.offerDao().observeAll().collectAsState(initial = emptyList())
     val clients by db.clientDao().observeAll().collectAsState(initial = emptyList())
     val products by db.productDao().observeAll().collectAsState(initial = emptyList())
@@ -179,6 +181,8 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     var details by remember { mutableStateOf<DocumentDetails?>(null) }
     var pendingDelete by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var confirmExit by remember { mutableStateOf(false) }
+    var selectedC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
+    var editorC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
 
     fun openDetails(id: String, isOffer: Boolean) {
         scope.launch {
@@ -205,10 +209,11 @@ private fun FacturasRapidasApp(db: AppDatabase) {
             )
         },
         floatingActionButton = {
-            if (section == "Facturas" || section == "Ofertas") {
+            if (section == "Facturas" || section == "Ofertas" || section == "Detalle C3") {
                 FloatingActionButton(onClick = {
                     editorOffer = section == "Ofertas"
                     editorDetails = null
+                    editorC3 = if (section == "Detalle C3") selectedC3 else null
                     showEditor = true
                 }) { Icon(Icons.Default.Add, contentDescription = "Nuevo documento") }
             }
@@ -224,6 +229,8 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 Modifier.padding(padding), offers.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
                 clients, true, onOpen = { openDetails(it, true) }, onDelete = { pendingDelete = it to true }
             )
+            "C3" -> C3ListScreen(Modifier.padding(padding), c3Batches, clients, onCreate = { clientId, date -> scope.launch { runCatching { repository.createC3(clientId, date) }.onSuccess { selectedC3 = it; section = "Detalle C3" }.onFailure { error = it.message ?: "No se pudo crear el C3." } } }, onOpen = { selectedC3 = it; section = "Detalle C3" })
+            "Detalle C3" -> selectedC3?.let { batch -> C3DetailScreen(Modifier.padding(padding), batch, clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(), invoices.filter { it.c3Id == batch.id }, onOpen = { openDetails(it, false) }, onNewInvoice = { editorOffer = false; editorDetails = null; editorC3 = batch; showEditor = true }) }
             "Clientes" -> ClientCatalogScreen(Modifier.padding(padding), clients,
                 onSave = { item -> scope.launch { runCatching { db.clientDao().upsert(item) }.onFailure { error = it.message ?: "No se pudo guardar el cliente" } } },
                 onDelete = { item -> scope.launch { runCatching {
@@ -245,6 +252,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
         DocumentEditor(
             isOffer = editorOffer,
             initial = editorDetails,
+            initialC3 = editorC3,
             clients = clients,
             products = products,
             onDismiss = { showEditor = false },
@@ -351,6 +359,7 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
     val modules = listOf(
         Triple("Facturas", "Crear y consultar facturas", Icons.Default.ReceiptLong),
         Triple("Ofertas", "Preparar ofertas convertibles", Icons.Default.Description),
+        Triple("C3", "Agrupar varias facturas por cliente y fecha", Icons.Default.Description),
         Triple("Clientes", "Directorio de clientes", Icons.Default.People),
         Triple("Productos", "Catálogo de productos", Icons.Default.Inventory2),
         Triple("Empresa", "Datos institucionales", Icons.Default.Business)
@@ -432,6 +441,7 @@ private fun SimpleCatalogScreen(modifier: Modifier, title: String, values: List<
 private fun DocumentEditor(
     isOffer: Boolean,
     initial: DocumentDetails?,
+    initialC3: C3BatchEntity? = null,
     clients: List<ClientEntity>,
     products: List<ProductEntity>,
     onDismiss: () -> Unit,
