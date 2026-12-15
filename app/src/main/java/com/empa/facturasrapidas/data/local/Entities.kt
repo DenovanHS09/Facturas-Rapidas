@@ -67,7 +67,7 @@ data class CompanyProfileEntity(
     val signatureUri: String? = null, val stampUri: String? = null
 )
 
-@Entity(tableName = "c3_batches")
+@Entity(tableName = "c3_batches", indices = [Index(value = ["number"], unique = true)])
 data class C3BatchEntity(
     @PrimaryKey val id: String,
     val number: String,
