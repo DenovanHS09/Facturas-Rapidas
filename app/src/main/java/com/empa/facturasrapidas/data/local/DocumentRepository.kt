@@ -32,7 +32,7 @@ data class DocumentDraft(
     val paymentMethod: String = "",
     val operation: String = "",
     val contract: String = "",
-    val c3Reference: String = ""
+    val c3Reference: String = "", val c3Id: String? = null
 )
 
 data class DocumentDetails(
@@ -45,6 +45,13 @@ data class DocumentDetails(
 
 class DocumentRepository(private val db: AppDatabase) {
     private fun money(value: BigDecimal) = BillingRules.money(value)
+
+    suspend fun createC3(clientId: String, issueDate: String): C3BatchEntity = db.withTransaction {
+        require(db.clientDao().findById(clientId) != null) { "Selecciona un cliente válido." }
+        require(issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Fecha del C3 no válida." }
+        val number = "C3-" + (db.c3BatchDao().count() + 1).toString().padStart(6, "0")
+        C3BatchEntity(UUID.randomUUID().toString(), number, clientId, issueDate).also { db.c3BatchDao().insert(it) }
+    }
 
     suspend fun createDocument(isOffer: Boolean, clientId: String?, description: String, quantityText: String, priceText: String, notes: String): String =
         saveDocument(isOffer, null, DocumentDraft(clientId, listOf(DraftLine(description = description, quantity = quantityText, unitPrice = priceText)), notes = notes))
