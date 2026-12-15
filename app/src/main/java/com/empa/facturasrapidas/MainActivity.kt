@@ -278,6 +278,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
             onEdit = {
                 editorOffer = document.type == "OFERTA"
                 editorDetails = document
+                editorC3 = document.invoice?.c3Id?.let { id -> c3Batches.firstOrNull { it.id == id } }
                 details = null
                 showEditor = true
             },
