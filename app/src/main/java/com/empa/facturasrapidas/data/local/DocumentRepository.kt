@@ -152,6 +152,29 @@ class DocumentRepository(private val db: AppDatabase) {
         }
     }
 
+    suspend fun duplicateDocument(documentId: String, isOffer: Boolean): String {
+        val source = getDetails(documentId, isOffer)
+        val headerInvoice = source.invoice
+        val headerOffer = source.offer
+        val draft = DocumentDraft(
+            clientId = headerInvoice?.clientId ?: headerOffer?.clientId,
+            lines = source.lines.map { line ->
+                DraftLine(line.productId, line.description, line.quantity, line.unitPrice, line.productCode, line.unit, line.warehouse, line.surchargePercent)
+            },
+            issueDate = headerInvoice?.issueDate ?: headerOffer?.issueDate.orEmpty(),
+            dueDate = headerInvoice?.dueDate.orEmpty(),
+            validUntil = headerOffer?.validUntil.orEmpty(),
+            notes = headerInvoice?.notes ?: headerOffer?.notes.orEmpty(),
+            paymentTerms = headerInvoice?.paymentTerms ?: headerOffer?.paymentTerms.orEmpty(),
+            paymentMethod = headerInvoice?.paymentMethod ?: headerOffer?.paymentMethod.orEmpty(),
+            operation = headerInvoice?.operation ?: headerOffer?.operation.orEmpty(),
+            contract = headerInvoice?.contract ?: headerOffer?.contract.orEmpty(),
+            c3Reference = headerInvoice?.c3Reference.orEmpty(),
+            c3Id = headerInvoice?.c3Id
+        )
+        return saveDocument(isOffer, null, draft)
+    }
+
     suspend fun convertOffer(offerId: String): String = db.withTransaction {
         val offer = db.offerDao().findById(offerId) ?: throw IllegalArgumentException("La oferta no existe")
         require(offer.convertedInvoiceId == null) { "La oferta ya fue convertida" }
