@@ -22,14 +22,18 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT COUNT(*) FROM document_lines WHERE productId = :id") suspend fun documentReferences(id: String): Int
 }
 @Dao interface InvoiceDao {
+ @Query("DELETE FROM invoices WHERE id = :id AND status = 'BORRADOR'") suspend fun deleteDraft(id: String): Int
  @Query("SELECT * FROM invoices ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<InvoiceEntity>>
  @Query("SELECT * FROM invoices WHERE id = :id LIMIT 1") suspend fun findById(id: String): InvoiceEntity?
  @Query("SELECT COUNT(*) FROM invoices") suspend fun count(): Int
  @Query("SELECT * FROM invoices WHERE c3Reference = :reference LIMIT 1") suspend fun findByC3Reference(reference: String): InvoiceEntity?
+ @Query("SELECT * FROM invoices WHERE c3Id = :c3Id ORDER BY number") fun observeForC3(c3Id: String): Flow<List<InvoiceEntity>>
+ @Query("SELECT * FROM invoices WHERE c3Id = :c3Id ORDER BY number") suspend fun findForC3(c3Id: String): List<InvoiceEntity>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(invoice: InvoiceEntity)
  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(invoice: InvoiceEntity)
 }
 @Dao interface OfferDao {
+ @Query("DELETE FROM offers WHERE id = :id AND status = 'BORRADOR' AND convertedInvoiceId IS NULL") suspend fun deleteDraft(id: String): Int
  @Query("SELECT * FROM offers ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<OfferEntity>>
  @Query("SELECT * FROM offers WHERE id = :id LIMIT 1") suspend fun findById(id: String): OfferEntity?
  @Query("SELECT COUNT(*) FROM offers") suspend fun count(): Int
@@ -46,4 +50,11 @@ import kotlinx.coroutines.flow.Flow
 @Dao interface CompanyProfileDao {
  @Query("SELECT * FROM company_profile WHERE id = 1 LIMIT 1") fun observe(): Flow<CompanyProfileEntity?>
  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(profile: CompanyProfileEntity)
+}
+
+@Dao interface C3BatchDao {
+ @Query("SELECT * FROM c3_batches ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<C3BatchEntity>>
+ @Query("SELECT * FROM c3_batches WHERE id = :id LIMIT 1") suspend fun findById(id: String): C3BatchEntity?
+ @Query("SELECT COUNT(*) FROM c3_batches") suspend fun count(): Int
+ @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(batch: C3BatchEntity)
 }

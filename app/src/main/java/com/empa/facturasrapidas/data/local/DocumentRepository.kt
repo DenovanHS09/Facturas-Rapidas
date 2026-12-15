@@ -32,7 +32,7 @@ data class DocumentDraft(
     val paymentMethod: String = "",
     val operation: String = "",
     val contract: String = "",
-    val c3Reference: String = ""
+    val c3Reference: String = "", val c3Id: String? = null
 )
 
 data class DocumentDetails(
@@ -46,6 +46,13 @@ data class DocumentDetails(
 class DocumentRepository(private val db: AppDatabase) {
     private fun money(value: BigDecimal) = BillingRules.money(value)
 
+    suspend fun createC3(clientId: String, issueDate: String): C3BatchEntity = db.withTransaction {
+        require(db.clientDao().findById(clientId) != null) { "Selecciona un cliente válido." }
+        require(issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Fecha del C3 no válida." }
+        val number = "C3-" + (db.c3BatchDao().count() + 1).toString().padStart(6, '0')
+        C3BatchEntity(UUID.randomUUID().toString(), number, clientId, issueDate).also { db.c3BatchDao().insert(it) }
+    }
+
     suspend fun createDocument(isOffer: Boolean, clientId: String?, description: String, quantityText: String, priceText: String, notes: String): String =
         saveDocument(isOffer, null, DocumentDraft(clientId, listOf(DraftLine(description = description, quantity = quantityText, unitPrice = priceText)), notes = notes))
 
@@ -56,11 +63,21 @@ class DocumentRepository(private val db: AppDatabase) {
         val existingOffer = if (isOffer && documentId != null) db.offerDao().findById(documentId) else null
         if (documentId != null) {
             require(if (isOffer) existingOffer != null else existingInvoice != null) { "El documento no existe" }
+            require((existingOffer?.status ?: existingInvoice?.status) == "BORRADOR") {
+                "Solo se pueden editar documentos que sigan en borrador."
+            }
             require(existingOffer?.convertedInvoiceId == null) { "No se puede editar una oferta ya convertida" }
         }
         val id = documentId ?: UUID.randomUUID().toString()
         val type = if (isOffer) "OFERTA" else "FACTURA"
-        val client = draft.clientId?.let { db.clientDao().findById(it) }
+        require(!draft.clientId.isNullOrBlank() || !draft.c3Id.isNullOrBlank()) { "Debes seleccionar un cliente o un C3." }
+        val batch = if (!isOffer && !draft.c3Id.isNullOrBlank()) db.c3BatchDao().findById(draft.c3Id) else null
+        require(draft.c3Id.isNullOrBlank() || batch != null) { "El C3 seleccionado ya no existe." }
+        val effectiveClientId = batch?.clientId ?: draft.clientId
+        val effectiveIssueDate = batch?.issueDate ?: draft.issueDate
+        require(!effectiveClientId.isNullOrBlank()) { "El C3 no tiene un cliente válido." }
+        db.clientDao().findById(effectiveClientId)
+            ?: throw IllegalArgumentException("El cliente seleccionado ya no existe. Selecciona otro cliente.")
         val normalizedLines = draft.lines.map { line ->
             val quantity = line.quantity.trim().replace(',', '.').toBigDecimalOrNull()
                 ?: throw IllegalArgumentException("Cantidad no válida")
@@ -98,17 +115,30 @@ class DocumentRepository(private val db: AppDatabase) {
             ))
         } else {
             db.invoiceDao().save(InvoiceEntity(
-                id = id, number = number, clientId = draft.clientId, issueDate = draft.issueDate,
+                id = id, number = number, clientId = effectiveClientId, issueDate = effectiveIssueDate,
                 status = existingInvoice?.status ?: "BORRADOR", subtotal = amounts.subtotal.toPlainString(),
                 total = amounts.total.toPlainString(), notes = draft.notes, dueDate = draft.dueDate,
                 paymentTerms = draft.paymentTerms, surchargeTotal = amounts.surcharge.toPlainString(),
                 paymentMethod = draft.paymentMethod, operation = draft.operation,
-                contract = draft.contract, c3Reference = draft.c3Reference
+                contract = draft.contract, c3Reference = draft.c3Reference, c3Id = batch?.id
             ))
         }
         db.documentLineDao().deleteForDocument(id, type)
         db.documentLineDao().insertAll(normalizedLines)
         id
+    }
+
+    suspend fun deleteDraft(documentId: String, isOffer: Boolean) = db.withTransaction {
+        val existing = if (isOffer) db.offerDao().findById(documentId) else null
+        val invoice = if (!isOffer) db.invoiceDao().findById(documentId) else null
+        require(if (isOffer) existing != null else invoice != null) { "El documento no existe." }
+        require((existing?.status ?: invoice?.status) == "BORRADOR") {
+            "Solo se pueden eliminar documentos que sigan en borrador."
+        }
+        require(existing?.convertedInvoiceId == null) { "No se puede eliminar una oferta ya convertida." }
+        val deleted = if (isOffer) db.offerDao().deleteDraft(documentId) else db.invoiceDao().deleteDraft(documentId)
+        check(deleted == 1) { "No se pudo eliminar el borrador." }
+        db.documentLineDao().deleteForDocument(documentId, if (isOffer) "OFERTA" else "FACTURA")
     }
 
     suspend fun getDetails(documentId: String, isOffer: Boolean): DocumentDetails = db.withTransaction {
@@ -120,6 +150,29 @@ class DocumentRepository(private val db: AppDatabase) {
             val invoice = db.invoiceDao().findById(documentId) ?: throw IllegalArgumentException("La factura no existe")
             DocumentDetails(documentId, type, invoice = invoice, lines = db.documentLineDao().getForDocument(documentId, type))
         }
+    }
+
+    suspend fun duplicateDocument(documentId: String, isOffer: Boolean): String {
+        val source = getDetails(documentId, isOffer)
+        val headerInvoice = source.invoice
+        val headerOffer = source.offer
+        val draft = DocumentDraft(
+            clientId = headerInvoice?.clientId ?: headerOffer?.clientId,
+            lines = source.lines.map { line ->
+                DraftLine(line.productId, line.description, line.quantity, line.unitPrice, line.productCode, line.unit, line.warehouse, line.surchargePercent)
+            },
+            issueDate = headerInvoice?.issueDate ?: headerOffer?.issueDate.orEmpty(),
+            dueDate = headerInvoice?.dueDate.orEmpty(),
+            validUntil = headerOffer?.validUntil.orEmpty(),
+            notes = headerInvoice?.notes ?: headerOffer?.notes.orEmpty(),
+            paymentTerms = headerInvoice?.paymentTerms ?: headerOffer?.paymentTerms.orEmpty(),
+            paymentMethod = headerInvoice?.paymentMethod ?: headerOffer?.paymentMethod.orEmpty(),
+            operation = headerInvoice?.operation ?: headerOffer?.operation.orEmpty(),
+            contract = headerInvoice?.contract ?: headerOffer?.contract.orEmpty(),
+            c3Reference = headerInvoice?.c3Reference.orEmpty(),
+            c3Id = headerInvoice?.c3Id
+        )
+        return saveDocument(isOffer, null, draft)
     }
 
     suspend fun convertOffer(offerId: String): String = db.withTransaction {
