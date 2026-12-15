@@ -36,7 +36,8 @@ data class InvoiceEntity(
     val status: String = "BORRADOR", val subtotal: String = "0", val total: String = "0", val notes: String = "",
     val dueDate: String = "", val paymentTerms: String = "",
     val surchargeTotal: String = "0", val paymentMethod: String = "", val operation: String = "",
-    val contract: String = "", val totalInWords: String = "", val c3Reference: String = ""
+    val contract: String = "", val totalInWords: String = "", val c3Reference: String = "",
+    val c3Id: String? = null
 )
 
 @Entity(tableName = "offers")
@@ -64,4 +65,12 @@ data class CompanyProfileEntity(
     val nit: String = "", val bankPayee: String = "", val bankAccount: String = "",
     val bankBranch: String = "", val preparedBy: String = "", val preparedByRole: String = "",
     val signatureUri: String? = null, val stampUri: String? = null
+)
+
+@Entity(tableName = "c3_batches")
+data class C3BatchEntity(
+    @PrimaryKey val id: String,
+    val number: String,
+    val clientId: String,
+    val issueDate: String
 )
