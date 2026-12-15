@@ -12,8 +12,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.empa.facturasrapidas.data.local.C3BatchEntity
 import com.empa.facturasrapidas.data.local.ClientEntity
 import com.empa.facturasrapidas.data.local.InvoiceEntity
+import com.empa.facturasrapidas.data.local.OfferEntity
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -34,15 +33,19 @@ internal fun C3ListScreen(
     modifier: Modifier,
     batches: List<C3BatchEntity>,
     clients: List<ClientEntity>,
-    onCreate: (String, String) -> Unit,
-    onOpen: (C3BatchEntity) -> Unit
+    onCreate: (String, String, String) -> Unit,
+    onOpen: (C3BatchEntity) -> Unit,
+    onRename: (C3BatchEntity, String) -> Unit,
+    onDelete: (C3BatchEntity) -> Unit
 ) {
     var showCreate by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<C3BatchEntity?>(null) }
+    var deleting by remember { mutableStateOf<C3BatchEntity?>(null) }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text("Comprobantes C3", style = MaterialTheme.typography.titleLarge)
-                Text("Agrupa varias facturas del mismo cliente y fecha.")
+                Text("Agrupa facturas y ofertas del mismo cliente y fecha.")
             }
             Button(onClick = { showCreate = true }) { Text("Nuevo C3") }
         }
@@ -50,11 +53,16 @@ internal fun C3ListScreen(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(batches, key = { it.id }) { batch ->
                 Card(Modifier.fillMaxWidth().clickable { onOpen(batch) }) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(batch.number, style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleMedium)
+                        if (batch.name.isNotBlank()) Text(batch.number, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty())
                         Text("Fecha: ${batch.issueDate}")
-                        Text("Abrir comprobante y gestionar sus facturas", color = MaterialTheme.colorScheme.primary)
+                        Row {
+                            TextButton(onClick = { onOpen(batch) }) { Text("Abrir") }
+                            TextButton(onClick = { editing = batch }) { Text("Cambiar nombre") }
+                            TextButton(onClick = { deleting = batch }) { Text("Eliminar C3") }
+                        }
                     }
                 }
             }
@@ -63,33 +71,47 @@ internal fun C3ListScreen(
     if (showCreate) {
         var clientId by remember { mutableStateOf(clients.firstOrNull()?.id.orEmpty()) }
         var date by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())) }
-        var menu by remember { mutableStateOf(false) }
+        var name by remember { mutableStateOf("") }
         var validation by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showCreate = false },
             title = { Text("Nuevo comprobante C3") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente obligatorio")
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        clients.forEach { client ->
-                            DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; menu = false })
-                        }
-                    }
+                    OutlinedTextField(clientId, { clientId = it }, label = { Text("ID del cliente") }, modifier = Modifier.fillMaxWidth())
+                    Text("Selecciona un cliente desde el catálogo antes de crear el C3.", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(date, { date = it }, label = { Text("Fecha (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(name, { name = it }, label = { Text("Nombre del grupo (opcional)") }, modifier = Modifier.fillMaxWidth())
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    if (clientId.isBlank()) validation = "Selecciona un cliente."
+                    if (clientId.isBlank() || clients.none { it.id == clientId }) validation = "Selecciona un cliente válido."
                     else if (!date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) validation = "Introduce la fecha como AAAA-MM-DD."
-                    else { showCreate = false; onCreate(clientId, date) }
+                    else { showCreate = false; onCreate(clientId, date, name.trim()) }
                 }) { Text("Crear C3") }
             },
             dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancelar") } }
+        )
+    }
+    editing?.let { batch ->
+        var name by remember(batch) { mutableStateOf(batch.name) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text("Cambiar nombre del C3") },
+            text = { OutlinedTextField(name, { name = it }, label = { Text("Nombre del grupo") }, modifier = Modifier.fillMaxWidth(), singleLine = true) },
+            confirmButton = { Button(onClick = { onRename(batch, name); editing = null }, enabled = name.isNotBlank()) { Text("Guardar") } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancelar") } }
+        )
+    }
+    deleting?.let { batch ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Eliminar grupo C3") },
+            text = { Text("Se eliminará el grupo, pero solo si ya no contiene facturas ni ofertas. Los documentos no se borran automáticamente.") },
+            confirmButton = { Button(onClick = { onDelete(batch); deleting = null }) { Text("Eliminar C3") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } }
         )
     }
 }
@@ -100,25 +122,69 @@ internal fun C3DetailScreen(
     batch: C3BatchEntity,
     clientName: String,
     invoices: List<InvoiceEntity>,
-    onOpen: (String) -> Unit,
+    offers: List<OfferEntity>,
+    onOpenInvoice: (String) -> Unit,
+    onOpenOffer: (String) -> Unit,
     onNewInvoice: () -> Unit,
-    onPrint: () -> Unit
+    onNewOffer: () -> Unit,
+    onPrint: () -> Unit,
+    onEditC3: () -> Unit,
+    onDeleteC3: () -> Unit,
+    onEditInvoice: (String) -> Unit,
+    onDuplicateInvoice: (String) -> Unit,
+    onDeleteInvoice: (String) -> Unit,
+    onEditOffer: (String) -> Unit,
+    onDuplicateOffer: (String) -> Unit,
+    onDeleteOffer: (String) -> Unit
 ) {
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(batch.number, style = MaterialTheme.typography.titleLarge)
+        Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleLarge)
+        if (batch.name.isNotBlank()) Text(batch.number, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Cliente: $clientName")
         Text("Fecha de emisión: ${batch.issueDate}")
+        Row {
+            TextButton(onClick = onEditC3) { Text("Cambiar nombre") }
+            TextButton(onClick = onDeleteC3) { Text("Eliminar grupo") }
+        }
         Button(onClick = onNewInvoice, modifier = Modifier.fillMaxWidth()) { Text("Añadir factura a este C3") }
-        OutlinedButton(onClick = onPrint, enabled = invoices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Imprimir C3 · PDF conjunto") }
+        OutlinedButton(onClick = onNewOffer, modifier = Modifier.fillMaxWidth()) { Text("Añadir oferta a este C3") }
+        OutlinedButton(onClick = onPrint, enabled = invoices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Imprimir facturas del C3 · PDF conjunto") }
         Text("Facturas incluidas: ${invoices.size}", style = MaterialTheme.typography.titleMedium)
         if (invoices.isEmpty()) Text("Este C3 todavía no contiene facturas.")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(invoices, key = { it.id }) { invoice ->
-                Card(Modifier.fillMaxWidth().clickable { onOpen(invoice.id) }) {
-                    Column(Modifier.padding(14.dp)) {
+                Card(Modifier.fillMaxWidth().clickable { onOpenInvoice(invoice.id) }) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(invoice.number, style = MaterialTheme.typography.titleMedium)
-                        Text("Estado: ${invoice.status} · Total: ${invoice.total}")
-                        Text("Toca para consultar o editar el borrador.")
+                        Text("Factura · ${invoice.status} · Total: ${invoice.total}")
+                        Row {
+                            TextButton(onClick = { onOpenInvoice(invoice.id) }) { Text("Abrir") }
+                            if (invoice.status == "BORRADOR") {
+                                TextButton(onClick = { onEditInvoice(invoice.id) }) { Text("Editar") }
+                                TextButton(onClick = { onDuplicateInvoice(invoice.id) }) { Text("Duplicar") }
+                                TextButton(onClick = { onDeleteInvoice(invoice.id) }) { Text("Eliminar borrador") }
+                            } else TextButton(onClick = { onDuplicateInvoice(invoice.id) }) { Text("Duplicar") }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Ofertas incluidas: ${offers.size}", style = MaterialTheme.typography.titleMedium)
+        if (offers.isEmpty()) Text("Este C3 todavía no contiene ofertas.")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(offers, key = { it.id }) { offer ->
+                Card(Modifier.fillMaxWidth().clickable { onOpenOffer(offer.id) }) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(offer.number, style = MaterialTheme.typography.titleMedium)
+                        Text("Oferta · ${offer.status} · Total: ${offer.total}")
+                        Row {
+                            TextButton(onClick = { onOpenOffer(offer.id) }) { Text("Abrir") }
+                            if (offer.status == "BORRADOR" && offer.convertedInvoiceId == null) {
+                                TextButton(onClick = { onEditOffer(offer.id) }) { Text("Editar") }
+                                TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
+                                TextButton(onClick = { onDeleteOffer(offer.id) }) { Text("Eliminar borrador") }
+                            } else TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
+                        }
                     }
                 }
             }
