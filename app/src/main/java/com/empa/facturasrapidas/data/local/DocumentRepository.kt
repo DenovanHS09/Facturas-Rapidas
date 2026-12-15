@@ -10,6 +10,15 @@ import java.util.UUID
 
 private fun currentDate(): String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
 
+internal fun nextInvoiceNumber(existingNumbers: List<String>): String {
+    val parsed = existingNumbers.mapNotNull { value ->
+        Regex("^(.*?)(\\d+)$").matchEntire(value)?.let { it.groupValues[1] to it.groupValues[2] }
+    }.maxByOrNull { it.second.toLongOrNull() ?: -1L }
+    if (parsed == null) return "FA-000001"
+    val next = (parsed.second.toLongOrNull() ?: 0L) + 1L
+    return parsed.first + next.toString().padStart(parsed.second.length, '0')
+}
+
 data class DraftLine(
     val productId: String? = null,
     val description: String,
@@ -32,7 +41,8 @@ data class DocumentDraft(
     val paymentMethod: String = "",
     val operation: String = "",
     val contract: String = "",
-    val c3Reference: String = "", val c3Id: String? = null
+    val c3Reference: String = "", val c3Id: String? = null,
+    val number: String = ""
 )
 
 data class DocumentDetails(
@@ -46,12 +56,28 @@ data class DocumentDetails(
 class DocumentRepository(private val db: AppDatabase) {
     private fun money(value: BigDecimal) = BillingRules.money(value)
 
-    suspend fun createC3(clientId: String, issueDate: String): C3BatchEntity = db.withTransaction {
+    suspend fun createC3(clientId: String, issueDate: String, name: String = ""): C3BatchEntity = db.withTransaction {
         require(db.clientDao().findById(clientId) != null) { "Selecciona un cliente válido." }
         require(issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Fecha del C3 no válida." }
         val number = "C3-" + (db.c3BatchDao().count() + 1).toString().padStart(6, '0')
-        C3BatchEntity(UUID.randomUUID().toString(), number, clientId, issueDate).also { db.c3BatchDao().insert(it) }
+        C3BatchEntity(UUID.randomUUID().toString(), number, clientId, issueDate, name.trim()).also { db.c3BatchDao().insert(it) }
     }
+
+    suspend fun renameC3(id: String, name: String) = db.withTransaction {
+        require(db.c3BatchDao().findById(id) != null) { "El C3 no existe." }
+        require(name.isNotBlank()) { "El nombre del C3 no puede estar vacío." }
+        check(db.c3BatchDao().rename(id, name.trim()) == 1) { "No se pudo renombrar el C3." }
+    }
+
+    suspend fun deleteC3(id: String) = db.withTransaction {
+        require(db.c3BatchDao().findById(id) != null) { "El C3 no existe." }
+        require(db.c3BatchDao().invoiceCount(id) + db.c3BatchDao().offerCount(id) == 0) {
+            "Elimina primero los documentos del C3 antes de eliminar el grupo."
+        }
+        check(db.c3BatchDao().delete(id) == 1) { "No se pudo eliminar el C3." }
+    }
+
+    private suspend fun nextInvoiceNumber(): String = nextInvoiceNumber(db.invoiceDao().allNumbers())
 
     suspend fun createDocument(isOffer: Boolean, clientId: String?, description: String, quantityText: String, priceText: String, notes: String): String =
         saveDocument(isOffer, null, DocumentDraft(clientId, listOf(DraftLine(description = description, quantity = quantityText, unitPrice = priceText)), notes = notes))
@@ -71,7 +97,7 @@ class DocumentRepository(private val db: AppDatabase) {
         val id = documentId ?: UUID.randomUUID().toString()
         val type = if (isOffer) "OFERTA" else "FACTURA"
         require(!draft.clientId.isNullOrBlank() || !draft.c3Id.isNullOrBlank()) { "Debes seleccionar un cliente o un C3." }
-        val batch = if (!isOffer && !draft.c3Id.isNullOrBlank()) db.c3BatchDao().findById(draft.c3Id) else null
+        val batch = if (!draft.c3Id.isNullOrBlank()) db.c3BatchDao().findById(draft.c3Id) else null
         require(draft.c3Id.isNullOrBlank() || batch != null) { "El C3 seleccionado ya no existe." }
         val effectiveClientId = batch?.clientId ?: draft.clientId
         val effectiveIssueDate = batch?.issueDate ?: draft.issueDate
@@ -100,18 +126,22 @@ class DocumentRepository(private val db: AppDatabase) {
             )
         }
         val amounts = BillingRules.amounts(normalizedLines)
-        val number = existingInvoice?.number ?: existingOffer?.number ?: if (isOffer)
-            "OF-" + (db.offerDao().count() + 1).toString().padStart(6, '0')
-        else "FA-" + (db.invoiceDao().count() + 1).toString().padStart(6, '0')
+        val number = if (isOffer) existingOffer?.number ?: ("OF-" + (db.offerDao().count() + 1).toString().padStart(6, '0'))
+            else draft.number.trim().ifBlank { existingInvoice?.number ?: nextInvoiceNumber() }
+        if (!isOffer) {
+            val sameInvoice = db.invoiceDao().findByNumber(number)
+            require(sameInvoice == null || sameInvoice.id == id) { "Ya existe una factura con ese número." }
+            require(db.offerDao().findByNumber(number) == null) { "El número ya está utilizado por una oferta." }
+        }
 
         if (isOffer) {
             db.offerDao().save(OfferEntity(
-                id = id, number = number, clientId = draft.clientId, issueDate = draft.issueDate,
+                id = id, number = number, clientId = effectiveClientId, issueDate = effectiveIssueDate,
                 validUntil = draft.validUntil, status = existingOffer?.status ?: "BORRADOR",
                 total = amounts.total.toPlainString(), convertedInvoiceId = existingOffer?.convertedInvoiceId,
                 notes = draft.notes, paymentTerms = draft.paymentTerms, subtotal = amounts.subtotal.toPlainString(),
                 surchargeTotal = amounts.surcharge.toPlainString(), paymentMethod = draft.paymentMethod,
-                operation = draft.operation, contract = draft.contract
+                operation = draft.operation, contract = draft.contract, c3Id = batch?.id
             ))
         } else {
             db.invoiceDao().save(InvoiceEntity(
@@ -170,7 +200,7 @@ class DocumentRepository(private val db: AppDatabase) {
             operation = headerInvoice?.operation ?: headerOffer?.operation.orEmpty(),
             contract = headerInvoice?.contract ?: headerOffer?.contract.orEmpty(),
             c3Reference = headerInvoice?.c3Reference.orEmpty(),
-            c3Id = headerInvoice?.c3Id
+            c3Id = headerInvoice?.c3Id ?: headerOffer?.c3Id
         )
         return saveDocument(isOffer, null, draft)
     }
@@ -179,10 +209,10 @@ class DocumentRepository(private val db: AppDatabase) {
         val offer = db.offerDao().findById(offerId) ?: throw IllegalArgumentException("La oferta no existe")
         require(offer.convertedInvoiceId == null) { "La oferta ya fue convertida" }
         val id = UUID.randomUUID().toString()
-        val number = "FA-" + (db.invoiceDao().count() + 1).toString().padStart(6, '0')
+        val number = nextInvoiceNumber()
         val lines = db.documentLineDao().getForDocument(offerId, "OFERTA")
         db.invoiceDao().insert(InvoiceEntity(
-            id = id, number = number, clientId = offer.clientId, issueDate = currentDate(),
+            id = id, number = number, clientId = offer.clientId, issueDate = offer.c3Id?.let { db.c3BatchDao().findById(it)?.issueDate } ?: currentDate(), c3Id = offer.c3Id,
             subtotal = offer.subtotal, total = offer.total, surchargeTotal = offer.surchargeTotal,
             notes = "Generada desde la oferta " + offer.number, paymentTerms = offer.paymentTerms,
             paymentMethod = offer.paymentMethod, operation = offer.operation, contract = offer.contract,

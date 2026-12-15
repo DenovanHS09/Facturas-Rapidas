@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT * FROM invoices ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<InvoiceEntity>>
  @Query("SELECT * FROM invoices WHERE id = :id LIMIT 1") suspend fun findById(id: String): InvoiceEntity?
  @Query("SELECT COUNT(*) FROM invoices") suspend fun count(): Int
+ @Query("SELECT number FROM invoices") suspend fun allNumbers(): List<String>
+ @Query("SELECT * FROM invoices WHERE number = :number LIMIT 1") suspend fun findByNumber(number: String): InvoiceEntity?
  @Query("SELECT * FROM invoices WHERE c3Reference = :reference LIMIT 1") suspend fun findByC3Reference(reference: String): InvoiceEntity?
  @Query("SELECT * FROM invoices WHERE c3Id = :c3Id ORDER BY number") fun observeForC3(c3Id: String): Flow<List<InvoiceEntity>>
  @Query("SELECT * FROM invoices WHERE c3Id = :c3Id ORDER BY number") suspend fun findForC3(c3Id: String): List<InvoiceEntity>
@@ -37,6 +39,9 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT * FROM offers ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<OfferEntity>>
  @Query("SELECT * FROM offers WHERE id = :id LIMIT 1") suspend fun findById(id: String): OfferEntity?
  @Query("SELECT COUNT(*) FROM offers") suspend fun count(): Int
+ @Query("SELECT * FROM offers WHERE c3Id = :c3Id ORDER BY number") fun observeForC3(c3Id: String): Flow<List<OfferEntity>>
+ @Query("SELECT * FROM offers WHERE c3Id = :c3Id") suspend fun findForC3(c3Id: String): List<OfferEntity>
+ @Query("SELECT * FROM offers WHERE number = :number LIMIT 1") suspend fun findByNumber(number: String): OfferEntity?
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(offer: OfferEntity)
  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(offer: OfferEntity)
  @Query("UPDATE offers SET status = 'CONVERTIDA', convertedInvoiceId = :invoiceId WHERE id = :offerId AND convertedInvoiceId IS NULL") suspend fun markConverted(offerId: String, invoiceId: String): Int
@@ -57,4 +62,8 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT * FROM c3_batches WHERE id = :id LIMIT 1") suspend fun findById(id: String): C3BatchEntity?
  @Query("SELECT COUNT(*) FROM c3_batches") suspend fun count(): Int
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(batch: C3BatchEntity)
+ @Query("UPDATE c3_batches SET name = :name WHERE id = :id") suspend fun rename(id: String, name: String): Int
+ @Query("DELETE FROM c3_batches WHERE id = :id") suspend fun delete(id: String): Int
+ @Query("SELECT COUNT(*) FROM invoices WHERE c3Id = :id") suspend fun invoiceCount(id: String): Int
+ @Query("SELECT COUNT(*) FROM offers WHERE c3Id = :id") suspend fun offerCount(id: String): Int
 }

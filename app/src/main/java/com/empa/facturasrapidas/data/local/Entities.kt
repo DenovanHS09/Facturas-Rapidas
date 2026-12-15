@@ -46,7 +46,8 @@ data class OfferEntity(
     val validUntil: String = "", val status: String = "BORRADOR", val total: String = "0",
     val convertedInvoiceId: String? = null, val notes: String = "", val paymentTerms: String = "",
     val subtotal: String = "0", val surchargeTotal: String = "0", val paymentMethod: String = "",
-    val operation: String = "", val contract: String = "", val totalInWords: String = ""
+    val operation: String = "", val contract: String = "", val totalInWords: String = "",
+    val c3Id: String? = null
 )
 
 @Entity(tableName = "document_lines", indices = [Index(value = ["documentId", "documentType"])])
@@ -72,5 +73,6 @@ data class C3BatchEntity(
     @PrimaryKey val id: String,
     val number: String,
     val clientId: String,
-    val issueDate: String
+    val issueDate: String,
+    val name: String = ""
 )
