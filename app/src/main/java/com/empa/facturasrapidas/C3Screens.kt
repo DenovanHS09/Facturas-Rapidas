@@ -101,13 +101,15 @@ internal fun C3DetailScreen(
     clientName: String,
     invoices: List<InvoiceEntity>,
     onOpen: (String) -> Unit,
-    onNewInvoice: () -> Unit
+    onNewInvoice: () -> Unit,
+    onPrint: () -> Unit
 ) {
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(batch.number, style = MaterialTheme.typography.titleLarge)
         Text("Cliente: $clientName")
         Text("Fecha de emisión: ${batch.issueDate}")
         Button(onClick = onNewInvoice, modifier = Modifier.fillMaxWidth()) { Text("Añadir factura a este C3") }
+        OutlinedButton(onClick = onPrint, enabled = invoices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Imprimir C3 · PDF conjunto") }
         Text("Facturas incluidas: ${invoices.size}", style = MaterialTheme.typography.titleMedium)
         if (invoices.isEmpty()) Text("Este C3 todavía no contiene facturas.")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
