@@ -70,11 +70,12 @@ class DocumentRepository(private val db: AppDatabase) {
         }
         val id = documentId ?: UUID.randomUUID().toString()
         val type = if (isOffer) "OFERTA" else "FACTURA"
-        require(!draft.clientId.isNullOrBlank()) { "Debes seleccionar un cliente antes de guardar." }
+        require(!draft.clientId.isNullOrBlank() || !draft.c3Id.isNullOrBlank()) { "Debes seleccionar un cliente o un C3." }
         val batch = if (!isOffer && !draft.c3Id.isNullOrBlank()) db.c3BatchDao().findById(draft.c3Id) else null
         require(draft.c3Id.isNullOrBlank() || batch != null) { "El C3 seleccionado ya no existe." }
         val effectiveClientId = batch?.clientId ?: draft.clientId
         val effectiveIssueDate = batch?.issueDate ?: draft.issueDate
+        require(!effectiveClientId.isNullOrBlank()) { "El C3 no tiene un cliente válido." }
         db.clientDao().findById(effectiveClientId)
             ?: throw IllegalArgumentException("El cliente seleccionado ya no existe. Selecciona otro cliente.")
         val normalizedLines = draft.lines.map { line ->
