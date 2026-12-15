@@ -455,8 +455,8 @@ private fun DocumentEditor(
             if (isEmpty()) add(LineForm())
         }
     }
-    var clientId by remember(initial) { mutableStateOf(initialHeader?.clientId ?: initialOffer?.clientId) }
-    var issueDate by remember(initial) { mutableStateOf(initialHeader?.issueDate ?: initialOffer?.issueDate ?: SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())) }
+    var clientId by remember(initial, initialC3) { mutableStateOf(initialC3?.clientId ?: initialHeader?.clientId ?: initialOffer?.clientId) }
+    var issueDate by remember(initial, initialC3) { mutableStateOf(initialC3?.issueDate ?: initialHeader?.issueDate ?: initialOffer?.issueDate ?: SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())) }
     var dueDate by remember(initial) { mutableStateOf(initialHeader?.dueDate ?: "") }
     var validUntil by remember(initial) { mutableStateOf(initialOffer?.validUntil ?: "") }
     var notes by remember(initial) { mutableStateOf(initialHeader?.notes ?: initialOffer?.notes ?: "") }
@@ -472,17 +472,19 @@ private fun DocumentEditor(
         title = { Text(if (initial == null) if (isOffer) "Nueva oferta" else "Nueva factura" else "Editar ${if (isOffer) "oferta" else "factura"}") },
         text = {
             Column(Modifier.fillMaxWidth().height(520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box {
-                    OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente (obligatorio)")
-                    }
-                    DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
-                        clients.forEach { client ->
-                            DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false })
+                if (initialC3 == null) {
+                    Box {
+                        OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente (obligatorio)")
+                        }
+                        DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
+                            clients.forEach { client -> DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false }) }
                         }
                     }
+                    OutlinedTextField(issueDate, { issueDate = it }, label = { Text("Fecha de emisión (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                } else {
+                    Text("C3: " + initialC3.number + " · " + clients.firstOrNull { it.id == initialC3.clientId }?.name.orEmpty() + " · " + initialC3.issueDate)
                 }
-                OutlinedTextField(issueDate, { issueDate = it }, label = { Text("Fecha de emisión (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (isOffer) {
                     OutlinedTextField(validUntil, { validUntil = it }, label = { Text("Válida hasta (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth())
                 } else {
@@ -557,7 +559,8 @@ private fun DocumentEditor(
                     paymentMethod = paymentMethod.trim(),
                     operation = operation.trim(),
                     contract = contract.trim(),
-                    c3Reference = c3Reference.trim()
+                    c3Reference = c3Reference.trim(),
+                    c3Id = initialC3?.id
                 ))
             }) { Text("Guardar") }
         },
