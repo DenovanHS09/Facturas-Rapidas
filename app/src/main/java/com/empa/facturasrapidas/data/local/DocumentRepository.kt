@@ -49,7 +49,7 @@ class DocumentRepository(private val db: AppDatabase) {
     suspend fun createC3(clientId: String, issueDate: String): C3BatchEntity = db.withTransaction {
         require(db.clientDao().findById(clientId) != null) { "Selecciona un cliente válido." }
         require(issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Fecha del C3 no válida." }
-        val number = "C3-" + (db.c3BatchDao().count() + 1).toString().padStart(6, "0")
+        val number = "C3-" + (db.c3BatchDao().count() + 1).toString().padStart(6, '0')
         C3BatchEntity(UUID.randomUUID().toString(), number, clientId, issueDate).also { db.c3BatchDao().insert(it) }
     }
 
