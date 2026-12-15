@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -72,14 +74,23 @@ internal fun C3ListScreen(
         var clientId by remember { mutableStateOf(clients.firstOrNull()?.id.orEmpty()) }
         var date by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())) }
         var name by remember { mutableStateOf("") }
+        var clientMenu by remember { mutableStateOf(false) }
         var validation by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showCreate = false },
             title = { Text("Nuevo comprobante C3") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(clientId, { clientId = it }, label = { Text("ID del cliente") }, modifier = Modifier.fillMaxWidth())
-                    Text("Selecciona un cliente desde el catálogo antes de crear el C3.", style = MaterialTheme.typography.bodySmall)
+                    androidx.compose.foundation.layout.Box {
+                        OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente obligatorio")
+                        }
+                        DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
+                            clients.forEach { client ->
+                                DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false })
+                            }
+                        }
+                    }
                     OutlinedTextField(date, { date = it }, label = { Text("Fecha (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(name, { name = it }, label = { Text("Nombre del grupo (opcional)") }, modifier = Modifier.fillMaxWidth())
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
