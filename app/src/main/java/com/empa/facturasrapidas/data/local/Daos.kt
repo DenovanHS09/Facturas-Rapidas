@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT COUNT(*) FROM invoices") suspend fun count(): Int
  @Query("SELECT * FROM invoices WHERE c3Reference = :reference LIMIT 1") suspend fun findByC3Reference(reference: String): InvoiceEntity?
  @Query("SELECT * FROM invoices WHERE c3Id = :c3Id ORDER BY number") fun observeForC3(c3Id: String): Flow<List<InvoiceEntity>>
- @Query("SELECT * FROM invoices WHERE c3Id = :c3Id ORDER BY number") suspend fun findForC3(c3Id: String): List<InvoiceEntity?>
+ @Query("SELECT * FROM invoices WHERE c3Id = :c3Id ORDER BY number") suspend fun findForC3(c3Id: String): List<InvoiceEntity>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(invoice: InvoiceEntity)
  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(invoice: InvoiceEntity)
 }
