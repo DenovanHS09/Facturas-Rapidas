@@ -10,6 +10,15 @@ import java.util.UUID
 
 private fun currentDate(): String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
 
+internal fun nextInvoiceNumber(existingNumbers: List<String>): String {
+    val parsed = existingNumbers.mapNotNull { value ->
+        Regex("^(.*?)(\\d+)$").matchEntire(value)?.let { it.groupValues[1] to it.groupValues[2] }
+    }.maxByOrNull { it.second.toLongOrNull() ?: -1L }
+    if (parsed == null) return "FA-000001"
+    val next = (parsed.second.toLongOrNull() ?: 0L) + 1L
+    return parsed.first + next.toString().padStart(parsed.second.length, '0')
+}
+
 data class DraftLine(
     val productId: String? = null,
     val description: String,
@@ -68,14 +77,7 @@ class DocumentRepository(private val db: AppDatabase) {
         check(db.c3BatchDao().delete(id) == 1) { "No se pudo eliminar el C3." }
     }
 
-    private suspend fun nextInvoiceNumber(): String {
-        val parsed = db.invoiceDao().allNumbers().mapNotNull { value ->
-            Regex("^(.*?)(\\d+)$").matchEntire(value)?.let { it.groupValues[1] to it.groupValues[2] }
-        }.maxByOrNull { it.second.toLongOrNull() ?: -1L }
-        if (parsed == null) return "FA-000001"
-        val next = (parsed.second.toLongOrNull() ?: 0L) + 1L
-        return parsed.first + next.toString().padStart(parsed.second.length, '0')
-    }
+    private suspend fun nextInvoiceNumber(): String = nextInvoiceNumber(db.invoiceDao().allNumbers())
 
     suspend fun createDocument(isOffer: Boolean, clientId: String?, description: String, quantityText: String, priceText: String, notes: String): String =
         saveDocument(isOffer, null, DocumentDraft(clientId, listOf(DraftLine(description = description, quantity = quantityText, unitPrice = priceText)), notes = notes))
