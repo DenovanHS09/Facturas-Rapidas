@@ -56,11 +56,16 @@ class DocumentRepository(private val db: AppDatabase) {
         val existingOffer = if (isOffer && documentId != null) db.offerDao().findById(documentId) else null
         if (documentId != null) {
             require(if (isOffer) existingOffer != null else existingInvoice != null) { "El documento no existe" }
+            require((existingOffer?.status ?: existingInvoice?.status) == "BORRADOR") {
+                "Solo se pueden editar documentos que sigan en borrador."
+            }
             require(existingOffer?.convertedInvoiceId == null) { "No se puede editar una oferta ya convertida" }
         }
         val id = documentId ?: UUID.randomUUID().toString()
         val type = if (isOffer) "OFERTA" else "FACTURA"
-        val client = draft.clientId?.let { db.clientDao().findById(it) }
+        require(!draft.clientId.isNullOrBlank()) { "Debes seleccionar un cliente antes de guardar." }
+        db.clientDao().findById(draft.clientId)
+            ?: throw IllegalArgumentException("El cliente seleccionado ya no existe. Selecciona otro cliente.")
         val normalizedLines = draft.lines.map { line ->
             val quantity = line.quantity.trim().replace(',', '.').toBigDecimalOrNull()
                 ?: throw IllegalArgumentException("Cantidad no válida")
@@ -112,9 +117,16 @@ class DocumentRepository(private val db: AppDatabase) {
     }
 
     suspend fun deleteDraft(documentId: String, isOffer: Boolean) = db.withTransaction {
-        db.documentLineDao().deleteForDocument(documentId, if (isOffer) "OFERTA" else "FACTURA")
+        val existing = if (isOffer) db.offerDao().findById(documentId) else null
+        val invoice = if (!isOffer) db.invoiceDao().findById(documentId) else null
+        require(if (isOffer) existing != null else invoice != null) { "El documento no existe." }
+        require((existing?.status ?: invoice?.status) == "BORRADOR") {
+            "Solo se pueden eliminar documentos que sigan en borrador."
+        }
+        require(existing?.convertedInvoiceId == null) { "No se puede eliminar una oferta ya convertida." }
         val deleted = if (isOffer) db.offerDao().deleteDraft(documentId) else db.invoiceDao().deleteDraft(documentId)
-        check(deleted == 1) { "Solo se pueden eliminar documentos que sigan en borrador." }
+        check(deleted == 1) { "No se pudo eliminar el borrador." }
+        db.documentLineDao().deleteForDocument(documentId, if (isOffer) "OFERTA" else "FACTURA")
     }
 
     suspend fun getDetails(documentId: String, isOffer: Boolean): DocumentDetails = db.withTransaction {
