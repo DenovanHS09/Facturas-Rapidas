@@ -71,7 +71,11 @@ class DocumentRepository(private val db: AppDatabase) {
         val id = documentId ?: UUID.randomUUID().toString()
         val type = if (isOffer) "OFERTA" else "FACTURA"
         require(!draft.clientId.isNullOrBlank()) { "Debes seleccionar un cliente antes de guardar." }
-        db.clientDao().findById(draft.clientId)
+        val batch = if (!isOffer && !draft.c3Id.isNullOrBlank()) db.c3BatchDao().findById(draft.c3Id) else null
+        require(draft.c3Id.isNullOrBlank() || batch != null) { "El C3 seleccionado ya no existe." }
+        val effectiveClientId = batch?.clientId ?: draft.clientId
+        val effectiveIssueDate = batch?.issueDate ?: draft.issueDate
+        db.clientDao().findById(effectiveClientId)
             ?: throw IllegalArgumentException("El cliente seleccionado ya no existe. Selecciona otro cliente.")
         val normalizedLines = draft.lines.map { line ->
             val quantity = line.quantity.trim().replace(',', '.').toBigDecimalOrNull()
@@ -110,12 +114,12 @@ class DocumentRepository(private val db: AppDatabase) {
             ))
         } else {
             db.invoiceDao().save(InvoiceEntity(
-                id = id, number = number, clientId = draft.clientId, issueDate = draft.issueDate,
+                id = id, number = number, clientId = effectiveClientId, issueDate = effectiveIssueDate,
                 status = existingInvoice?.status ?: "BORRADOR", subtotal = amounts.subtotal.toPlainString(),
                 total = amounts.total.toPlainString(), notes = draft.notes, dueDate = draft.dueDate,
                 paymentTerms = draft.paymentTerms, surchargeTotal = amounts.surcharge.toPlainString(),
                 paymentMethod = draft.paymentMethod, operation = draft.operation,
-                contract = draft.contract, c3Reference = draft.c3Reference
+                contract = draft.contract, c3Reference = draft.c3Reference, c3Id = batch?.id
             ))
         }
         db.documentLineDao().deleteForDocument(id, type)
