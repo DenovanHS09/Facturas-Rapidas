@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.print.PrintManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -176,6 +177,8 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     var editorDetails by remember { mutableStateOf<DocumentDetails?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf<DocumentDetails?>(null) }
+    var pendingDelete by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var confirmExit by remember { mutableStateOf(false) }
 
     fun openDetails(id: String, isOffer: Boolean) {
         scope.launch {
@@ -184,6 +187,11 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 .onFailure { error = it.message ?: "No se pudo abrir el documento" }
         }
     }
+
+    BackHandler(enabled = section != "Inicio" || showEditor || details != null) {
+        when { showEditor -> showEditor = false; details != null -> details = null; section != "Inicio" -> section = "Inicio" }
+    }
+    BackHandler(enabled = section == "Inicio" && !showEditor && details == null) { confirmExit = true }
 
     Scaffold(
         topBar = {
@@ -210,11 +218,11 @@ private fun FacturasRapidasApp(db: AppDatabase) {
             "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }, onBackup = { backupSavePicker.launch("Facturas-Rapidas-Respaldo.frbk") }, onRestore = { backupOpenPicker.launch(arrayOf("application/octet-stream", "application/x-sqlite3", "*/*")) }) { section = it }
             "Facturas" -> DocumentList(
                 Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
-                clients, false, onOpen = { openDetails(it, false) }
+                clients, false, onOpen = { openDetails(it, false) }, onDelete = { pendingDelete = it to false }
             )
             "Ofertas" -> DocumentList(
                 Modifier.padding(padding), offers.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
-                clients, true, onOpen = { openDetails(it, true) }
+                clients, true, onOpen = { openDetails(it, true) }, onDelete = { pendingDelete = it to true }
             )
             "Clientes" -> ClientCatalogScreen(Modifier.padding(padding), clients,
                 onSave = { item -> scope.launch { runCatching { db.clientDao().upsert(item) }.onFailure { error = it.message ?: "No se pudo guardar el cliente" } } },
@@ -241,7 +249,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
             products = products,
             onDismiss = { showEditor = false },
             onSave = { draft ->
-                scope.launch {
+                if (draft.clientId.isNullOrBlank()) { error = "Debes seleccionar un cliente antes de guardar la factura o la oferta." } else scope.launch {
                     runCatching { repository.saveDocument(editorOffer, editorDetails?.id, draft) }
                         .onSuccess {
                             showEditor = false
@@ -265,6 +273,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 details = null
                 showEditor = true
             },
+            onDelete = { pendingDelete = document.id to (document.type == "OFERTA") },
             onConvert = {
                 scope.launch {
                     runCatching { repository.convertOffer(document.id) }
@@ -294,6 +303,11 @@ private fun FacturasRapidasApp(db: AppDatabase) {
             }
         )
     }
+
+    pendingDelete?.let { (id, isOffer) ->
+        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Eliminar documento") }, text = { Text("Esta acción eliminará definitivamente el borrador y sus conceptos. ¿Continuar?") }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDraft(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el borrador" } } }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } })
+    }
+    if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text("Salir de Facturas Rápidas") }, text = { Text("¿Deseas cerrar la aplicación?") }, confirmButton = { TextButton(onClick = { confirmExit = false; (context as? ComponentActivity)?.finish() }) { Text("Salir") } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Seguir trabajando") } })
 
     restoreUri?.let { selectedUri ->
         AlertDialog(
@@ -379,7 +393,8 @@ private fun DocumentList(
     documents: List<DocumentRow>,
     clients: List<ClientEntity>,
     isOffer: Boolean,
-    onOpen: (String) -> Unit
+    onOpen: (String) -> Unit,
+    onDelete: (Pair<String, Boolean>) -> Unit
 ) {
     if (documents.isEmpty()) {
         Column(modifier.fillMaxSize().padding(24.dp)) {
@@ -396,6 +411,7 @@ private fun DocumentList(
                         Text("Fecha: ${document.date} · ${document.status}")
                         Text("Total: ${document.total}", style = MaterialTheme.typography.bodyLarge)
                         Text("Toca para ver detalles", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar borrador") }
                     }
                 }
             }
@@ -448,10 +464,9 @@ private fun DocumentEditor(
             Column(Modifier.fillMaxWidth().height(520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box {
                     OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente (opcional)")
+                        Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente (obligatorio)")
                     }
                     DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
-                        DropdownMenuItem(text = { Text("Sin cliente") }, onClick = { clientId = null; clientMenu = false })
                         clients.forEach { client ->
                             DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false })
                         }
@@ -489,8 +504,7 @@ private fun DocumentEditor(
                                 OutlinedTextField(line.unitPrice, { lines[index] = line.copy(unitPrice = it) }, label = { Text("Precio unitario") }, modifier = Modifier.weight(1f), singleLine = true)
                             }
                             OutlinedTextField(line.unit, { lines[index] = line.copy(unit = it) }, label = { Text("Unidad de medida") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(line.warehouse, { lines[index] = line.copy(warehouse = it) }, label = { Text("Bodega (opcional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text("Recargo de este producto (%) — 0 = sin recargo") }, supportingText = { Text("Se aplica únicamente a este concepto.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                            OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text("Recargo de este producto (%) — 0 = sin recargo") }, supportingText = { Text("Se aplica únicamente a este concepto.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             val lineBase = lineTotal(line.quantity, line.unitPrice).toBigDecimalOrNull() ?: BigDecimal.ZERO
                             val linePercent = line.surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO }
                             val lineSurcharge = linePercent?.let { lineBase.multiply(it).divide(BigDecimal("100"), 2, RoundingMode.HALF_UP) } ?: BigDecimal.ZERO
@@ -552,6 +566,7 @@ private fun DocumentDetailDialog(
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onConvert: () -> Unit,
+    onDelete: () -> Unit,
     onPdfAction: (String) -> Unit
 ) {
     val invoice = details.invoice
@@ -595,8 +610,8 @@ private fun DocumentDetailDialog(
                 }
                 Row {
                     if (offer?.convertedInvoiceId == null && offer != null) TextButton(onClick = onConvert) { Text("Convertir") }
-                    if (offer?.convertedInvoiceId == null) TextButton(onClick = onEdit) { Text("Editar") }
-                    else if (invoice != null) TextButton(onClick = onEdit) { Text("Editar") }
+                    if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onEdit) { Text("Editar") }
+                    if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onDelete) { Text("Eliminar") }
                 }
             }
         }
