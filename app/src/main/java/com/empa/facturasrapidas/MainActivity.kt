@@ -320,9 +320,14 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 scope.launch {
                     runCatching { repository.duplicateDocument(document.id, document.type == "OFERTA") }
                         .onSuccess { newId ->
+                            val isOfferCopy = document.type == "OFERTA"
+                            val copy = repository.getDetails(newId, isOfferCopy)
                             details = null
-                            openDetails(newId, document.type == "OFERTA")
-                            notice = "Se creó una copia como nuevo borrador. Puedes modificarla antes de guardarla."
+                            editorOffer = isOfferCopy
+                            editorDetails = copy
+                            editorC3 = copy.invoice?.c3Id?.let { id -> c3Batches.firstOrNull { it.id == id } }
+                            showEditor = true
+                            notice = "Copia creada como nuevo borrador. Modifica lo necesario y guarda."
                         }
                         .onFailure { error = it.message ?: "No se pudo duplicar el documento." }
                 }
