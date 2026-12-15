@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import com.empa.facturasrapidas.data.local.AppDatabase
@@ -85,7 +87,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val database = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "facturas-rapidas.db")
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6)
             .build()
         setContent {
             FacturasRapidasTheme {
@@ -184,12 +186,49 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     var selectedC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
     var editorC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
     var showNewInvoiceChoice by remember { mutableStateOf(false) }
+    var editingC3Batch by remember { mutableStateOf<C3BatchEntity?>(null) }
 
     fun openDetails(id: String, isOffer: Boolean) {
         scope.launch {
             runCatching { repository.getDetails(id, isOffer) }
                 .onSuccess { details = it }
                 .onFailure { error = it.message ?: "No se pudo abrir el documento" }
+        }
+    }
+
+    fun editDocument(id: String, isOffer: Boolean) {
+        scope.launch {
+            runCatching { repository.getDetails(id, isOffer) }
+                .onSuccess { document ->
+                    val status = document.invoice?.status ?: document.offer?.status
+                    if (status != "BORRADOR") error = "Solo se pueden editar documentos en borrador."
+                    else {
+                        editorOffer = isOffer
+                        editorDetails = document
+                        val c3Id = document.invoice?.c3Id ?: document.offer?.c3Id
+                        editorC3 = c3Id?.let { value -> c3Batches.firstOrNull { it.id == value } }
+                        details = null
+                        showEditor = true
+                    }
+                }
+                .onFailure { error = it.message ?: "No se pudo abrir el editor." }
+        }
+    }
+
+    fun duplicateDocument(id: String, isOffer: Boolean) {
+        scope.launch {
+            runCatching { repository.duplicateDocument(id, isOffer) }
+                .onSuccess { newId ->
+                    val copy = repository.getDetails(newId, isOffer)
+                    editorOffer = isOffer
+                    editorDetails = copy
+                    val c3Id = copy.invoice?.c3Id ?: copy.offer?.c3Id
+                    editorC3 = c3Id?.let { value -> c3Batches.firstOrNull { it.id == value } }
+                    details = null
+                    showEditor = true
+                    notice = "Copia creada como nuevo borrador. Modifica lo necesario y guarda."
+                }
+                .onFailure { error = it.message ?: "No se pudo duplicar el documento." }
         }
     }
 
@@ -227,18 +266,57 @@ private fun FacturasRapidasApp(db: AppDatabase) {
             "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }, onBackup = { backupSavePicker.launch("Facturas-Rapidas-Respaldo.frbk") }, onRestore = { backupOpenPicker.launch(arrayOf("application/octet-stream", "application/x-sqlite3", "*/*")) }) { section = it }
             "Facturas" -> DocumentList(
                 Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
-                clients, false, onOpen = { openDetails(it, false) }, onDelete = { pendingDelete = it }
+                clients, false, onOpen = { openDetails(it, false) },
+                onEdit = { editDocument(it, false) }, onDuplicate = { duplicateDocument(it, false) },
+                onDelete = { pendingDelete = it }
             )
             "Ofertas" -> DocumentList(
                 Modifier.padding(padding), offers.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
-                clients, true, onOpen = { openDetails(it, true) }, onDelete = { pendingDelete = it }
+                clients, true, onOpen = { openDetails(it, true) },
+                onEdit = { editDocument(it, true) }, onDuplicate = { duplicateDocument(it, true) },
+                onDelete = { pendingDelete = it }
             )
-            "C3" -> C3ListScreen(Modifier.padding(padding), c3Batches, clients, onCreate = { clientId, date -> scope.launch { runCatching { repository.createC3(clientId, date) }.onSuccess { selectedC3 = it; section = "Detalle C3" }.onFailure { error = it.message ?: "No se pudo crear el C3." } } }, onOpen = { selectedC3 = it; section = "Detalle C3" })
+            "C3" -> C3ListScreen(
+                Modifier.padding(padding), c3Batches, clients,
+                onCreate = { clientId, date, name -> scope.launch {
+                    runCatching { repository.createC3(clientId, date, name) }
+                        .onSuccess { selectedC3 = it; section = "Detalle C3" }
+                        .onFailure { error = it.message ?: "No se pudo crear el C3." }
+                } },
+                onOpen = { selectedC3 = it; section = "Detalle C3" },
+                onRename = { batch, name -> scope.launch {
+                    runCatching { repository.renameC3(batch.id, name) }
+                        .onSuccess { selectedC3 = batch.copy(name = name.trim()) }
+                        .onFailure { error = it.message ?: "No se pudo renombrar el C3." }
+                } },
+                onDelete = { batch -> scope.launch {
+                    runCatching { repository.deleteC3(batch.id) }
+                        .onSuccess { notice = "Grupo C3 eliminado." }
+                        .onFailure { error = it.message ?: "No se pudo eliminar el C3." }
+                } }
+            )
             "Detalle C3" -> selectedC3?.let { batch ->
                 val batchInvoices = invoices.filter { it.c3Id == batch.id }
-                C3DetailScreen(Modifier.padding(padding), batch, clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(), batchInvoices,
-                    onOpen = { openDetails(it, false) },
+                val batchOffers = offers.filter { it.c3Id == batch.id }
+                C3DetailScreen(
+                    Modifier.padding(padding), batch, clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(),
+                    batchInvoices, batchOffers,
+                    onOpenInvoice = { openDetails(it, false) },
+                    onOpenOffer = { openDetails(it, true) },
                     onNewInvoice = { editorOffer = false; editorDetails = null; editorC3 = batch; showEditor = true },
+                    onNewOffer = { editorOffer = true; editorDetails = null; editorC3 = batch; showEditor = true },
+                    onEditC3 = { editingC3Batch = batch },
+                    onDeleteC3 = { scope.launch {
+                        runCatching { repository.deleteC3(batch.id) }
+                            .onSuccess { selectedC3 = null; section = "C3"; notice = "Grupo C3 eliminado." }
+                            .onFailure { error = it.message ?: "No se pudo eliminar el C3." }
+                    } },
+                    onEditInvoice = { editDocument(it, false) },
+                    onDuplicateInvoice = { duplicateDocument(it, false) },
+                    onDeleteInvoice = { pendingDelete = it to false },
+                    onEditOffer = { editDocument(it, true) },
+                    onDuplicateOffer = { duplicateDocument(it, true) },
+                    onDeleteOffer = { pendingDelete = it to true },
                     onPrint = {
                         scope.launch {
                             runCatching {
@@ -281,6 +359,23 @@ private fun FacturasRapidasApp(db: AppDatabase) {
         dismissButton = { TextButton(onClick = { showNewInvoiceChoice = false }) { Text("Cancelar") } }
     )
 
+    editingC3Batch?.let { batch ->
+        var name by remember(batch) { mutableStateOf(batch.name) }
+        AlertDialog(
+            onDismissRequest = { editingC3Batch = null },
+            title = { Text("Cambiar nombre del C3") },
+            text = { OutlinedTextField(name, { name = it }, label = { Text("Nombre del grupo") }, modifier = Modifier.fillMaxWidth(), singleLine = true) },
+            confirmButton = { Button(onClick = {
+                scope.launch {
+                    runCatching { repository.renameC3(batch.id, name) }
+                        .onSuccess { selectedC3 = batch.copy(name = name.trim()); editingC3Batch = null }
+                        .onFailure { error = it.message ?: "No se pudo renombrar el C3." }
+                }
+            }, enabled = name.isNotBlank()) { Text("Guardar") } },
+            dismissButton = { TextButton(onClick = { editingC3Batch = null }) { Text("Cancelar") } }
+        )
+    }
+
     if (showEditor) {
         DocumentEditor(
             isOffer = editorOffer,
@@ -316,22 +411,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 showEditor = true
             },
             onDelete = { pendingDelete = document.id to (document.type == "OFERTA") },
-            onDuplicate = {
-                scope.launch {
-                    runCatching { repository.duplicateDocument(document.id, document.type == "OFERTA") }
-                        .onSuccess { newId ->
-                            val isOfferCopy = document.type == "OFERTA"
-                            val copy = repository.getDetails(newId, isOfferCopy)
-                            details = null
-                            editorOffer = isOfferCopy
-                            editorDetails = copy
-                            editorC3 = copy.invoice?.c3Id?.let { id -> c3Batches.firstOrNull { it.id == id } }
-                            showEditor = true
-                            notice = "Copia creada como nuevo borrador. Modifica lo necesario y guarda."
-                        }
-                        .onFailure { error = it.message ?: "No se pudo duplicar el documento." }
-                }
-            },
+            onDuplicate = { duplicateDocument(document.id, document.type == "OFERTA") },
             onConvert = {
                 scope.launch {
                     runCatching { repository.convertOffer(document.id) }
@@ -453,6 +533,8 @@ private fun DocumentList(
     clients: List<ClientEntity>,
     isOffer: Boolean,
     onOpen: (String) -> Unit,
+    onEdit: (String) -> Unit,
+    onDuplicate: (String) -> Unit,
     onDelete: (Pair<String, Boolean>) -> Unit
 ) {
     if (documents.isEmpty()) {
@@ -470,7 +552,12 @@ private fun DocumentList(
                         Text("Fecha: ${document.date} · ${document.status}")
                         Text("Total: ${document.total}", style = MaterialTheme.typography.bodyLarge)
                         Text("Toca para ver detalles", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar borrador") }
+                        Row {
+                            TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
+                            if (document.status == "BORRADOR") TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
+                            TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
+                            if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar borrador") }
+                        }
                     }
                 }
             }
@@ -505,6 +592,7 @@ private fun DocumentEditor(
             if (isEmpty()) add(LineForm())
         }
     }
+    var invoiceNumber by remember(initial) { mutableStateOf(initialHeader?.number ?: "") }
     var clientId by remember(initial, initialC3) { mutableStateOf(initialC3?.clientId ?: initialHeader?.clientId ?: initialOffer?.clientId) }
     var issueDate by remember(initial, initialC3) { mutableStateOf(initialC3?.issueDate ?: initialHeader?.issueDate ?: initialOffer?.issueDate ?: SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())) }
     var dueDate by remember(initial) { mutableStateOf(initialHeader?.dueDate ?: "") }
@@ -521,7 +609,10 @@ private fun DocumentEditor(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) if (isOffer) "Nueva oferta" else "Nueva factura" else "Editar ${if (isOffer) "oferta" else "factura"}") },
         text = {
-            Column(Modifier.fillMaxWidth().height(520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp - 72).coerceAtLeast(240).dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!isOffer) {
+                    OutlinedTextField(invoiceNumber, { invoiceNumber = it }, label = { Text("Número de factura (vacío = automático)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                }
                 if (initialC3 == null) {
                     Box {
                         OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
@@ -610,7 +701,8 @@ private fun DocumentEditor(
                     operation = operation.trim(),
                     contract = contract.trim(),
                     c3Reference = c3Reference.trim(),
-                    c3Id = initialC3?.id
+                    c3Id = initialC3?.id ?: initialHeader?.c3Id ?: initialOffer?.c3Id,
+                    number = if (isOffer) "" else invoiceNumber.trim()
                 ))
             }) { Text("Guardar") }
         },
