@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ClientEntity::class, ProductEntity::class, InvoiceEntity::class, OfferEntity::class, DocumentLineEntity::class, CompanyProfileEntity::class], version = 4, exportSchema = true)
+@Database(entities = [ClientEntity::class, ProductEntity::class, InvoiceEntity::class, OfferEntity::class, DocumentLineEntity::class, CompanyProfileEntity::class, C3BatchEntity::class], version = 5, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
  abstract fun clientDao(): ClientDao
  abstract fun productDao(): ProductDao
@@ -13,6 +13,7 @@ abstract class AppDatabase : RoomDatabase() {
  abstract fun offerDao(): OfferDao
  abstract fun documentLineDao(): DocumentLineDao
  abstract fun companyProfileDao(): CompanyProfileDao
+ abstract fun c3BatchDao(): C3BatchDao
  companion object {
   val MIGRATION_1_2 = object : Migration(1, 2) {
    override fun migrate(database: SupportSQLiteDatabase) {
@@ -26,6 +27,13 @@ abstract class AppDatabase : RoomDatabase() {
     database.execSQL("ALTER TABLE invoices ADD COLUMN paymentTerms TEXT NOT NULL DEFAULT ''")
     database.execSQL("ALTER TABLE offers ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
     database.execSQL("ALTER TABLE offers ADD COLUMN paymentTerms TEXT NOT NULL DEFAULT ''")
+   }
+  }
+  val MIGRATION_4_5 = object : Migration(4, 5) {
+   override fun migrate(database: SupportSQLiteDatabase) {
+    database.execSQL("ALTER TABLE invoices ADD COLUMN c3Id TEXT")
+    database.execSQL("CREATE TABLE IF NOT EXISTS c3_batches (id TEXT NOT NULL, number TEXT NOT NULL, clientId TEXT NOT NULL, issueDate TEXT NOT NULL, PRIMARY KEY(id))")
+    database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_c3_batches_number ON c3_batches(number)")
    }
   }
   val MIGRATION_3_4 = object : Migration(3, 4) {
