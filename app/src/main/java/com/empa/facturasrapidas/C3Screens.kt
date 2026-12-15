@@ -148,57 +148,69 @@ internal fun C3DetailScreen(
     onDuplicateOffer: (String) -> Unit,
     onDeleteOffer: (String) -> Unit
 ) {
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleLarge)
-        if (batch.name.isNotBlank()) Text(batch.number, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Cliente: $clientName")
-        Text("Fecha de emisión: ${batch.issueDate}")
-        Row {
-            TextButton(onClick = onEditC3) { Text("Cambiar nombre") }
-            TextButton(onClick = onDeleteC3) { Text("Eliminar grupo") }
+    var confirmDeleteGroup by remember(batch) { mutableStateOf(false) }
+    LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleLarge)
+                if (batch.name.isNotBlank()) Text(batch.number, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cliente: $clientName")
+                Text("Fecha de emisión: ${batch.issueDate}")
+                Row {
+                    TextButton(onClick = onEditC3) { Text("Cambiar nombre") }
+                    TextButton(onClick = { confirmDeleteGroup = true }) { Text("Eliminar grupo") }
+                }
+                Button(onClick = onNewInvoice, modifier = Modifier.fillMaxWidth()) { Text("Añadir factura a este C3") }
+                OutlinedButton(onClick = onNewOffer, modifier = Modifier.fillMaxWidth()) { Text("Añadir oferta a este C3") }
+                OutlinedButton(onClick = onPrint, enabled = invoices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Imprimir facturas del C3 · PDF conjunto") }
+                Text("Facturas incluidas: ${invoices.size}", style = MaterialTheme.typography.titleMedium)
+                if (invoices.isEmpty()) Text("Este C3 todavía no contiene facturas.")
+            }
         }
-        Button(onClick = onNewInvoice, modifier = Modifier.fillMaxWidth()) { Text("Añadir factura a este C3") }
-        OutlinedButton(onClick = onNewOffer, modifier = Modifier.fillMaxWidth()) { Text("Añadir oferta a este C3") }
-        OutlinedButton(onClick = onPrint, enabled = invoices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Imprimir facturas del C3 · PDF conjunto") }
-        Text("Facturas incluidas: ${invoices.size}", style = MaterialTheme.typography.titleMedium)
-        if (invoices.isEmpty()) Text("Este C3 todavía no contiene facturas.")
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(invoices, key = { it.id }) { invoice ->
-                Card(Modifier.fillMaxWidth().clickable { onOpenInvoice(invoice.id) }) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(invoice.number, style = MaterialTheme.typography.titleMedium)
-                        Text("Factura · ${invoice.status} · Total: ${invoice.total}")
-                        Row {
-                            TextButton(onClick = { onOpenInvoice(invoice.id) }) { Text("Abrir") }
-                            if (invoice.status == "BORRADOR") {
-                                TextButton(onClick = { onEditInvoice(invoice.id) }) { Text("Editar") }
-                                TextButton(onClick = { onDuplicateInvoice(invoice.id) }) { Text("Duplicar") }
-                                TextButton(onClick = { onDeleteInvoice(invoice.id) }) { Text("Eliminar borrador") }
-                            } else TextButton(onClick = { onDuplicateInvoice(invoice.id) }) { Text("Duplicar") }
-                        }
+        items(invoices, key = { "invoice-${it.id}" }) { invoice ->
+            Card(Modifier.fillMaxWidth().clickable { onOpenInvoice(invoice.id) }) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(invoice.number, style = MaterialTheme.typography.titleMedium)
+                    Text("Factura · ${invoice.status} · Total: ${invoice.total}")
+                    Row {
+                        TextButton(onClick = { onOpenInvoice(invoice.id) }) { Text("Abrir") }
+                        if (invoice.status == "BORRADOR") {
+                            TextButton(onClick = { onEditInvoice(invoice.id) }) { Text("Editar") }
+                            TextButton(onClick = { onDuplicateInvoice(invoice.id) }) { Text("Duplicar") }
+                            TextButton(onClick = { onDeleteInvoice(invoice.id) }) { Text("Eliminar borrador") }
+                        } else TextButton(onClick = { onDuplicateInvoice(invoice.id) }) { Text("Duplicar") }
                     }
                 }
             }
         }
-        Text("Ofertas incluidas: ${offers.size}", style = MaterialTheme.typography.titleMedium)
-        if (offers.isEmpty()) Text("Este C3 todavía no contiene ofertas.")
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(offers, key = { it.id }) { offer ->
-                Card(Modifier.fillMaxWidth().clickable { onOpenOffer(offer.id) }) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(offer.number, style = MaterialTheme.typography.titleMedium)
-                        Text("Oferta · ${offer.status} · Total: ${offer.total}")
-                        Row {
-                            TextButton(onClick = { onOpenOffer(offer.id) }) { Text("Abrir") }
-                            if (offer.status == "BORRADOR" && offer.convertedInvoiceId == null) {
-                                TextButton(onClick = { onEditOffer(offer.id) }) { Text("Editar") }
-                                TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
-                                TextButton(onClick = { onDeleteOffer(offer.id) }) { Text("Eliminar borrador") }
-                            } else TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
-                        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Ofertas incluidas: ${offers.size}", style = MaterialTheme.typography.titleMedium)
+                if (offers.isEmpty()) Text("Este C3 todavía no contiene ofertas.")
+            }
+        }
+        items(offers, key = { "offer-${it.id}" }) { offer ->
+            Card(Modifier.fillMaxWidth().clickable { onOpenOffer(offer.id) }) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(offer.number, style = MaterialTheme.typography.titleMedium)
+                    Text("Oferta · ${offer.status} · Total: ${offer.total}")
+                    Row {
+                        TextButton(onClick = { onOpenOffer(offer.id) }) { Text("Abrir") }
+                        if (offer.status == "BORRADOR" && offer.convertedInvoiceId == null) {
+                            TextButton(onClick = { onEditOffer(offer.id) }) { Text("Editar") }
+                            TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
+                            TextButton(onClick = { onDeleteOffer(offer.id) }) { Text("Eliminar borrador") }
+                        } else TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
                     }
                 }
             }
         }
     }
+    if (confirmDeleteGroup) AlertDialog(
+        onDismissRequest = { confirmDeleteGroup = false },
+        title = { Text("Eliminar grupo C3") },
+        text = { Text("El grupo solo se eliminará si ya no contiene facturas ni ofertas. Los documentos no se borrarán automáticamente.") },
+        confirmButton = { Button(onClick = { confirmDeleteGroup = false; onDeleteC3() }) { Text("Eliminar grupo") } },
+        dismissButton = { TextButton(onClick = { confirmDeleteGroup = false }) { Text("Cancelar") } }
+    )
 }

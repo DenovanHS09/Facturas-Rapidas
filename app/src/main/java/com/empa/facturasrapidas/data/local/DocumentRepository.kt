@@ -125,7 +125,7 @@ class DocumentRepository(private val db: AppDatabase) {
         }
         val amounts = BillingRules.amounts(normalizedLines)
         val number = if (isOffer) existingOffer?.number ?: ("OF-" + (db.offerDao().count() + 1).toString().padStart(6, '0'))
-            else existingInvoice?.number ?: draft.number.trim().ifBlank { nextInvoiceNumber() }
+            else draft.number.trim().ifBlank { existingInvoice?.number ?: nextInvoiceNumber() }
         if (!isOffer) {
             val sameInvoice = db.invoiceDao().findByNumber(number)
             require(sameInvoice == null || sameInvoice.id == id) { "Ya existe una factura con ese número." }
