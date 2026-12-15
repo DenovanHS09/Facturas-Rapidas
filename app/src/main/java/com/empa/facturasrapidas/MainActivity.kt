@@ -227,14 +227,30 @@ private fun FacturasRapidasApp(db: AppDatabase) {
             "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }, onBackup = { backupSavePicker.launch("Facturas-Rapidas-Respaldo.frbk") }, onRestore = { backupOpenPicker.launch(arrayOf("application/octet-stream", "application/x-sqlite3", "*/*")) }) { section = it }
             "Facturas" -> DocumentList(
                 Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
-                clients, false, onOpen = { openDetails(it, false) }, onDelete = { pendingDelete = it to false }
+                clients, false, onOpen = { openDetails(it, false) }, onDelete = { pendingDelete = it }
             )
             "Ofertas" -> DocumentList(
                 Modifier.padding(padding), offers.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
-                clients, true, onOpen = { openDetails(it, true) }, onDelete = { pendingDelete = it to true }
+                clients, true, onOpen = { openDetails(it, true) }, onDelete = { pendingDelete = it }
             )
             "C3" -> C3ListScreen(Modifier.padding(padding), c3Batches, clients, onCreate = { clientId, date -> scope.launch { runCatching { repository.createC3(clientId, date) }.onSuccess { selectedC3 = it; section = "Detalle C3" }.onFailure { error = it.message ?: "No se pudo crear el C3." } } }, onOpen = { selectedC3 = it; section = "Detalle C3" })
-            "Detalle C3" -> selectedC3?.let { batch -> C3DetailScreen(Modifier.padding(padding), batch, clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(), invoices.filter { it.c3Id == batch.id }, onOpen = { openDetails(it, false) }, onNewInvoice = { editorOffer = false; editorDetails = null; editorC3 = batch; showEditor = true }) }
+            "Detalle C3" -> selectedC3?.let { batch ->
+                val batchInvoices = invoices.filter { it.c3Id == batch.id }
+                C3DetailScreen(Modifier.padding(padding), batch, clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(), batchInvoices,
+                    onOpen = { openDetails(it, false) },
+                    onNewInvoice = { editorOffer = false; editorDetails = null; editorC3 = batch; showEditor = true },
+                    onPrint = {
+                        scope.launch {
+                            runCatching {
+                                val documents = batchInvoices.map { repository.getDetails(it.id, false) }
+                                val client = clients.firstOrNull { it.id == batch.clientId }
+                                withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client) }
+                            }.onSuccess { PdfExporter.print(context, it) }
+                                .onFailure { error = it.message ?: "No se pudo generar el PDF del C3." }
+                        }
+                    }
+                )
+            }
             "Clientes" -> ClientCatalogScreen(Modifier.padding(padding), clients,
                 onSave = { item -> scope.launch { runCatching { db.clientDao().upsert(item) }.onFailure { error = it.message ?: "No se pudo guardar el cliente" } } },
                 onDelete = { item -> scope.launch { runCatching {
@@ -300,6 +316,17 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 showEditor = true
             },
             onDelete = { pendingDelete = document.id to (document.type == "OFERTA") },
+            onDuplicate = {
+                scope.launch {
+                    runCatching { repository.duplicateDocument(document.id, document.type == "OFERTA") }
+                        .onSuccess { newId ->
+                            details = null
+                            openDetails(newId, document.type == "OFERTA")
+                            notice = "Se creó una copia como nuevo borrador. Puedes modificarla antes de guardarla."
+                        }
+                        .onFailure { error = it.message ?: "No se pudo duplicar el documento." }
+                }
+            },
             onConvert = {
                 scope.launch {
                     runCatching { repository.convertOffer(document.id) }
@@ -597,6 +624,7 @@ private fun DocumentDetailDialog(
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onConvert: () -> Unit,
+    onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     onPdfAction: (String) -> Unit
 ) {
@@ -640,6 +668,7 @@ private fun DocumentDetailDialog(
                     TextButton(onClick = { onPdfAction("print") }) { Text("Imprimir") }
                 }
                 Row {
+                    TextButton(onClick = onDuplicate) { Text("Duplicar") }
                     if (offer?.convertedInvoiceId == null && offer != null) TextButton(onClick = onConvert) { Text("Convertir") }
                     if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onEdit) { Text("Editar") }
                     if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onDelete) { Text("Eliminar") }
