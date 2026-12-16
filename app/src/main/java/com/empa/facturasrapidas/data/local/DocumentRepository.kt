@@ -62,7 +62,7 @@ data class DocumentDetails(
 )
 
 class DocumentRepository(private val db: AppDatabase) {
-    private fun money(value: BigDecimal) = BillingRules.money(value)
+    private fun money(value: BigDecimal, roundToTwoDecimals: Boolean = true) = BillingRules.money(value, roundToTwoDecimals)
 
     suspend fun createC3(clientId: String, issueDate: String, name: String = ""): C3BatchEntity = db.withTransaction {
         require(db.clientDao().findById(clientId) != null) { "Selecciona un cliente válido." }
