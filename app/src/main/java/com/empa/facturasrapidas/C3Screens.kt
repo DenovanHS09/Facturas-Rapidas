@@ -74,7 +74,7 @@ internal fun C3ListScreen(
         }
         when (sortMode) {
             "oldest" -> filtered.sortedWith(compareBy<C3BatchEntity> { it.issueDate }.thenBy { it.number })
-            "name" -> filtered.sortedWith(compareBy<C3BatchEntity>(String.CASE_INSENSITIVE_ORDER) { it.name.ifBlank { it.number } }.thenBy { it.number })
+            "name" -> filtered.sortedWith(compareBy<C3BatchEntity> { it.name.ifBlank { it.number }.lowercase() }.thenBy { it.number })
             "number" -> filtered.sortedByDescending { it.number }
             else -> filtered.sortedWith(compareByDescending<C3BatchEntity> { it.issueDate }.thenByDescending { it.number })
         }
