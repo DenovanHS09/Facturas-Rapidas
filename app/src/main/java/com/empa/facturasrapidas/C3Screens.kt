@@ -48,6 +48,7 @@ internal fun C3ListScreen(
             Column {
                 Text("Comprobantes C3", style = MaterialTheme.typography.titleLarge)
                 Text("Agrupa facturas y ofertas del mismo cliente y fecha.")
+                Text("${batches.size} grupo(s) registrado(s)", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Button(onClick = { showCreate = true }) { Text("Nuevo C3") }
         }
@@ -91,8 +92,8 @@ internal fun C3ListScreen(
                             }
                         }
                     }
+                    OutlinedTextField(name, { name = it }, label = { Text("Nombre del C3 (opcional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(date, { date = it }, label = { Text("Fecha (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(name, { name = it }, label = { Text("Nombre del grupo (opcional)") }, modifier = Modifier.fillMaxWidth())
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },

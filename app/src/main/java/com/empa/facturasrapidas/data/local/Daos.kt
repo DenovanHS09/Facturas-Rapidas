@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT * FROM c3_batches ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<C3BatchEntity>>
  @Query("SELECT * FROM c3_batches WHERE id = :id LIMIT 1") suspend fun findById(id: String): C3BatchEntity?
  @Query("SELECT COUNT(*) FROM c3_batches") suspend fun count(): Int
+ @Query("SELECT number FROM c3_batches") suspend fun allNumbers(): List<String>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(batch: C3BatchEntity)
  @Query("UPDATE c3_batches SET name = :name WHERE id = :id") suspend fun rename(id: String, name: String): Int
  @Query("DELETE FROM c3_batches WHERE id = :id") suspend fun delete(id: String): Int

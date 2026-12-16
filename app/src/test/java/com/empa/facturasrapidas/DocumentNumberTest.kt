@@ -24,6 +24,16 @@ class DocumentNumberTest {
         assertEquals("FAC-000035", com.empa.facturasrapidas.data.local.nextInvoiceNumber(listOf("FAC-000034")))
     }
 
+    @Test fun c3NumberStartsAtOneAndIncrements() {
+        assertEquals("C3-000001", com.empa.facturasrapidas.data.local.nextC3Number(emptyList()))
+        assertEquals("C3-000002", com.empa.facturasrapidas.data.local.nextC3Number(listOf("C3-000001")))
+    }
+
+    @Test fun c3NumberUsesHighestExistingSequenceAfterDeletionGap() {
+        assertEquals("C3-000003", com.empa.facturasrapidas.data.local.nextC3Number(listOf("C3-000002")))
+        assertEquals("C3-000004", com.empa.facturasrapidas.data.local.nextC3Number(listOf("C3-000001", "C3-000003")))
+    }
+
     @Test fun multipleLinesAreSummedWithoutFloatingPoint() {
         val total = listOf("12.35", "0.10", "8.99").map(::BigDecimal).fold(BigDecimal.ZERO, BigDecimal::add)
         assertEquals("21.44", total.setScale(2, RoundingMode.HALF_UP).toPlainString())
