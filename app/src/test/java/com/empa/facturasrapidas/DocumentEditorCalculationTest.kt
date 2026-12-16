@@ -8,6 +8,15 @@ class DocumentEditorCalculationTest {
         assertEquals("3.52", lineTotal("1.5", "2.345"))
     }
 
+    @Test fun exactModeKeepsMoreThanTwoDecimals() {
+        assertEquals("125.678", lineTotal("1", "125.678", false))
+        assertEquals("251.356", lineTotal("2", "125.678", false))
+    }
+
+    @Test fun roundedModeRoundsPriceBeforeMultiplyingQuantity() {
+        assertEquals("251.36", lineTotal("2", "125.678", true))
+    }
+
     @Test fun invalidLineInputDoesNotCrashTheEditor() {
         assertEquals("0.00", lineTotal("abc", "2.00"))
         assertEquals("0.00", lineTotal("1", ""))
