@@ -90,7 +90,7 @@ class DocumentRepository(private val db: AppDatabase) {
     suspend fun createDocument(isOffer: Boolean, clientId: String?, description: String, quantityText: String, priceText: String, notes: String): String =
         saveDocument(isOffer, null, DocumentDraft(clientId, listOf(DraftLine(description = description, quantity = quantityText, unitPrice = priceText)), notes = notes))
 
-    suspend fun saveDocument(isOffer: Boolean, documentId: String?, draft: DocumentDraft): String = db.withTransaction {
+    suspend fun saveDocument(isOffer: Boolean, documentId: String?, draft: DocumentDraft, roundToTwoDecimals: Boolean = true): String = db.withTransaction {
         require(draft.lines.isNotEmpty()) { "Agrega al menos un concepto" }
         require(draft.issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Fecha de emisión no válida" }
         val existingInvoice = if (!isOffer && documentId != null) db.invoiceDao().findById(documentId) else null
@@ -120,20 +120,21 @@ class DocumentRepository(private val db: AppDatabase) {
             require(quantity > BigDecimal.ZERO) { "La cantidad debe ser mayor que cero" }
             require(price >= BigDecimal.ZERO) { "El precio no puede ser negativo" }
             require(line.description.isNotBlank()) { "La descripción es obligatoria" }
-            val base = quantity.multiply(price).setScale(2, RoundingMode.HALF_UP)
+            val effectivePrice = BillingRules.precise(price, roundToTwoDecimals)
+            val base = BillingRules.precise(quantity.multiply(effectivePrice), roundToTwoDecimals)
             val product = line.productId?.let { db.productDao().findById(it) }
             val percent = BillingRules.parsePercent(line.surchargePercent)
-            val surcharge = BillingRules.surchargeAmount(base, percent)
+            val surcharge = BillingRules.surchargeAmount(base, percent, roundToTwoDecimals)
             DocumentLineEntity(
                 id = UUID.randomUUID().toString(), documentId = id, documentType = type,
                 productId = line.productId, description = line.description.trim(),
-                quantity = quantity.stripTrailingZeros().toPlainString(), unitPrice = money(price),
-                lineTotal = money(base), productCode = line.productCode.ifBlank { product?.code.orEmpty() },
+                quantity = quantity.stripTrailingZeros().toPlainString(), unitPrice = effectivePrice.toPlainString(),
+                lineTotal = money(base, roundToTwoDecimals), productCode = line.productCode.ifBlank { product?.code.orEmpty() },
                 unit = line.unit.ifBlank { product?.unit.orEmpty() }, surchargePercent = percent.stripTrailingZeros().toPlainString(),
                 surchargeAmount = money(surcharge), warehouse = line.warehouse.trim()
             )
         }
-        val amounts = BillingRules.amounts(normalizedLines)
+        val amounts = BillingRules.amounts(normalizedLines, roundToTwoDecimals)
         val number = if (isOffer) existingOffer?.number ?: ("OF-" + (db.offerDao().count() + 1).toString().padStart(6, '0'))
             else draft.number.trim().ifBlank { existingInvoice?.number ?: nextInvoiceNumber() }
         if (!isOffer) {
@@ -190,7 +191,7 @@ class DocumentRepository(private val db: AppDatabase) {
         }
     }
 
-    suspend fun duplicateDocument(documentId: String, isOffer: Boolean): String {
+    suspend fun duplicateDocument(documentId: String, isOffer: Boolean, roundToTwoDecimals: Boolean = true): String {
         val source = getDetails(documentId, isOffer)
         val headerInvoice = source.invoice
         val headerOffer = source.offer
@@ -210,7 +211,7 @@ class DocumentRepository(private val db: AppDatabase) {
             c3Reference = headerInvoice?.c3Reference.orEmpty(),
             c3Id = headerInvoice?.c3Id ?: headerOffer?.c3Id
         )
-        return saveDocument(isOffer, null, draft)
+        return saveDocument(isOffer, null, draft, roundToTwoDecimals)
     }
 
     suspend fun convertOffer(offerId: String): String = db.withTransaction {
