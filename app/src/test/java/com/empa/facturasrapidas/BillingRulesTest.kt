@@ -23,29 +23,26 @@ class BillingRulesTest {
         assertEquals("1807.50", amounts.total.toPlainString())
     }
 
-    @Test fun exactModePreservesConfiguredDecimalsAndSurchargePrecision() {
-        val base = BillingRules.precise(BigDecimal("125.678"), false)
-        assertEquals("125.678", base.toPlainString())
-        assertEquals("6.91229", BillingRules.surchargeAmount(base, BigDecimal("5.5"), false).toPlainString())
+    @Test fun exactModePreservesOnlyUnitPricePrecisionWhileCurrencyAmountsStayAtTwoDecimals() {
+        val price = BillingRules.precise(BigDecimal("125.678"), false)
+        assertEquals("125.678", price.toPlainString())
+        val surcharge = BillingRules.surchargeAmount(price, BigDecimal("5.5"))
+        assertEquals("6.91", surcharge.toPlainString())
+        val amounts = BillingRules.amounts(listOf(line("125.68", "5.5", surcharge.toPlainString())))
+        assertEquals("125.68", amounts.subtotal.toPlainString())
+        assertEquals("6.91", amounts.surcharge.toPlainString())
+        assertEquals("132.59", amounts.total.toPlainString())
     }
 
-    @Test fun roundedModeUsesTwoDecimalsForPriceAndSurcharge() {
+    @Test fun roundedModeRoundsUnitPriceBeforeCalculatingCurrencyAmounts() {
         val price = BillingRules.precise(BigDecimal("125.678"), true)
         assertEquals("125.68", price.toPlainString())
-        assertEquals("6.91", BillingRules.surchargeAmount(price, BigDecimal("5.5"), true).toPlainString())
+        assertEquals("6.91", BillingRules.surchargeAmount(price, BigDecimal("5.5")).toPlainString())
     }
 
-    @Test fun exactModeTotalsKeepPrecision() {
-        val amounts = BillingRules.amounts(listOf(line("125.678", "0", "0")), false)
-        assertEquals("125.678", amounts.subtotal.toPlainString())
-        assertEquals("125.678", amounts.total.toPlainString())
-    }
-
-    @Test fun exactModeIncludesUnroundedSurchargeInTheFinalTotal() {
-        val amounts = BillingRules.amounts(listOf(line("125.678", "5.5", "6.91229")), false)
-        assertEquals("125.678", amounts.subtotal.toPlainString())
-        assertEquals("6.91229", amounts.surcharge.toPlainString())
-        assertEquals("132.59029", amounts.total.toPlainString())
+    @Test fun currencyFormattingAlwaysUsesTwoDecimals() {
+        assertEquals("125.68", BillingRules.money(BigDecimal("125.678")))
+        assertEquals("6.91", BillingRules.money(BigDecimal("6.91229")))
     }
 
     @Test fun commaDecimalSeparatorIsAcceptedForEachLine() {
