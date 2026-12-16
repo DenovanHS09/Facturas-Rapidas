@@ -763,9 +763,9 @@ private fun DocumentEditor(
 }
 
 internal fun lineTotal(quantity: String, price: String, roundToTwoDecimals: Boolean = true): String = runCatching {
-    val amount = quantity.trim().replace(',', '.').toBigDecimal()
-        .multiply(price.trim().replace(',', '.').toBigDecimal())
-    BillingRules.precise(amount, roundToTwoDecimals).toPlainString()
+    val quantityValue = quantity.trim().replace(',', '.').toBigDecimal()
+    val priceValue = BillingRules.precise(price.trim().replace(',', '.').toBigDecimal(), roundToTwoDecimals)
+    BillingRules.precise(quantityValue.multiply(priceValue), roundToTwoDecimals).toPlainString()
 }.getOrDefault(if (roundToTwoDecimals) "0.00" else "0")
 
 internal fun formatMoney(value: BigDecimal, roundToTwoDecimals: Boolean): String =
