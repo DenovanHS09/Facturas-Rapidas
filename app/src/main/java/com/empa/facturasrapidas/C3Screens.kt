@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -51,38 +52,142 @@ internal fun C3ListScreen(
     var showCreate by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<C3BatchEntity?>(null) }
     var deleting by remember { mutableStateOf<C3BatchEntity?>(null) }
+    var searchText by remember { mutableStateOf("") }
+    var selectedClientId by remember { mutableStateOf<String?>(null) }
+    var dateFilter by remember { mutableStateOf("") }
+    var clientFilterExpanded by remember { mutableStateOf(false) }
+    var sortExpanded by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf("recent") }
     val createScope = rememberCoroutineScope()
+
+    val recentBatches = remember(batches) { batches.sortedWith(compareByDescending<C3BatchEntity> { it.issueDate }.thenByDescending { it.number }).take(3) }
+    val filteredBatches = remember(batches, clients, searchText, selectedClientId, dateFilter, sortMode) {
+        val clientNames = clients.associate { it.id to it.name }
+        val query = searchText.trim().lowercase()
+        val filtered = batches.filter { batch ->
+            val clientName = clientNames[batch.clientId].orEmpty()
+            val matchesSearch = query.isBlank() || batch.name.lowercase().contains(query) ||
+                batch.number.lowercase().contains(query) || clientName.lowercase().contains(query)
+            val matchesClient = selectedClientId == null || batch.clientId == selectedClientId
+            val matchesDate = dateFilter.isBlank() || batch.issueDate == dateFilter.trim()
+            matchesSearch && matchesClient && matchesDate
+        }
+        when (sortMode) {
+            "oldest" -> filtered.sortedWith(compareBy<C3BatchEntity> { it.issueDate }.thenBy { it.number })
+            "name" -> filtered.sortedWith(compareBy<C3BatchEntity>(String.CASE_INSENSITIVE_ORDER) { it.name.ifBlank { it.number } }.thenBy { it.number })
+            "number" -> filtered.sortedByDescending { it.number }
+            else -> filtered.sortedWith(compareByDescending<C3BatchEntity> { it.issueDate }.thenByDescending { it.number })
+        }
+    }
+
     Box(modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().padding(16.dp).padding(bottom = 76.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
+        Column(Modifier.fillMaxSize().padding(16.dp).padding(bottom = 76.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Comprobantes C3", style = MaterialTheme.typography.titleLarge)
-                Text("Agrupa facturas y ofertas del mismo cliente y fecha.")
+                Text("Gestiona todos los listados de facturación desde un solo lugar.")
                 Text("${batches.size} grupo(s) registrado(s)", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        if (batches.isEmpty()) Text("Todavía no hay C3 creados.")
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(batches, key = { it.id }) { batch ->
-                Card(Modifier.fillMaxWidth().clickable { onOpen(batch) }) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleMedium)
-                        if (batch.name.isNotBlank()) Text(batch.number, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty())
-                        Text("Fecha: ${batch.issueDate}")
-                        Row {
-                            TextButton(onClick = { onOpen(batch) }) { Text("Abrir") }
-                            TextButton(onClick = { editing = batch }) { Text("Cambiar nombre") }
-                            TextButton(onClick = { deleting = batch }) { Text("Eliminar C3") }
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                label = { Text("Buscar por C3, nombre o cliente") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { clientFilterExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(clients.firstOrNull { it.id == selectedClientId }?.name ?: "Todos los clientes", maxLines = 1)
+                    }
+                    DropdownMenu(expanded = clientFilterExpanded, onDismissRequest = { clientFilterExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Todos los clientes") }, onClick = { selectedClientId = null; clientFilterExpanded = false })
+                        clients.forEach { client ->
+                            DropdownMenuItem(text = { Text(client.name) }, onClick = { selectedClientId = client.id; clientFilterExpanded = false })
+                        }
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { sortExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(when (sortMode) {
+                            "oldest" -> "Más antiguos"
+                            "name" -> "Nombre A-Z"
+                            "number" -> "Número"
+                            else -> "Más recientes"
+                        })
+                    }
+                    DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
+                        listOf("recent" to "Más recientes", "oldest" to "Más antiguos", "name" to "Nombre A-Z", "number" to "Número").forEach { (value, label) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { sortMode = value; sortExpanded = false })
+                        }
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = dateFilter,
+                onValueChange = { dateFilter = it },
+                label = { Text("Filtrar por fecha (AAAA-MM-DD)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                trailingIcon = {
+                    if (dateFilter.isNotBlank()) TextButton(onClick = { dateFilter = "" }) { Text("Limpiar") }
+                }
+            )
+            if (dateFilter.isNotBlank() && !dateFilter.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
+                Text("Escribe la fecha completa en formato AAAA-MM-DD.", color = MaterialTheme.colorScheme.error)
+            }
+            if (searchText.isNotBlank() || selectedClientId != null || dateFilter.isNotBlank()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${filteredBatches.size} resultado(s)", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { searchText = ""; selectedClientId = null; dateFilter = ""; sortMode = "recent" }) { Text("Limpiar filtros") }
+                }
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (searchText.isBlank() && selectedClientId == null && dateFilter.isBlank() && recentBatches.isNotEmpty()) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Acceso rápido · Recientes", style = MaterialTheme.typography.titleMedium)
+                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(recentBatches, key = { "recent-${it.id}" }) { batch ->
+                                    Card(Modifier.clickable { onOpen(batch) }) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                            Text(clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(), maxLines = 1)
+                                            Text(batch.issueDate, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("Abrir", color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (batches.isEmpty()) {
+                    item { Text("Todavía no hay C3 creados. Pulsa + para crear el primero.") }
+                } else if (filteredBatches.isEmpty()) {
+                    item { Text("No se encontraron C3 con esos criterios. Prueba a cambiar la búsqueda o los filtros.") }
+                } else {
+                    item { Text("Todos los C3 · ${filteredBatches.size}", style = MaterialTheme.typography.titleMedium) }
+                    items(filteredBatches, key = { it.id }) { batch ->
+                        Card(Modifier.fillMaxWidth().clickable { onOpen(batch) }) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleMedium)
+                                if (batch.name.isNotBlank()) Text(batch.number, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(clients.firstOrNull { it.id == batch.clientId }?.name ?: "Cliente no disponible")
+                                Text("Fecha: ${batch.issueDate}")
+                                Row {
+                                    TextButton(onClick = { onOpen(batch) }) { Text("Abrir") }
+                                    TextButton(onClick = { editing = batch }) { Text("Cambiar nombre") }
+                                    TextButton(onClick = { deleting = batch }) { Text("Eliminar C3") }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-    }
-    FloatingActionButton(onClick = { showCreate = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
-        Icon(Icons.Default.Add, contentDescription = "Crear nuevo C3")
-    }
+        FloatingActionButton(onClick = { showCreate = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+            Icon(Icons.Default.Add, contentDescription = "Crear nuevo C3")
+        }
     }
     if (showCreate) {
         var clientId by remember { mutableStateOf(clients.firstOrNull()?.id.orEmpty()) }
