@@ -50,12 +50,29 @@ object DatabaseBackup {
                 checkDb.close()
             }
             val target = context.getDatabasePath(DATABASE_NAME)
-            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").close()
+            val rollback = File(context.cacheDir, "restore-facturas-rapidas-previous.db")
+            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { checkpoint ->
+                if (checkpoint.moveToFirst() && checkpoint.getInt(0) != 0) {
+                    throw IllegalStateException("No se pudo preparar la base de datos actual para restaurar.")
+                }
+            }
+            require(target.exists() && target.length() > 0L) { "No se encontró la base de datos actual para proteger la restauración." }
+            target.copyTo(rollback, overwrite = true)
             database.close()
-            temporary.copyTo(target, overwrite = true)
-            File(target.path + "-wal").delete()
-            File(target.path + "-shm").delete()
-            database.openHelper.writableDatabase
+            try {
+                File(target.path + "-wal").delete()
+                File(target.path + "-shm").delete()
+                temporary.copyTo(target, overwrite = true)
+                File(target.path + "-wal").delete()
+                File(target.path + "-shm").delete()
+                rollback.delete()
+            } catch (restoreError: Exception) {
+                target.delete()
+                if (rollback.exists()) rollback.copyTo(target, overwrite = true)
+                File(target.path + "-wal").delete()
+                File(target.path + "-shm").delete()
+                throw IllegalStateException("No se pudo completar la restauración. Se conservó la base de datos anterior.", restoreError)
+            }
         } finally {
             temporary.delete()
         }
