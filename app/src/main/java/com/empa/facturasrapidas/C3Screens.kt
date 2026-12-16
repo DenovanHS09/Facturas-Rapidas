@@ -2,6 +2,12 @@ package com.empa.facturasrapidas
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +26,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.empa.facturasrapidas.data.local.C3BatchEntity
@@ -35,7 +43,7 @@ internal fun C3ListScreen(
     modifier: Modifier,
     batches: List<C3BatchEntity>,
     clients: List<ClientEntity>,
-    onCreate: (String, String, String) -> Unit,
+    onCreate: suspend (String, String, String) -> Unit,
     onOpen: (C3BatchEntity) -> Unit,
     onRename: (C3BatchEntity, String) -> Unit,
     onDelete: (C3BatchEntity) -> Unit
@@ -43,14 +51,15 @@ internal fun C3ListScreen(
     var showCreate by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<C3BatchEntity?>(null) }
     var deleting by remember { mutableStateOf<C3BatchEntity?>(null) }
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val createScope = rememberCoroutineScope()
+    Box(modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(16.dp).padding(bottom = 76.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text("Comprobantes C3", style = MaterialTheme.typography.titleLarge)
                 Text("Agrupa facturas y ofertas del mismo cliente y fecha.")
                 Text("${batches.size} grupo(s) registrado(s)", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Button(onClick = { showCreate = true }) { Text("Nuevo C3") }
         }
         if (batches.isEmpty()) Text("Todavía no hay C3 creados.")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -70,6 +79,10 @@ internal fun C3ListScreen(
                 }
             }
         }
+    }
+    FloatingActionButton(onClick = { showCreate = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+        Icon(Icons.Default.Add, contentDescription = "Crear nuevo C3")
+    }
     }
     if (showCreate) {
         var clientId by remember { mutableStateOf(clients.firstOrNull()?.id.orEmpty()) }
@@ -101,7 +114,12 @@ internal fun C3ListScreen(
                 Button(onClick = {
                     if (clientId.isBlank() || clients.none { it.id == clientId }) validation = "Selecciona un cliente válido."
                     else if (!date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) validation = "Introduce la fecha como AAAA-MM-DD."
-                    else { showCreate = false; onCreate(clientId, date, name.trim()) }
+                    else createScope.launch {
+                        validation = "Guardando C3…"
+                        runCatching { onCreate(clientId, date, name.trim()) }
+                            .onSuccess { showCreate = false }
+                            .onFailure { validation = it.message ?: "No se pudo crear el C3. Inténtalo nuevamente." }
+                    }
                 }) { Text("Crear C3") }
             },
             dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancelar") } }
