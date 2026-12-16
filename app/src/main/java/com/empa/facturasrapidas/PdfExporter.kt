@@ -234,7 +234,9 @@ object PdfExporter {
     }
 
     private fun money(value: String): String = runCatching {
-        BigDecimal(value).setScale(2, RoundingMode.HALF_UP).toPlainString()
+        val amount = BigDecimal(value)
+        if (amount.scale() > 2) amount.toPlainString()
+        else amount.setScale(2, RoundingMode.HALF_UP).toPlainString()
     }.getOrDefault("0.00")
 
     private fun uri(context: Context, file: File) =

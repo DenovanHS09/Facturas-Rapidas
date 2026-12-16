@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -45,6 +46,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import com.empa.facturasrapidas.data.local.AppDatabase
 import com.empa.facturasrapidas.data.local.C3XlsxImporter
+import com.empa.facturasrapidas.data.local.BillingRules
 import com.empa.facturasrapidas.data.local.DatabaseBackup
 import com.empa.facturasrapidas.data.local.C3BatchEntity
 import com.empa.facturasrapidas.data.local.ClientEntity
@@ -122,6 +125,10 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     val companyProfile by db.companyProfileDao().observe().collectAsState(initial = null)
     val repository = remember(db) { DocumentRepository(db) }
     val context = LocalContext.current
+    val billingPreferences = remember(context) { context.getSharedPreferences("billing_preferences", android.content.Context.MODE_PRIVATE) }
+    var roundToTwoDecimals by remember {
+        mutableStateOf(billingPreferences.getBoolean("round_prices_to_two_decimals", true))
+    }
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -168,7 +175,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                             issueDate = item.issueDate,
                             notes = listOf(item.comment, item.accountCode.takeIf { it.isNotBlank() }?.let { "Cuenta C3: $it" }).filterNotNull().joinToString("\\n"),
                             c3Reference = reference
-                        ))
+                        ), roundToTwoDecimals)
                         created++
                     }
                 }
@@ -217,7 +224,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
 
     fun duplicateDocument(id: String, isOffer: Boolean) {
         scope.launch {
-            runCatching { repository.duplicateDocument(id, isOffer) }
+            runCatching { repository.duplicateDocument(id, isOffer, roundToTwoDecimals) }
                 .onSuccess { newId ->
                     val copy = repository.getDetails(newId, isOffer)
                     editorOffer = isOffer
@@ -343,6 +350,14 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 }.onFailure { error = it.message ?: "No se pudo eliminar el producto" } } })
             "Empresa" -> CompanyProfileScreen(Modifier.padding(padding), companyProfile ?: com.empa.facturasrapidas.data.local.CompanyProfileEntity(),
                 onSave = { profile -> scope.launch { runCatching { db.companyProfileDao().save(profile) }.onFailure { error = it.message ?: "No se pudo guardar el perfil" } } })
+            "Configuración" -> BillingSettingsScreen(
+                Modifier.padding(padding),
+                roundToTwoDecimals = roundToTwoDecimals,
+                onChange = { enabled ->
+                    roundToTwoDecimals = enabled
+                    billingPreferences.edit().putBoolean("round_prices_to_two_decimals", enabled).apply()
+                }
+            )
         }
     }
 
@@ -383,10 +398,11 @@ private fun FacturasRapidasApp(db: AppDatabase) {
             initialC3 = editorC3,
             clients = clients,
             products = products,
+            roundToTwoDecimals = roundToTwoDecimals,
             onDismiss = { showEditor = false },
             onSave = { draft ->
                 if (draft.clientId.isNullOrBlank()) { error = "Debes seleccionar un cliente antes de guardar la factura o la oferta." } else scope.launch {
-                    runCatching { repository.saveDocument(editorOffer, editorDetails?.id, draft) }
+                    runCatching { repository.saveDocument(editorOffer, editorDetails?.id, draft, roundToTwoDecimals) }
                         .onSuccess {
                             showEditor = false
                             editorDetails = null
@@ -488,6 +504,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
 @Composable
 private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onOpen: (String) -> Unit) {
     val modules = listOf(
+        Triple("Configuración", "Decimales y presentación de precios", Icons.Default.Settings),
         Triple("Facturas", "Crear y consultar facturas", Icons.Default.ReceiptLong),
         Triple("Ofertas", "Preparar ofertas convertibles", Icons.Default.Description),
         Triple("C3", "Agrupar varias facturas por cliente y fecha", Icons.Default.Description),
@@ -523,6 +540,37 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
         item {
             OutlinedButton(onClick = onBackup, modifier = Modifier.fillMaxWidth()) { Text("Crear copia de seguridad") }
             OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth()) { Text("Restaurar copia de seguridad") }
+        }
+    }
+}
+
+@Composable
+private fun BillingSettingsScreen(
+    modifier: Modifier,
+    roundToTwoDecimals: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Precisión de precios", style = MaterialTheme.typography.titleLarge)
+        Text("Esta preferencia se aplica a los nuevos documentos y a los borradores que edites. El precio original del catálogo no se modifica.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card(Modifier.fillMaxWidth().clickable { onChange(true) }) {
+            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                RadioButton(selected = roundToTwoDecimals, onClick = { onChange(true) })
+                Column {
+                    Text("Redondear a dos decimales", style = MaterialTheme.typography.titleMedium)
+                    Text("Ejemplo: 125,678 → 125,68. Los cálculos y el PDF usarán ese mismo importe.")
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth().clickable { onChange(false) }) {
+            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                RadioButton(selected = !roundToTwoDecimals, onClick = { onChange(false) })
+                Column {
+                    Text("Sin redondear", style = MaterialTheme.typography.titleMedium)
+                    Text("Conserva los decimales configurados y calcula importes, recargos y totales con esa precisión.")
+                }
+            }
         }
     }
 }
@@ -582,6 +630,7 @@ private fun DocumentEditor(
     initialC3: C3BatchEntity? = null,
     clients: List<ClientEntity>,
     products: List<ProductEntity>,
+    roundToTwoDecimals: Boolean,
     onDismiss: () -> Unit,
     onSave: (DocumentDraft) -> Unit
 ) {
@@ -659,10 +708,10 @@ private fun DocumentEditor(
                             }
                             OutlinedTextField(line.unit, { lines[index] = line.copy(unit = it) }, label = { Text("Unidad de medida") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                             OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text("Recargo de este producto (%) — 0 = sin recargo") }, supportingText = { Text("Se aplica únicamente a este concepto.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            val lineBase = lineTotal(line.quantity, line.unitPrice).toBigDecimalOrNull() ?: BigDecimal.ZERO
+                            val lineBase = lineTotal(line.quantity, line.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO
                             val linePercent = line.surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO }
-                            val lineSurcharge = linePercent?.let { lineBase.multiply(it).divide(BigDecimal("100"), 2, RoundingMode.HALF_UP) } ?: BigDecimal.ZERO
-                            Text("Importe base: ${lineBase.setScale(2, RoundingMode.HALF_UP)} · Recargo: ${lineSurcharge.setScale(2, RoundingMode.HALF_UP)} · Total línea: ${lineBase.add(lineSurcharge).setScale(2, RoundingMode.HALF_UP)}")
+                            val lineSurcharge = linePercent?.let { BillingRules.surchargeAmount(lineBase, it, roundToTwoDecimals) } ?: BigDecimal.ZERO
+                            Text("Importe base: ${formatMoney(lineBase, roundToTwoDecimals)} · Recargo: ${formatMoney(lineSurcharge, roundToTwoDecimals)} · Total línea: ${formatMoney(lineBase.add(lineSurcharge), roundToTwoDecimals)}")
                             if (lines.size > 1) TextButton(onClick = { lines.removeAt(index) }) { Text("Eliminar concepto") }
                         }
                     }
@@ -671,15 +720,17 @@ private fun DocumentEditor(
                     Icon(Icons.Default.Add, contentDescription = null)
                     Text("Agregar concepto")
                 }
-                val baseTotal = lines.map { lineTotal(it.quantity, it.unitPrice).toBigDecimalOrNull() ?: BigDecimal.ZERO }.fold(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP)
-                val surchargeValue = lines.fold(BigDecimal.ZERO) { sum, item ->
-                    val base = lineTotal(item.quantity, item.unitPrice).toBigDecimalOrNull() ?: BigDecimal.ZERO
+                val baseTotalRaw = lines.map { lineTotal(it.quantity, it.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO }.fold(BigDecimal.ZERO, BigDecimal::add)
+                val baseTotal = BillingRules.precise(baseTotalRaw, roundToTwoDecimals)
+                val surchargeRaw = lines.fold(BigDecimal.ZERO) { sum, item ->
+                    val base = lineTotal(item.quantity, item.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO
                     val percent = item.surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO } ?: BigDecimal.ZERO
-                    sum.add(base.multiply(percent).divide(BigDecimal("100"), 2, RoundingMode.HALF_UP))
-                }.setScale(2, RoundingMode.HALF_UP)
-                Text("Subtotal: ${baseTotal}")
-                Text("Recargos por conceptos: ${surchargeValue}")
-                Text("Total: ${baseTotal.add(surchargeValue).setScale(2, RoundingMode.HALF_UP)}", style = MaterialTheme.typography.titleMedium)
+                    sum.add(BillingRules.surchargeAmount(base, percent, roundToTwoDecimals))
+                }
+                val surchargeValue = BillingRules.precise(surchargeRaw, roundToTwoDecimals)
+                Text("Subtotal: ${formatMoney(baseTotal, roundToTwoDecimals)}")
+                Text("Recargos por conceptos: ${formatMoney(surchargeValue, roundToTwoDecimals)}")
+                Text("Total: ${formatMoney(baseTotal.add(surchargeValue), roundToTwoDecimals)}", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(operation, { operation = it }, label = { Text("Operación (MAYORISTA / MINORISTA)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(contract, { contract = it }, label = { Text("Contrato") }, modifier = Modifier.fillMaxWidth())
@@ -711,9 +762,14 @@ private fun DocumentEditor(
     )
 }
 
-internal fun lineTotal(quantity: String, price: String): String = runCatching {
-    quantity.trim().replace(',', '.').toBigDecimal().multiply(price.trim().replace(',', '.').toBigDecimal()).setScale(2, RoundingMode.HALF_UP).toPlainString()
-}.getOrDefault("0.00")
+internal fun lineTotal(quantity: String, price: String, roundToTwoDecimals: Boolean = true): String = runCatching {
+    val quantityValue = quantity.trim().replace(',', '.').toBigDecimal()
+    val priceValue = BillingRules.precise(price.trim().replace(',', '.').toBigDecimal(), roundToTwoDecimals)
+    BillingRules.precise(quantityValue.multiply(priceValue), roundToTwoDecimals).toPlainString()
+}.getOrDefault(if (roundToTwoDecimals) "0.00" else "0")
+
+internal fun formatMoney(value: BigDecimal, roundToTwoDecimals: Boolean): String =
+    BillingRules.money(value, roundToTwoDecimals)
 
 @Composable
 private fun DocumentDetailDialog(
