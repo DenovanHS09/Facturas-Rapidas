@@ -41,6 +41,13 @@ class BillingRulesTest {
         assertEquals("125.678", amounts.total.toPlainString())
     }
 
+    @Test fun exactModeIncludesUnroundedSurchargeInTheFinalTotal() {
+        val amounts = BillingRules.amounts(listOf(line("125.678", "5.5", "6.91229")), false)
+        assertEquals("125.678", amounts.subtotal.toPlainString())
+        assertEquals("6.91229", amounts.surcharge.toPlainString())
+        assertEquals("132.59029", amounts.total.toPlainString())
+    }
+
     @Test fun commaDecimalSeparatorIsAcceptedForEachLine() {
         assertEquals(BigDecimal("5.50"), BillingRules.surchargeAmount(BigDecimal("100"), BillingRules.parsePercent("5,5")))
     }
