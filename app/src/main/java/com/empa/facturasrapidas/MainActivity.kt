@@ -278,11 +278,11 @@ private fun FacturasRapidasApp(db: AppDatabase) {
             )
             "C3" -> C3ListScreen(
                 Modifier.padding(padding), c3Batches, clients,
-                onCreate = { clientId, date, name -> scope.launch {
-                    runCatching { repository.createC3(clientId, date, name) }
-                        .onSuccess { selectedC3 = it; section = "Detalle C3" }
-                        .onFailure { error = it.message ?: "No se pudo crear el C3." }
-                } },
+                onCreate = { clientId, date, name ->
+                    val created = withContext(Dispatchers.IO) { repository.createC3(clientId, date, name) }
+                    selectedC3 = created
+                    section = "Detalle C3"
+                },
                 onOpen = { selectedC3 = it; section = "Detalle C3" },
                 onRename = { batch, name -> scope.launch {
                     runCatching { repository.renameC3(batch.id, name) }
