@@ -478,7 +478,10 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                                 notice = "Respaldo restaurado correctamente. La aplicación actualizará sus datos."
                                 (context as? ComponentActivity)?.recreate()
                             }
-                            .onFailure { error = it.message ?: "No se pudo restaurar el respaldo." }
+                            .onFailure {
+                            error = it.message ?: "No se pudo restaurar el respaldo."
+                            if (!db.isOpen) (context as? ComponentActivity)?.recreate()
+                        }
                     }
                 }) { Text("Restaurar") }
             },
@@ -710,8 +713,8 @@ private fun DocumentEditor(
                                             OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text("Recargo de este producto (%) — 0 = sin recargo") }, supportingText = { Text("Se aplica únicamente a este concepto.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             val lineBase = lineTotal(line.quantity, line.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO
                             val linePercent = line.surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO }
-                            val lineSurcharge = linePercent?.let { BillingRules.surchargeAmount(lineBase, it, roundToTwoDecimals) } ?: BigDecimal.ZERO
-                            Text("Importe base: ${formatMoney(lineBase, roundToTwoDecimals)} · Recargo: ${formatMoney(lineSurcharge, roundToTwoDecimals)} · Total línea: ${formatMoney(lineBase.add(lineSurcharge), roundToTwoDecimals)}")
+                            val lineSurcharge = linePercent?.let { BillingRules.surchargeAmount(lineBase, it) } ?: BigDecimal.ZERO.setScale(2)
+                            Text("Importe base: ${formatMoney(lineBase)} · Recargo: ${formatMoney(lineSurcharge)} · Total línea: ${formatMoney(lineBase.add(lineSurcharge))}")
                             if (lines.size > 1) TextButton(onClick = { lines.removeAt(index) }) { Text("Eliminar concepto") }
                         }
                     }
@@ -721,16 +724,16 @@ private fun DocumentEditor(
                     Text("Agregar concepto")
                 }
                 val baseTotalRaw = lines.map { lineTotal(it.quantity, it.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO }.fold(BigDecimal.ZERO, BigDecimal::add)
-                val baseTotal = BillingRules.precise(baseTotalRaw, roundToTwoDecimals)
+                val baseTotal = baseTotalRaw.setScale(2, RoundingMode.HALF_UP)
                 val surchargeRaw = lines.fold(BigDecimal.ZERO) { sum, item ->
                     val base = lineTotal(item.quantity, item.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO
                     val percent = item.surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO } ?: BigDecimal.ZERO
-                    sum.add(BillingRules.surchargeAmount(base, percent, roundToTwoDecimals))
+                    sum.add(BillingRules.surchargeAmount(base, percent))
                 }
-                val surchargeValue = BillingRules.precise(surchargeRaw, roundToTwoDecimals)
-                Text("Subtotal: ${formatMoney(baseTotal, roundToTwoDecimals)}")
-                Text("Recargos por conceptos: ${formatMoney(surchargeValue, roundToTwoDecimals)}")
-                Text("Total: ${formatMoney(baseTotal.add(surchargeValue), roundToTwoDecimals)}", style = MaterialTheme.typography.titleMedium)
+                val surchargeValue = surchargeRaw.setScale(2, RoundingMode.HALF_UP)
+                Text("Subtotal: ${formatMoney(baseTotal)}")
+                Text("Recargos por conceptos: ${formatMoney(surchargeValue)}")
+                Text("Total: ${formatMoney(baseTotal.add(surchargeValue))}", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(operation, { operation = it }, label = { Text("Operación (MAYORISTA / MINORISTA)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(contract, { contract = it }, label = { Text("Contrato") }, modifier = Modifier.fillMaxWidth())
@@ -765,11 +768,10 @@ private fun DocumentEditor(
 internal fun lineTotal(quantity: String, price: String, roundToTwoDecimals: Boolean = true): String = runCatching {
     val quantityValue = quantity.trim().replace(',', '.').toBigDecimal()
     val priceValue = BillingRules.precise(price.trim().replace(',', '.').toBigDecimal(), roundToTwoDecimals)
-    BillingRules.precise(quantityValue.multiply(priceValue), roundToTwoDecimals).toPlainString()
-}.getOrDefault(if (roundToTwoDecimals) "0.00" else "0")
+    quantityValue.multiply(priceValue).setScale(2, RoundingMode.HALF_UP).toPlainString()
+}.getOrDefault("0.00")
 
-internal fun formatMoney(value: BigDecimal, roundToTwoDecimals: Boolean): String =
-    BillingRules.money(value, roundToTwoDecimals)
+internal fun formatMoney(value: BigDecimal): String = BillingRules.money(value)
 
 @Composable
 private fun DocumentDetailDialog(

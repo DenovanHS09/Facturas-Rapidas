@@ -62,7 +62,7 @@ data class DocumentDetails(
 )
 
 class DocumentRepository(private val db: AppDatabase) {
-    private fun money(value: BigDecimal, roundToTwoDecimals: Boolean = true) = BillingRules.money(value, roundToTwoDecimals)
+    private fun money(value: BigDecimal) = BillingRules.money(value)
 
     suspend fun createC3(clientId: String, issueDate: String, name: String = ""): C3BatchEntity = db.withTransaction {
         require(db.clientDao().findById(clientId) != null) { "Selecciona un cliente válido." }
@@ -121,20 +121,20 @@ class DocumentRepository(private val db: AppDatabase) {
             require(price >= BigDecimal.ZERO) { "El precio no puede ser negativo" }
             require(line.description.isNotBlank()) { "La descripción es obligatoria" }
             val effectivePrice = BillingRules.precise(price, roundToTwoDecimals)
-            val base = BillingRules.precise(quantity.multiply(effectivePrice), roundToTwoDecimals)
+            val base = quantity.multiply(effectivePrice).setScale(2, RoundingMode.HALF_UP)
             val product = line.productId?.let { db.productDao().findById(it) }
             val percent = BillingRules.parsePercent(line.surchargePercent)
-            val surcharge = BillingRules.surchargeAmount(base, percent, roundToTwoDecimals)
+            val surcharge = BillingRules.surchargeAmount(base, percent)
             DocumentLineEntity(
                 id = UUID.randomUUID().toString(), documentId = id, documentType = type,
                 productId = line.productId, description = line.description.trim(),
                 quantity = quantity.stripTrailingZeros().toPlainString(), unitPrice = effectivePrice.toPlainString(),
-                lineTotal = money(base, roundToTwoDecimals), productCode = line.productCode.ifBlank { product?.code.orEmpty() },
+                lineTotal = money(base), productCode = line.productCode.ifBlank { product?.code.orEmpty() },
                 unit = line.unit.ifBlank { product?.unit.orEmpty() }, surchargePercent = percent.stripTrailingZeros().toPlainString(),
-                surchargeAmount = money(surcharge, roundToTwoDecimals), warehouse = line.warehouse.trim()
+                surchargeAmount = money(surcharge), warehouse = line.warehouse.trim()
             )
         }
-        val amounts = BillingRules.amounts(normalizedLines, roundToTwoDecimals)
+        val amounts = BillingRules.amounts(normalizedLines)
         val number = if (isOffer) existingOffer?.number ?: ("OF-" + (db.offerDao().count() + 1).toString().padStart(6, '0'))
             else draft.number.trim().ifBlank { existingInvoice?.number ?: nextInvoiceNumber() }
         if (!isOffer) {

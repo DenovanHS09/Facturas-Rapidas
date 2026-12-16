@@ -9,12 +9,12 @@ class DocumentEditorCalculationTest {
     }
 
     @Test fun exactModeCalculatesWithTheFullConfiguredUnitPrice() {
-        assertEquals("3.5175", lineTotal("1.5", "2.345", false))
+        assertEquals("3.52", lineTotal("1.5", "2.345", false))
     }
 
-    @Test fun exactModeKeepsMoreThanTwoDecimals() {
-        assertEquals("125.678", lineTotal("1", "125.678", false))
-        assertEquals("251.356", lineTotal("2", "125.678", false))
+    @Test fun exactModeRoundsDerivedLineAmountsToTwoDecimals() {
+        assertEquals("125.68", lineTotal("1", "125.678", false))
+        assertEquals("251.36", lineTotal("2", "125.678", false))
     }
 
     @Test fun roundedModeRoundsPriceBeforeMultiplyingQuantity() {
