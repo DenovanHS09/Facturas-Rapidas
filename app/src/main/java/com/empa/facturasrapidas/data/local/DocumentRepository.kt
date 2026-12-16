@@ -131,7 +131,7 @@ class DocumentRepository(private val db: AppDatabase) {
                 quantity = quantity.stripTrailingZeros().toPlainString(), unitPrice = effectivePrice.toPlainString(),
                 lineTotal = money(base, roundToTwoDecimals), productCode = line.productCode.ifBlank { product?.code.orEmpty() },
                 unit = line.unit.ifBlank { product?.unit.orEmpty() }, surchargePercent = percent.stripTrailingZeros().toPlainString(),
-                surchargeAmount = money(surcharge), warehouse = line.warehouse.trim()
+                surchargeAmount = money(surcharge, roundToTwoDecimals), warehouse = line.warehouse.trim()
             )
         }
         val amounts = BillingRules.amounts(normalizedLines, roundToTwoDecimals)
