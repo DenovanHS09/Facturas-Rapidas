@@ -3,11 +3,6 @@ package com.empa.facturasrapidas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,11 +11,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Card
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -28,7 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.empa.facturasrapidas.data.local.C3BatchEntity
@@ -38,6 +37,7 @@ import com.empa.facturasrapidas.data.local.OfferEntity
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun C3ListScreen(
@@ -55,12 +55,15 @@ internal fun C3ListScreen(
     var searchText by remember { mutableStateOf("") }
     var selectedClientId by remember { mutableStateOf<String?>(null) }
     var dateFilter by remember { mutableStateOf("") }
+    var showDateFilter by remember { mutableStateOf(false) }
     var clientFilterExpanded by remember { mutableStateOf(false) }
     var sortExpanded by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf("recent") }
     val createScope = rememberCoroutineScope()
 
-    val recentBatches = remember(batches) { batches.sortedWith(compareByDescending<C3BatchEntity> { it.issueDate }.thenByDescending { it.number }).take(3) }
+    val recentBatches = remember(batches) {
+        batches.sortedWith(compareByDescending<C3BatchEntity> { it.issueDate }.thenByDescending { it.number }).take(3)
+    }
     val filteredBatches = remember(batches, clients, searchText, selectedClientId, dateFilter, sortMode) {
         val clientNames = clients.associate { it.id to it.name }
         val query = searchText.trim().lowercase()
@@ -79,25 +82,34 @@ internal fun C3ListScreen(
             else -> filtered.sortedWith(compareByDescending<C3BatchEntity> { it.issueDate }.thenByDescending { it.number })
         }
     }
+    val hasFilters = searchText.isNotBlank() || selectedClientId != null || dateFilter.isNotBlank()
+    val sortLabel = when (sortMode) {
+        "oldest" -> "Antiguos"
+        "name" -> "Nombre A-Z"
+        "number" -> "Número"
+        else -> "Recientes"
+    }
 
     Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(16.dp).padding(bottom = 76.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp).padding(bottom = 76.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Comprobantes C3", style = MaterialTheme.typography.titleLarge)
-                Text("Gestiona todos los listados de facturación desde un solo lugar.")
-                Text("${batches.size} grupo(s) registrado(s)", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${batches.size} listados", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedTextField(
                 value = searchText,
                 onValueChange = { searchText = it },
-                label = { Text("Buscar por C3, nombre o cliente") },
+                label = { Text("Buscar C3, nombre o cliente") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.weight(1f)) {
                     OutlinedButton(onClick = { clientFilterExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(clients.firstOrNull { it.id == selectedClientId }?.name ?: "Todos los clientes", maxLines = 1)
+                        Text(clients.firstOrNull { it.id == selectedClientId }?.name ?: "Cliente", maxLines = 1)
                     }
                     DropdownMenu(expanded = clientFilterExpanded, onDismissRequest = { clientFilterExpanded = false }) {
                         DropdownMenuItem(text = { Text("Todos los clientes") }, onClick = { selectedClientId = null; clientFilterExpanded = false })
@@ -108,12 +120,7 @@ internal fun C3ListScreen(
                 }
                 Box(Modifier.weight(1f)) {
                     OutlinedButton(onClick = { sortExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(when (sortMode) {
-                            "oldest" -> "Más antiguos"
-                            "name" -> "Nombre A-Z"
-                            "number" -> "Número"
-                            else -> "Más recientes"
-                        })
+                        Text(sortLabel, maxLines = 1)
                     }
                     DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
                         listOf("recent" to "Más recientes", "oldest" to "Más antiguos", "name" to "Nombre A-Z", "number" to "Número").forEach { (value, label) ->
@@ -121,39 +128,50 @@ internal fun C3ListScreen(
                         }
                     }
                 }
-            }
-            OutlinedTextField(
-                value = dateFilter,
-                onValueChange = { dateFilter = it },
-                label = { Text("Filtrar por fecha (AAAA-MM-DD)") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                trailingIcon = {
-                    if (dateFilter.isNotBlank()) TextButton(onClick = { dateFilter = "" }) { Text("Limpiar") }
-                }
-            )
-            if (dateFilter.isNotBlank() && !dateFilter.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
-                Text("Escribe la fecha completa en formato AAAA-MM-DD.", color = MaterialTheme.colorScheme.error)
-            }
-            if (searchText.isNotBlank() || selectedClientId != null || dateFilter.isNotBlank()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${filteredBatches.size} resultado(s)", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { searchText = ""; selectedClientId = null; dateFilter = ""; sortMode = "recent" }) { Text("Limpiar filtros") }
+                OutlinedButton(onClick = { showDateFilter = !showDateFilter }) {
+                    Text(if (showDateFilter) "Fecha −" else "Fecha +")
                 }
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (searchText.isBlank() && selectedClientId == null && dateFilter.isBlank() && recentBatches.isNotEmpty()) {
+            if (showDateFilter) {
+                OutlinedTextField(
+                    value = dateFilter,
+                    onValueChange = { dateFilter = it },
+                    label = { Text("Fecha exacta · AAAA-MM-DD") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    trailingIcon = {
+                        if (dateFilter.isNotBlank()) TextButton(onClick = { dateFilter = "" }) { Text("Borrar") }
+                    }
+                )
+                if (dateFilter.isNotBlank() && !dateFilter.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
+                    Text("Usa el formato AAAA-MM-DD.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            if (hasFilters) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${filteredBatches.size} resultado(s)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = {
+                        searchText = ""
+                        selectedClientId = null
+                        dateFilter = ""
+                        showDateFilter = false
+                        sortMode = "recent"
+                    }) { Text("Limpiar filtros") }
+                }
+            }
+
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!hasFilters && recentBatches.isNotEmpty()) {
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Acceso rápido · Recientes", style = MaterialTheme.typography.titleMedium)
-                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Recientes", style = MaterialTheme.typography.titleSmall)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(recentBatches, key = { "recent-${it.id}" }) { batch ->
                                     Card(Modifier.clickable { onOpen(batch) }) {
-                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                                            Text(clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(), maxLines = 1)
-                                            Text(batch.issueDate, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Text("Abrir", color = MaterialTheme.colorScheme.primary)
+                                        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                            Text(clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                            Text(batch.issueDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
@@ -162,22 +180,35 @@ internal fun C3ListScreen(
                     }
                 }
                 if (batches.isEmpty()) {
-                    item { Text("Todavía no hay C3 creados. Pulsa + para crear el primero.") }
+                    item { Text("Todavía no hay C3. Pulsa + para crear el primero.", style = MaterialTheme.typography.bodyMedium) }
                 } else if (filteredBatches.isEmpty()) {
-                    item { Text("No se encontraron C3 con esos criterios. Prueba a cambiar la búsqueda o los filtros.") }
+                    item { Text("No se encontraron C3 con esos criterios.", style = MaterialTheme.typography.bodyMedium) }
                 } else {
-                    item { Text("Todos los C3 · ${filteredBatches.size}", style = MaterialTheme.typography.titleMedium) }
+                    item {
+                        Text(
+                            if (hasFilters) "Resultados · ${filteredBatches.size}" else "Todos los listados · ${filteredBatches.size}",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
                     items(filteredBatches, key = { it.id }) { batch ->
                         Card(Modifier.fillMaxWidth().clickable { onOpen(batch) }) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleMedium)
-                                if (batch.name.isNotBlank()) Text(batch.number, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(clients.firstOrNull { it.id == batch.clientId }?.name ?: "Cliente no disponible")
-                                Text("Fecha: ${batch.issueDate}")
-                                Row {
+                            Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.weight(1f))
+                                    Text(batch.issueDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (batch.name.isNotBlank()) {
+                                    Text(batch.number, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(
+                                    clients.firstOrNull { it.id == batch.clientId }?.name ?: "Cliente no disponible",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { onOpen(batch) }) { Text("Abrir") }
-                                    TextButton(onClick = { editing = batch }) { Text("Cambiar nombre") }
-                                    TextButton(onClick = { deleting = batch }) { Text("Eliminar C3") }
+                                    TextButton(onClick = { editing = batch }) { Text("Renombrar") }
+                                    TextButton(onClick = { deleting = batch }) { Text("Eliminar") }
                                 }
                             }
                         }
@@ -185,10 +216,14 @@ internal fun C3ListScreen(
                 }
             }
         }
-        FloatingActionButton(onClick = { showCreate = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+        FloatingActionButton(
+            onClick = { showCreate = true },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp)
+        ) {
             Icon(Icons.Default.Add, contentDescription = "Crear nuevo C3")
         }
     }
+
     if (showCreate) {
         var clientId by remember { mutableStateOf(clients.firstOrNull()?.id.orEmpty()) }
         var date by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())) }
@@ -200,7 +235,7 @@ internal fun C3ListScreen(
             title = { Text("Nuevo comprobante C3") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.foundation.layout.Box {
+                    Box {
                         OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
                             Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente obligatorio")
                         }
@@ -211,7 +246,7 @@ internal fun C3ListScreen(
                         }
                     }
                     OutlinedTextField(name, { name = it }, label = { Text("Nombre del C3 (opcional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(date, { date = it }, label = { Text("Fecha (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(date, { date = it }, label = { Text("Fecha (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
@@ -273,57 +308,69 @@ internal fun C3DetailScreen(
     onDeleteOffer: (String) -> Unit
 ) {
     var confirmDeleteGroup by remember(batch) { mutableStateOf(false) }
-    LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleLarge)
-                if (batch.name.isNotBlank()) Text(batch.number, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Cliente: $clientName")
-                Text("Fecha de emisión: ${batch.issueDate}")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(clientName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text(batch.issueDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (batch.name.isNotBlank()) Text(batch.number, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row {
-                    TextButton(onClick = onEditC3) { Text("Cambiar nombre") }
+                    TextButton(onClick = onEditC3) { Text("Renombrar") }
                     TextButton(onClick = { confirmDeleteGroup = true }) { Text("Eliminar grupo") }
                 }
-                Button(onClick = onNewInvoice, modifier = Modifier.fillMaxWidth()) { Text("Añadir factura a este C3") }
-                OutlinedButton(onClick = onNewOffer, modifier = Modifier.fillMaxWidth()) { Text("Añadir oferta a este C3") }
-                OutlinedButton(onClick = onPrint, enabled = invoices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Imprimir facturas del C3 · PDF conjunto") }
-                Text("Facturas incluidas: ${invoices.size}", style = MaterialTheme.typography.titleMedium)
-                if (invoices.isEmpty()) Text("Este C3 todavía no contiene facturas.")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = onNewInvoice, modifier = Modifier.weight(1f)) { Text("Añadir factura") }
+                    OutlinedButton(onClick = onNewOffer, modifier = Modifier.weight(1f)) { Text("Añadir oferta") }
+                }
+                OutlinedButton(onClick = onPrint, enabled = invoices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                    Text("PDF conjunto · ${invoices.size} factura(s)")
+                }
+                Text("Facturas · ${invoices.size}", style = MaterialTheme.typography.titleSmall)
+                if (invoices.isEmpty()) Text("Este C3 todavía no contiene facturas.", style = MaterialTheme.typography.bodySmall)
             }
         }
         items(invoices, key = { "invoice-${it.id}" }) { invoice ->
             Card(Modifier.fillMaxWidth().clickable { onOpenInvoice(invoice.id) }) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(invoice.number, style = MaterialTheme.typography.titleMedium)
-                    Text("Factura · ${invoice.status} · Total: ${invoice.total}")
+                Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(invoice.number, style = MaterialTheme.typography.titleSmall)
+                        Text(invoice.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("Factura · Total: ${invoice.total}", style = MaterialTheme.typography.bodySmall)
                     Row {
                         TextButton(onClick = { onOpenInvoice(invoice.id) }) { Text("Abrir") }
                         if (invoice.status == "BORRADOR") {
                             TextButton(onClick = { onEditInvoice(invoice.id) }) { Text("Editar") }
                             TextButton(onClick = { onDuplicateInvoice(invoice.id) }) { Text("Duplicar") }
-                            TextButton(onClick = { onDeleteInvoice(invoice.id) }) { Text("Eliminar borrador") }
+                            TextButton(onClick = { onDeleteInvoice(invoice.id) }) { Text("Eliminar") }
                         } else TextButton(onClick = { onDuplicateInvoice(invoice.id) }) { Text("Duplicar") }
                     }
                 }
             }
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Ofertas incluidas: ${offers.size}", style = MaterialTheme.typography.titleMedium)
-                if (offers.isEmpty()) Text("Este C3 todavía no contiene ofertas.")
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Ofertas · ${offers.size}", style = MaterialTheme.typography.titleSmall)
+                if (offers.isEmpty()) Text("Este C3 todavía no contiene ofertas.", style = MaterialTheme.typography.bodySmall)
             }
         }
         items(offers, key = { "offer-${it.id}" }) { offer ->
             Card(Modifier.fillMaxWidth().clickable { onOpenOffer(offer.id) }) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(offer.number, style = MaterialTheme.typography.titleMedium)
-                    Text("Oferta · ${offer.status} · Total: ${offer.total}")
+                Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(offer.number, style = MaterialTheme.typography.titleSmall)
+                        Text(offer.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("Oferta · Total: ${offer.total}", style = MaterialTheme.typography.bodySmall)
                     Row {
                         TextButton(onClick = { onOpenOffer(offer.id) }) { Text("Abrir") }
                         if (offer.status == "BORRADOR" && offer.convertedInvoiceId == null) {
                             TextButton(onClick = { onEditOffer(offer.id) }) { Text("Editar") }
                             TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
-                            TextButton(onClick = { onDeleteOffer(offer.id) }) { Text("Eliminar borrador") }
+                            TextButton(onClick = { onDeleteOffer(offer.id) }) { Text("Eliminar") }
                         } else TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
                     }
                 }
