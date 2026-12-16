@@ -15,6 +15,7 @@ class DocumentEditorCalculationTest {
 
     @Test fun roundedModeRoundsPriceBeforeMultiplyingQuantity() {
         assertEquals("251.36", lineTotal("2", "125.678", true))
+        assertEquals("377.04", lineTotal("3", "125.678", true))
     }
 
     @Test fun invalidLineInputDoesNotCrashTheEditor() {
