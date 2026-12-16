@@ -4,8 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DocumentEditorCalculationTest {
-    @Test fun lineAmountUsesExactDecimalAndRoundsHalfUp() {
-        assertEquals("3.52", lineTotal("1.5", "2.345"))
+    @Test fun roundedModeRoundsUnitPriceBeforeCalculatingLineAmount() {
+        assertEquals("3.53", lineTotal("1.5", "2.345"))
+    }
+
+    @Test fun exactModeCalculatesWithTheFullConfiguredUnitPrice() {
+        assertEquals("3.5175", lineTotal("1.5", "2.345", false))
     }
 
     @Test fun exactModeKeepsMoreThanTwoDecimals() {
