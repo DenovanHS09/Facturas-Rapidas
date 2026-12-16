@@ -17,18 +17,17 @@ object BillingRules {
     fun precise(value: BigDecimal, roundToTwoDecimals: Boolean): BigDecimal =
         if (roundToTwoDecimals) value.setScale(2, RoundingMode.HALF_UP) else value
 
-    fun surchargeAmount(base: BigDecimal, percent: BigDecimal, roundToTwoDecimals: Boolean = true): BigDecimal {
-        val amount = base.multiply(percent).divide(BigDecimal("100"))
-        return precise(amount, roundToTwoDecimals)
-    }
+    /** Los importes derivados siempre se expresan como moneda con dos decimales. */
+    fun surchargeAmount(base: BigDecimal, percent: BigDecimal): BigDecimal =
+        base.multiply(percent).divide(BigDecimal("100")).setScale(2, RoundingMode.HALF_UP)
 
-    fun amounts(lines: List<DocumentLineEntity>, roundToTwoDecimals: Boolean = true): Amounts {
+    fun amounts(lines: List<DocumentLineEntity>): Amounts {
         val subtotal = lines.fold(BigDecimal.ZERO) { acc, line -> acc.add(line.lineTotal.toBigDecimal()) }
+            .setScale(2, RoundingMode.HALF_UP)
         val surcharge = lines.fold(BigDecimal.ZERO) { acc, line -> acc.add(line.surchargeAmount.toBigDecimal()) }
-        return Amounts(precise(subtotal, roundToTwoDecimals), precise(surcharge, roundToTwoDecimals),
-            precise(subtotal.add(surcharge), roundToTwoDecimals))
+            .setScale(2, RoundingMode.HALF_UP)
+        return Amounts(subtotal, surcharge, subtotal.add(surcharge).setScale(2, RoundingMode.HALF_UP))
     }
 
-    fun money(value: BigDecimal, roundToTwoDecimals: Boolean = true): String =
-        precise(value, roundToTwoDecimals).toPlainString()
+    fun money(value: BigDecimal): String = value.setScale(2, RoundingMode.HALF_UP).toPlainString()
 }
