@@ -19,6 +19,14 @@ internal fun nextInvoiceNumber(existingNumbers: List<String>): String {
     return parsed.first + next.toString().padStart(parsed.second.length, '0')
 }
 
+/** Generates the next C3 number from the highest existing sequence, not row count. */
+internal fun nextC3Number(existingNumbers: List<String>): String {
+    val highest = existingNumbers.mapNotNull { value ->
+        Regex("^C3-(\\d+)$").matchEntire(value)?.groupValues?.get(1)?.toLongOrNull()
+    }.maxOrNull() ?: 0L
+    return "C3-" + (highest + 1L).toString().padStart(6, '0')
+}
+
 data class DraftLine(
     val productId: String? = null,
     val description: String,
@@ -59,7 +67,7 @@ class DocumentRepository(private val db: AppDatabase) {
     suspend fun createC3(clientId: String, issueDate: String, name: String = ""): C3BatchEntity = db.withTransaction {
         require(db.clientDao().findById(clientId) != null) { "Selecciona un cliente válido." }
         require(issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Fecha del C3 no válida." }
-        val number = "C3-" + (db.c3BatchDao().count() + 1).toString().padStart(6, '0')
+        val number = nextC3Number(db.c3BatchDao().allNumbers())
         C3BatchEntity(UUID.randomUUID().toString(), number, clientId, issueDate, name.trim()).also { db.c3BatchDao().insert(it) }
     }
 
