@@ -197,8 +197,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             issueDate = item.issueDate,
                             notes = listOf(item.comment, item.accountCode.takeIf { it.isNotBlank() }?.let { "Cuenta C3: $it" }).filterNotNull().joinToString("\\n"),
                             c3Reference = reference
-                        ), roundToTwoDecimals)
-                        created++
+                        ), roundToTwoDecimals)                        created++
                     }
                 }                "Importación C3 terminada: $created factura(s) creada(s), $skipped ya existían."
             }.onSuccess { notice = it }.onFailure { error = it.message ?: "No se pudo importar el archivo C3." }
@@ -264,7 +263,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     }
 
     BackHandler(enabled = section != "Inicio" || showEditor || details != null) {
-        when { showEditor -> showEditor = false; details != null -> details = null; section != "Inicio" -> section = "Inicio" }
+        when { showEditor -> showEditor = false; details != null -> details = null; section != "Inicio" -> navigateBack() }
     }
     BackHandler(enabled = section == "Inicio" && !showEditor && details == null) { confirmExit = true }
 
@@ -397,8 +396,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         scope.launch {
                             runCatching {
                                 val documents = batchInvoices.map { repository.getDetails(it.id, false) }
-                                val client = clients.firstOrNull { it.id == batch.clientId }
-                                withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client, documentFontColor, dateFormat) }
+                                val client = clients.firstOrNull { it.id == batch.clientId }                                withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client, documentFontColor, dateFormat) }
                             }.onSuccess { PdfExporter.print(context, it) }
                                 .onFailure { error = it.message ?: "No se pudo generar el PDF del C3." }
                         }                    }
@@ -457,7 +455,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     editingC3Batch?.let { batch ->
         var name by remember(batch) { mutableStateOf(batch.name) }
         var clientId by remember(batch) { mutableStateOf(batch.clientId) }
-        var issueDate by remember(batch) { mutableStateOf(batch.issueDate) }
+        var issueDate by remember(batch, dateFormat) { mutableStateOf(formatDocumentDate(batch.issueDate, dateFormat)) }
         var clientMenu by remember { mutableStateOf(false) }
         var validation by remember { mutableStateOf<String?>(null) }
         AlertDialog(
@@ -476,16 +474,16 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             }
                         }
                     }
-                    OutlinedTextField(issueDate, { issueDate = it; validation = null }, label = { Text("Fecha operativa · AAAA-MM-DD") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(issueDate, { issueDate = it; validation = null }, label = { Text("Fecha operativa · $dateFormat") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
                 Button(onClick = {
                     if (clientId.isBlank()) validation = "Selecciona un cliente."
-                    else if (!issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) validation = "Usa el formato AAAA-MM-DD."
+                    else if (parseDocumentDate(issueDate, dateFormat) == null) validation = "Introduce una fecha válida con el formato $dateFormat."
                     else scope.launch {
-                        runCatching { repository.updateC3(batch.id, name, clientId, issueDate) }
+                        runCatching { repository.updateC3(batch.id, name, clientId, parseDocumentDate(issueDate, dateFormat) ?: issueDate) }
                             .onSuccess {
                                 selectedC3 = batch.copy(name = name.trim(), clientId = clientId, issueDate = issueDate)
                                 editingC3Batch = null
@@ -598,7 +596,6 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
             dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Cancelar") } }
         )
     }
-
     notice?.let {
         AlertDialog(onDismissRequest = { notice = null }, title = { Text("Importación C3") }, text = { Text(it) },
             confirmButton = { TextButton(onClick = { notice = null }) { Text("Aceptar") } })    }
@@ -797,8 +794,7 @@ private fun BillingSettingsScreen(
                 RadioButton(selected = roundToTwoDecimals, onClick = { onChange(true) })
                 Column {
                     Text("Redondear a dos decimales", style = MaterialTheme.typography.titleMedium)
-                    Text("Ejemplo: 125,678 → 125,68. Los importes derivados se mantienen a dos decimales.")
-                }
+                    Text("Ejemplo: 125,678 → 125,68. Los importes derivados se mantienen a dos decimales.")                }
             }
         }
         Card(Modifier.fillMaxWidth().clickable { onChange(false) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
@@ -997,8 +993,7 @@ private fun DocumentEditor(
                 val surchargeRaw = lines.fold(BigDecimal.ZERO) { sum, item ->
                     val base = lineTotal(item.quantity, item.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO
                     val percent = item.surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO } ?: BigDecimal.ZERO
-                    sum.add(BillingRules.surchargeAmount(base, percent))
-                }
+                    sum.add(BillingRules.surchargeAmount(base, percent))                }
                 val surchargeValue = surchargeRaw.setScale(2, RoundingMode.HALF_UP)
                 Text("Subtotal: ${formatMoney(baseTotal)}")
                 Text("Recargos por conceptos: ${formatMoney(surchargeValue)}")
@@ -1197,8 +1192,7 @@ private fun ProductCatalogScreen(modifier: Modifier, products: List<ProductEntit
                         Row {
                             TextButton(onClick = { editing = product; creating = true }) { Text("Editar") }
                             TextButton(onClick = { onDelete(product) }) { Text("Eliminar") }
-                        }
-                    }
+                        }                    }
                 }
             }
         }
