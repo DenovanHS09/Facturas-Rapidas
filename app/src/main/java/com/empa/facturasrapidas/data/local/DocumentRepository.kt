@@ -82,6 +82,8 @@ class DocumentRepository(private val db: AppDatabase) {
         require(db.clientDao().findById(clientId) != null) { "Selecciona un cliente válido." }
         require(runCatching { java.time.LocalDate.parse(issueDate) }.isSuccess) { "La fecha del C3 no es válida." }
         check(db.c3BatchDao().updateDetails(id, name.trim(), clientId, issueDate) == 1) { "No se pudieron actualizar los datos del C3." }
+        db.invoiceDao().updateInvoiceHeaders(id, clientId, issueDate)
+        db.offerDao().updateOfferHeaders(id, clientId, issueDate)
     }
 
     suspend fun deleteC3(id: String) = db.withTransaction {
