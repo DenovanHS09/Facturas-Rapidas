@@ -32,7 +32,7 @@ object PdfExporter {
     private const val LEFT = 34f
     private const val RIGHT = 561f
 
-    fun create(context: Context, details: DocumentDetails, company: CompanyProfileEntity?, client: ClientEntity?): File {
+    fun create(context: Context, details: DocumentDetails, company: CompanyProfileEntity?, client: ClientEntity?, fontColor: String = "negro", dateFormat: String = "dd/MM/yyyy"): File {
         val invoice = details.invoice
         val offer = details.offer
         val isOffer = offer != null
@@ -40,7 +40,8 @@ object PdfExporter {
         val file = File(context.cacheDir, "documentos").apply { mkdirs() }
             .let { File(it, "${number.replace(Regex("[^A-Za-z0-9_-]"), "_")}.pdf") }
         val document = PdfDocument()
-        val normal = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 8.5f }
+        val selectedTextColor = when (fontColor.lowercase(Locale.ROOT)) { "azul" -> android.graphics.Color.rgb(20, 55, 145); "rojo" -> android.graphics.Color.rgb(170, 25, 35); else -> android.graphics.Color.BLACK }
+        val normal = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = selectedTextColor; textSize = 8.5f }
         val bold = Paint(normal).apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
         val small = Paint(normal).apply { textSize = 7.5f }
         val title = Paint(bold).apply { textSize = 17f }
@@ -59,9 +60,12 @@ object PdfExporter {
             canvas = page!!.canvas
             y = 30f
             val logo = company?.logoUri
-            if (logo != null) runCatching {
+            val logoBitmap = company?.logoBytes?.let { bytes ->
+                runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+            } ?: if (logo != null) runCatching {
                 context.contentResolver.openInputStream(Uri.parse(logo))?.use { BitmapFactory.decodeStream(it) }
-            }.getOrNull()?.let { bitmap ->
+            }.getOrNull() else null
+            logoBitmap?.let { bitmap ->
                 canvas!!.drawBitmap(bitmap, null, Rect(475, 22, 555, 82), normal)
                 bitmap.recycle()
             }
@@ -74,7 +78,7 @@ object PdfExporter {
             line(y); y += 23f
             text(if (isOffer) "OFERTA" else "FACTURA", 395f, y, title)
             text("Número: $number", 395f, y + 17f, bold)
-            text("Fecha emisión: ${invoice?.issueDate ?: offer?.issueDate.orEmpty()}", LEFT, y, bold)
+            text("Fecha emisión: ${formatDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}", LEFT, y, bold)
             y += 30f
             text("NIT: ${company?.nit.orEmpty()}    Contrato: ${invoice?.contract ?: offer?.contract.orEmpty()}", LEFT, y, normal); y += 15f
             text("Código cliente: —    Cliente: ${client?.name ?: "VENTA SIN CLIENTE"}", LEFT, y, bold); y += 13f
@@ -192,7 +196,9 @@ object PdfExporter {
         batchNumber: String,
         documents: List<DocumentDetails>,
         company: CompanyProfileEntity?,
-        client: ClientEntity?
+        client: ClientEntity?,
+        fontColor: String = "negro",
+        dateFormat: String = "dd/MM/yyyy"
     ): File {
         require(documents.isNotEmpty()) { "Este C3 todavía no contiene facturas." }
         val output = File(context.cacheDir, "documentos").apply { mkdirs() }
@@ -200,7 +206,7 @@ object PdfExporter {
         val combined = PdfDocument()
         documents.forEachIndexed { index, details ->
             require(details.invoice != null) { "El C3 solo puede contener facturas." }
-            val source = create(context, details, company, client)
+            val source = create(context, details, company, client, fontColor, dateFormat)
             val descriptor = ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
             PdfRenderer(descriptor).use { renderer ->
                 val renderedPages = mutableListOf<android.graphics.Bitmap>()
@@ -231,6 +237,13 @@ object PdfExporter {
         FileOutputStream(output).use { combined.writeTo(it) }
         combined.close()
         return output
+    }
+
+    private fun formatDate(value: String, pattern: String): String {
+        return runCatching {
+            val parsed = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(value) ?: return value
+            java.text.SimpleDateFormat(pattern, Locale("es")).format(parsed)
+        }.getOrDefault(value)
     }
 
     private fun money(value: String): String = runCatching {

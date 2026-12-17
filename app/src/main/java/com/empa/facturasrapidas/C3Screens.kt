@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -44,8 +45,10 @@ internal fun C3ListScreen(
     modifier: Modifier,
     batches: List<C3BatchEntity>,
     clients: List<ClientEntity>,
+    dateFormat: String,
     onCreate: suspend (String, String, String) -> Unit,
     onOpen: (C3BatchEntity) -> Unit,
+    onEdit: (C3BatchEntity) -> Unit,
     onRename: (C3BatchEntity, String) -> Unit,
     onDelete: (C3BatchEntity) -> Unit
 ) {
@@ -167,11 +170,11 @@ internal fun C3ListScreen(
                             Text("Recientes", style = MaterialTheme.typography.titleSmall)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(recentBatches, key = { "recent-${it.id}" }) { batch ->
-                                    Card(Modifier.clickable { onOpen(batch) }) {
+                                    Card(Modifier.clickable { onOpen(batch) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                                         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                                             Text(clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(), style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                                            Text(batch.issueDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(formatDocumentDate(batch.issueDate, dateFormat), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
@@ -191,11 +194,11 @@ internal fun C3ListScreen(
                         )
                     }
                     items(filteredBatches, key = { it.id }) { batch ->
-                        Card(Modifier.fillMaxWidth().clickable { onOpen(batch) }) {
+                        Card(Modifier.fillMaxWidth().clickable { onOpen(batch) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                             Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.weight(1f))
-                                    Text(batch.issueDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(formatDocumentDate(batch.issueDate, dateFormat), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (batch.name.isNotBlank()) {
                                     Text(batch.number, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -207,6 +210,7 @@ internal fun C3ListScreen(
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { onOpen(batch) }) { Text("Abrir") }
+                                    TextButton(onClick = { onEdit(batch) }) { Text("Editar") }
                                     TextButton(onClick = { editing = batch }) { Text("Renombrar") }
                                     TextButton(onClick = { deleting = batch }) { Text("Eliminar") }
                                 }
@@ -291,6 +295,7 @@ internal fun C3DetailScreen(
     modifier: Modifier,
     batch: C3BatchEntity,
     clientName: String,
+    dateFormat: String,
     invoices: List<InvoiceEntity>,
     offers: List<OfferEntity>,
     onOpenInvoice: (String) -> Unit,
@@ -314,7 +319,7 @@ internal fun C3DetailScreen(
                 Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleLarge)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(clientName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text(batch.issueDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatDocumentDate(batch.issueDate, dateFormat), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (batch.name.isNotBlank()) Text(batch.number, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row {
@@ -333,7 +338,7 @@ internal fun C3DetailScreen(
             }
         }
         items(invoices, key = { "invoice-${it.id}" }) { invoice ->
-            Card(Modifier.fillMaxWidth().clickable { onOpenInvoice(invoice.id) }) {
+            Card(Modifier.fillMaxWidth().clickable { onOpenInvoice(invoice.id) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(invoice.number, style = MaterialTheme.typography.titleSmall)
@@ -358,7 +363,7 @@ internal fun C3DetailScreen(
             }
         }
         items(offers, key = { "offer-${it.id}" }) { offer ->
-            Card(Modifier.fillMaxWidth().clickable { onOpenOffer(offer.id) }) {
+            Card(Modifier.fillMaxWidth().clickable { onOpenOffer(offer.id) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(offer.number, style = MaterialTheme.typography.titleSmall)

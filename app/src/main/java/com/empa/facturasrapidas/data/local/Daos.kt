@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT * FROM invoices WHERE c3Id = :c3Id ORDER BY number") fun observeForC3(c3Id: String): Flow<List<InvoiceEntity>>
  @Query("SELECT * FROM invoices WHERE c3Id = :c3Id ORDER BY number") suspend fun findForC3(c3Id: String): List<InvoiceEntity>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(invoice: InvoiceEntity)
+ @Query("UPDATE invoices SET clientId = :clientId, issueDate = :issueDate WHERE c3Id = :id") suspend fun updateInvoiceHeaders(id: String, clientId: String, issueDate: String): Int
  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(invoice: InvoiceEntity)
 }
 @Dao interface OfferDao {
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT * FROM offers WHERE c3Id = :c3Id") suspend fun findForC3(c3Id: String): List<OfferEntity>
  @Query("SELECT * FROM offers WHERE number = :number LIMIT 1") suspend fun findByNumber(number: String): OfferEntity?
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(offer: OfferEntity)
+ @Query("UPDATE offers SET clientId = :clientId, issueDate = :issueDate WHERE c3Id = :id") suspend fun updateOfferHeaders(id: String, clientId: String, issueDate: String): Int
  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(offer: OfferEntity)
  @Query("UPDATE offers SET status = 'CONVERTIDA', convertedInvoiceId = :invoiceId WHERE id = :offerId AND convertedInvoiceId IS NULL") suspend fun markConverted(offerId: String, invoiceId: String): Int
 }
@@ -64,6 +66,7 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT number FROM c3_batches") suspend fun allNumbers(): List<String>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(batch: C3BatchEntity)
  @Query("UPDATE c3_batches SET name = :name WHERE id = :id") suspend fun rename(id: String, name: String): Int
+ @Query("UPDATE c3_batches SET name = :name, clientId = :clientId, issueDate = :issueDate WHERE id = :id") suspend fun updateDetails(id: String, name: String, clientId: String, issueDate: String): Int
  @Query("DELETE FROM c3_batches WHERE id = :id") suspend fun delete(id: String): Int
  @Query("SELECT COUNT(*) FROM invoices WHERE c3Id = :id") suspend fun invoiceCount(id: String): Int
  @Query("SELECT COUNT(*) FROM offers WHERE c3Id = :id") suspend fun offerCount(id: String): Int

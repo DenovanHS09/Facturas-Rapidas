@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ClientEntity::class, ProductEntity::class, InvoiceEntity::class, OfferEntity::class, DocumentLineEntity::class, CompanyProfileEntity::class, C3BatchEntity::class], version = 6, exportSchema = true)
+@Database(entities = [ClientEntity::class, ProductEntity::class, InvoiceEntity::class, OfferEntity::class, DocumentLineEntity::class, CompanyProfileEntity::class, C3BatchEntity::class], version = 7, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
  abstract fun clientDao(): ClientDao
  abstract fun productDao(): ProductDao
@@ -27,6 +27,11 @@ abstract class AppDatabase : RoomDatabase() {
     database.execSQL("ALTER TABLE invoices ADD COLUMN paymentTerms TEXT NOT NULL DEFAULT ''")
     database.execSQL("ALTER TABLE offers ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
     database.execSQL("ALTER TABLE offers ADD COLUMN paymentTerms TEXT NOT NULL DEFAULT ''")
+   }
+  }
+  val MIGRATION_6_7 = object : Migration(6, 7) {
+   override fun migrate(database: SupportSQLiteDatabase) {
+    database.execSQL("ALTER TABLE company_profile ADD COLUMN logoBytes BLOB")
    }
   }
   val MIGRATION_5_6 = object : Migration(5, 6) {

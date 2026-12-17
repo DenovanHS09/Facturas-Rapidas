@@ -98,11 +98,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val database = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "facturas-rapidas.db")
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .build()
         setContent {
-            FacturasRapidasTheme {
-                FacturasRapidasApp(database)
+            val preferences = androidx.compose.runtime.remember {
+                getSharedPreferences("app_preferences", android.content.Context.MODE_PRIVATE)
+            }
+            var themeMode by androidx.compose.runtime.remember {
+                mutableStateOf(preferences.getString("theme_mode", "adaptivo") ?: "adaptivo")
+            }
+            FacturasRapidasTheme(themeMode = themeMode) {
+                FacturasRapidasApp(database, themeMode, onThemeModeChange = {
+                    themeMode = it
+                    preferences.edit().putString("theme_mode", it).apply()
+                })
             }
         }
     }
@@ -124,7 +133,7 @@ private data class LineForm(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FacturasRapidasApp(db: AppDatabase) {
+private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeChange: (String) -> Unit) {
     val invoices by db.invoiceDao().observeAll().collectAsState(initial = emptyList())
     val c3Batches by db.c3BatchDao().observeAll().collectAsState(initial = emptyList())
     val offers by db.offerDao().observeAll().collectAsState(initial = emptyList())
@@ -137,6 +146,8 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     var roundToTwoDecimals by remember {
         mutableStateOf(billingPreferences.getBoolean("round_prices_to_two_decimals", true))
     }
+    var documentFontColor by remember { mutableStateOf(billingPreferences.getString("document_font_color", "negro") ?: "negro") }
+    var dateFormat by remember { mutableStateOf(billingPreferences.getString("date_format", "dd/MM/yyyy") ?: "dd/MM/yyyy") }
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -326,24 +337,25 @@ private fun FacturasRapidasApp(db: AppDatabase) {
             "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }, onBackup = { backupSavePicker.launch("Facturas-Rapidas-Respaldo.frbk") }, onRestore = { backupOpenPicker.launch(arrayOf("application/octet-stream", "application/x-sqlite3", "*/*")) }) { section = it }
             "Facturas" -> DocumentList(
                 Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
-                clients, false, onOpen = { openDetails(it, false) },
+                clients, false, dateFormat, onOpen = { openDetails(it, false) },
                 onEdit = { editDocument(it, false) }, onDuplicate = { duplicateDocument(it, false) },
                 onDelete = { pendingDelete = it }
             )
             "Ofertas" -> DocumentList(
                 Modifier.padding(padding), offers.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
-                clients, true, onOpen = { openDetails(it, true) },
+                clients, true, dateFormat, onOpen = { openDetails(it, true) },
                 onEdit = { editDocument(it, true) }, onDuplicate = { duplicateDocument(it, true) },
                 onDelete = { pendingDelete = it }
             )
             "C3" -> C3ListScreen(
-                Modifier.padding(padding), c3Batches, clients,
+                Modifier.padding(padding), c3Batches, clients, dateFormat,
                 onCreate = { clientId, date, name ->
                     val created = withContext(Dispatchers.IO) { repository.createC3(clientId, date, name) }
                     selectedC3 = created
                     section = "Detalle C3"
                 },
                 onOpen = { selectedC3 = it; section = "Detalle C3" },
+                onEdit = { editingC3Batch = it },
                 onRename = { batch, name -> scope.launch {
                     runCatching { repository.renameC3(batch.id, name) }
                         .onSuccess { selectedC3 = batch.copy(name = name.trim()) }
@@ -359,7 +371,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 val batchInvoices = invoices.filter { it.c3Id == batch.id }
                 val batchOffers = offers.filter { it.c3Id == batch.id }
                 C3DetailScreen(
-                    Modifier.padding(padding), batch, clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(),
+                    Modifier.padding(padding), batch, clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(), dateFormat,
                     batchInvoices, batchOffers,
                     onOpenInvoice = { openDetails(it, false) },
                     onOpenOffer = { openDetails(it, true) },
@@ -382,7 +394,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                             runCatching {
                                 val documents = batchInvoices.map { repository.getDetails(it.id, false) }
                                 val client = clients.firstOrNull { it.id == batch.clientId }
-                                withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client) }
+                                withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client, documentFontColor, dateFormat) }
                             }.onSuccess { PdfExporter.print(context, it) }
                                 .onFailure { error = it.message ?: "No se pudo generar el PDF del C3." }
                         }
@@ -409,6 +421,18 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 onChange = { enabled ->
                     roundToTwoDecimals = enabled
                     billingPreferences.edit().putBoolean("round_prices_to_two_decimals", enabled).apply()
+                },
+                themeMode = themeMode,
+                onThemeModeChange = onThemeModeChange,
+                documentFontColor = documentFontColor,
+                onDocumentFontColorChange = { value ->
+                    documentFontColor = value
+                    billingPreferences.edit().putString("document_font_color", value).apply()
+                },
+                dateFormat = dateFormat,
+                onDateFormatChange = { value ->
+                    dateFormat = value
+                    billingPreferences.edit().putString("date_format", value).apply()
                 }
             )
         }
@@ -429,17 +453,45 @@ private fun FacturasRapidasApp(db: AppDatabase) {
 
     editingC3Batch?.let { batch ->
         var name by remember(batch) { mutableStateOf(batch.name) }
+        var clientId by remember(batch) { mutableStateOf(batch.clientId) }
+        var issueDate by remember(batch) { mutableStateOf(batch.issueDate) }
+        var clientMenu by remember { mutableStateOf(false) }
+        var validation by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { editingC3Batch = null },
-            title = { Text("Cambiar nombre del C3") },
-            text = { OutlinedTextField(name, { name = it }, label = { Text("Nombre del grupo") }, modifier = Modifier.fillMaxWidth(), singleLine = true) },
-            confirmButton = { Button(onClick = {
-                scope.launch {
-                    runCatching { repository.renameC3(batch.id, name) }
-                        .onSuccess { selectedC3 = batch.copy(name = name.trim()); editingC3Batch = null }
-                        .onFailure { error = it.message ?: "No se pudo renombrar el C3." }
+            title = { Text("Editar comprobante C3") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text("Nombre del grupo") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Box {
+                        OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente")
+                        }
+                        DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
+                            clients.forEach { client ->
+                                DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false })
+                            }
+                        }
+                    }
+                    OutlinedTextField(issueDate, { issueDate = it; validation = null }, label = { Text("Fecha operativa · AAAA-MM-DD") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
-            }, enabled = name.isNotBlank()) { Text("Guardar") } },
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (clientId.isBlank()) validation = "Selecciona un cliente."
+                    else if (!issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) validation = "Usa el formato AAAA-MM-DD."
+                    else scope.launch {
+                        runCatching { repository.updateC3(batch.id, name, clientId, issueDate) }
+                            .onSuccess {
+                                selectedC3 = batch.copy(name = name.trim(), clientId = clientId, issueDate = issueDate)
+                                editingC3Batch = null
+                                notice = "Datos del C3 actualizados."
+                            }
+                            .onFailure { validation = it.message ?: "No se pudo actualizar el C3." }
+                    }
+                }, enabled = name.isNotBlank()) { Text("Guardar cambios") }
+            },
             dismissButton = { TextButton(onClick = { editingC3Batch = null }) { Text("Cancelar") } }
         )
     }
@@ -471,6 +523,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
         DocumentDetailDialog(
             details = document,
             clients = clients,
+            dateFormat = dateFormat,
             onDismiss = { details = null },
             onEdit = {
                 editorOffer = document.type == "OFERTA"
@@ -499,7 +552,7 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                         val clientId = document.invoice?.clientId ?: document.offer?.clientId
                         val client = clients.firstOrNull { it.id == clientId }
                         val file = withContext(Dispatchers.IO) {
-                            PdfExporter.create(context, document, companyProfile, client)
+                            PdfExporter.create(context, document, companyProfile, client, documentFontColor, dateFormat)
                         }
                         when (action) {
                             "preview" -> PdfExporter.preview(context, file)
@@ -682,13 +735,55 @@ private fun DashboardModuleGroup(
 private fun BillingSettingsScreen(
     modifier: Modifier,
     roundToTwoDecimals: Boolean,
-    onChange: (Boolean) -> Unit
+    onChange: (Boolean) -> Unit,
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit,
+    documentFontColor: String,
+    onDocumentFontColorChange: (String) -> Unit,
+    dateFormat: String,
+    onDateFormatChange: (String) -> Unit
 ) {
-    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Apariencia", style = MaterialTheme.typography.titleLarge)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Tema", style = MaterialTheme.typography.titleMedium)
+                listOf("claro" to "Claro", "oscuro" to "Oscuro", "adaptivo" to "Adaptivo").forEach { (value, label) ->
+                    Row(Modifier.fillMaxWidth().clickable { onThemeModeChange(value) }.padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = themeMode == value, onClick = { onThemeModeChange(value) })
+                        Text(label)
+                    }
+                }
+                Text("Adaptivo sigue el tema del teléfono y utiliza los colores dinámicos del sistema cuando están disponibles.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text("Documentos PDF", style = MaterialTheme.typography.titleLarge)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Color de fuente", style = MaterialTheme.typography.titleMedium)
+                listOf("negro" to "Negro", "azul" to "Azul", "rojo" to "Rojo").forEach { (value, label) ->
+                    Row(Modifier.fillMaxWidth().clickable { onDocumentFontColorChange(value) }.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = documentFontColor == value, onClick = { onDocumentFontColorChange(value) })
+                        Text(label)
+                    }
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Formato de fecha", style = MaterialTheme.typography.titleMedium)
+                listOf("dd/MM/yyyy" to "DD/MM/AAAA", "yyyy/MM/dd" to "AAAA/MM/DD", "MM/dd/yyyy" to "MM/DD/AAAA", "yyyy/dd/MM" to "AAAA/DD/MM").forEach { (value, label) ->
+                    Row(Modifier.fillMaxWidth().clickable { onDateFormatChange(value) }.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = dateFormat == value, onClick = { onDateFormatChange(value) })
+                        Text(label)
+                    }
+                }
+            }
+        }
         Text("Precisión de precios", style = MaterialTheme.typography.titleLarge)
         Text("Esta preferencia se aplica a los nuevos documentos y a los borradores que edites. El precio original del catálogo no se modifica.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Card(Modifier.fillMaxWidth().clickable { onChange(true) }) {
+        Card(Modifier.fillMaxWidth().clickable { onChange(true) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RadioButton(selected = roundToTwoDecimals, onClick = { onChange(true) })
                 Column {
@@ -697,7 +792,7 @@ private fun BillingSettingsScreen(
                 }
             }
         }
-        Card(Modifier.fillMaxWidth().clickable { onChange(false) }) {
+        Card(Modifier.fillMaxWidth().clickable { onChange(false) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RadioButton(selected = !roundToTwoDecimals, onClick = { onChange(false) })
                 Column {
@@ -709,12 +804,27 @@ private fun BillingSettingsScreen(
     }
 }
 
+internal fun formatDocumentDate(raw: String, pattern: String): String {
+    return runCatching {
+        val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(raw) ?: return raw
+        SimpleDateFormat(pattern, Locale("es")).format(parsed)
+    }.getOrDefault(raw)
+}
+
+private fun monthLabel(monthKey: String): String {
+    return runCatching {
+        val parsed = SimpleDateFormat("yyyy-MM", Locale.ROOT).parse(monthKey) ?: return monthKey
+        SimpleDateFormat("MMMM yyyy", Locale("es")).format(parsed).replaceFirstChar { it.uppercase() }
+    }.getOrDefault(monthKey)
+}
+
 @Composable
 private fun DocumentList(
     modifier: Modifier,
     documents: List<DocumentRow>,
     clients: List<ClientEntity>,
     isOffer: Boolean,
+    dateFormat: String,
     onOpen: (String) -> Unit,
     onEdit: (String) -> Unit,
     onDuplicate: (String) -> Unit,
@@ -726,20 +836,30 @@ private fun DocumentList(
             Text("Pulsa + para crear el primer documento.")
         }
     } else {
-        LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(documents) { document ->
-                Card(Modifier.fillMaxWidth().clickable { onOpen(document.id) }) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(document.number, style = MaterialTheme.typography.titleMedium)
-                        Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
-                        Text("Fecha: ${document.date} · ${document.status}")
-                        Text("Total: ${document.total}", style = MaterialTheme.typography.bodyLarge)
-                        Text("Toca para ver detalles", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        Row {
-                            TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
-                            if (document.status == "BORRADOR") TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
-                            TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
-                            if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar borrador") }
+        val grouped = documents.groupBy { it.date.take(7) }.toSortedMap(compareByDescending { it })
+        LazyColumn(modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            grouped.forEach { (monthKey, monthDocuments) ->
+                item(key = "month-$monthKey") {
+                    Text(monthLabel(monthKey), style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                }
+                items(monthDocuments, key = { it.id }) { document ->
+                    Card(Modifier.fillMaxWidth().clickable { onOpen(document.id) },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text(document.number, style = MaterialTheme.typography.titleMedium)
+                                Text(document.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
+                            Text("Fecha: ${formatDocumentDate(document.date, dateFormat)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
+                            Row {
+                                TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
+                                if (document.status == "BORRADOR") TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
+                                TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
+                                if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
+                            }
                         }
                     }
                 }
@@ -817,7 +937,7 @@ private fun DocumentEditor(
                 }
                 Text("Conceptos", style = MaterialTheme.typography.titleMedium)
                 lines.forEachIndexed { index, line ->
-                    Card(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Concepto ${index + 1}", style = MaterialTheme.typography.labelLarge)
                             var productMenu by remember(line.id) { mutableStateOf(false) }
@@ -908,6 +1028,7 @@ internal fun formatMoney(value: BigDecimal): String = BillingRules.money(value)
 private fun DocumentDetailDialog(
     details: DocumentDetails,
     clients: List<ClientEntity>,
+    dateFormat: String,
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onConvert: () -> Unit,
@@ -926,7 +1047,7 @@ private fun DocumentDetailDialog(
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
-                Text("Fecha: ${invoice?.issueDate ?: offer?.issueDate.orEmpty()}")
+                Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
                 Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
                 if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${invoice.dueDate}")
                 if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${offer.validUntil}")
@@ -978,7 +1099,7 @@ private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>,
         if (clients.isEmpty()) Text("Aún no hay clientes. Añade el primero para agilizar la facturación.")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(clients, key = { it.id }) { client ->
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(14.dp)) {
                         Text(client.name, style = MaterialTheme.typography.titleMedium)
                         if (client.taxCode.isNotBlank()) Text("Identificación: ${client.taxCode}")
@@ -1051,7 +1172,7 @@ private fun ProductCatalogScreen(modifier: Modifier, products: List<ProductEntit
         if (products.isEmpty()) Text("Aún no hay productos. Añade los artículos y sus precios habituales.")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(products, key = { it.id }) { product ->
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(14.dp)) {
                         Text(product.name, style = MaterialTheme.typography.titleMedium)
                         Text("Código: ${product.code.ifBlank { "—" }} · Unidad: ${product.unit.ifBlank { "—" }}")
@@ -1110,6 +1231,7 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
     var preparedBy by remember(profile) { mutableStateOf(profile.preparedBy) }
     var preparedByRole by remember(profile) { mutableStateOf(profile.preparedByRole) }
     var logoUri by remember(profile) { mutableStateOf(profile.logoUri) }
+    var logoBytes by remember(profile) { mutableStateOf(profile.logoBytes) }
     var signatureUri by remember(profile) { mutableStateOf(profile.signatureUri) }
     var stampUri by remember(profile) { mutableStateOf(profile.stampUri) }
     fun persistImage(uri: android.net.Uri?): String? {
@@ -1117,7 +1239,12 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         return uri.toString()
     }
-    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> logoUri = persistImage(uri) }
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            logoUri = persistImage(uri)
+            logoBytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+        }
+    }
     val signaturePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> signatureUri = persistImage(uri) }
     val stampPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> stampUri = persistImage(uri) }
     Column(modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1144,10 +1271,10 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         if (stampUri != null) TextButton(onClick = { stampUri = null }) { Text("Quitar cuño") }
         if (logoUri != null) {
             Text("Logotipo seleccionado: ${logoUri!!.substringAfterLast('/').take(48)}")
-            TextButton(onClick = { logoUri = null }) { Text("Quitar logotipo") }
+            TextButton(onClick = { logoUri = null; logoBytes = null }) { Text("Quitar logotipo") }
         }
         Button(onClick = { onSave(profile.copy(
-            legalName = legalName.trim(), address = address.trim(), ministry = ministry.trim(),
+            legalName = legalName.trim(), address = address.trim(), ministry = ministry.trim(), logoBytes = logoBytes,
             companyCode = companyCode.trim(), unitName = unitName.trim(), nit = nit.trim(),
             bankPayee = bankPayee.trim(), bankAccount = bankAccount.trim(), bankBranch = bankBranch.trim(),
             phone = phone.trim(), email = email.trim(), footer = footer.trim(), logoUri = logoUri,
