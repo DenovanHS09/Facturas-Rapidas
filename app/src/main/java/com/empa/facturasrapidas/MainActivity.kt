@@ -101,8 +101,17 @@ class MainActivity : ComponentActivity() {
             .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6)
             .build()
         setContent {
-            FacturasRapidasTheme {
-                FacturasRapidasApp(database)
+            val preferences = androidx.compose.runtime.remember {
+                getSharedPreferences("app_preferences", android.content.Context.MODE_PRIVATE)
+            }
+            var themeMode by androidx.compose.runtime.remember {
+                mutableStateOf(preferences.getString("theme_mode", "adaptivo") ?: "adaptivo")
+            }
+            FacturasRapidasTheme(themeMode = themeMode) {
+                FacturasRapidasApp(database, themeMode, onThemeModeChange = {
+                    themeMode = it
+                    preferences.edit().putString("theme_mode", it).apply()
+                })
             }
         }
     }
@@ -124,7 +133,7 @@ private data class LineForm(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FacturasRapidasApp(db: AppDatabase) {
+private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeChange: (String) -> Unit) {
     val invoices by db.invoiceDao().observeAll().collectAsState(initial = emptyList())
     val c3Batches by db.c3BatchDao().observeAll().collectAsState(initial = emptyList())
     val offers by db.offerDao().observeAll().collectAsState(initial = emptyList())
@@ -137,6 +146,8 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     var roundToTwoDecimals by remember {
         mutableStateOf(billingPreferences.getBoolean("round_prices_to_two_decimals", true))
     }
+    var documentFontColor by remember { mutableStateOf(billingPreferences.getString("document_font_color", "negro") ?: "negro") }
+    var dateFormat by remember { mutableStateOf(billingPreferences.getString("date_format", "dd/MM/yyyy") ?: "dd/MM/yyyy") }
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -409,6 +420,18 @@ private fun FacturasRapidasApp(db: AppDatabase) {
                 onChange = { enabled ->
                     roundToTwoDecimals = enabled
                     billingPreferences.edit().putBoolean("round_prices_to_two_decimals", enabled).apply()
+                },
+                themeMode = themeMode,
+                onThemeModeChange = onThemeModeChange,
+                documentFontColor = documentFontColor,
+                onDocumentFontColorChange = { value ->
+                    documentFontColor = value
+                    billingPreferences.edit().putString("document_font_color", value).apply()
+                },
+                dateFormat = dateFormat,
+                onDateFormatChange = { value ->
+                    dateFormat = value
+                    billingPreferences.edit().putString("date_format", value).apply()
                 }
             )
         }
@@ -682,9 +705,51 @@ private fun DashboardModuleGroup(
 private fun BillingSettingsScreen(
     modifier: Modifier,
     roundToTwoDecimals: Boolean,
-    onChange: (Boolean) -> Unit
+    onChange: (Boolean) -> Unit,
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit,
+    documentFontColor: String,
+    onDocumentFontColorChange: (String) -> Unit,
+    dateFormat: String,
+    onDateFormatChange: (String) -> Unit
 ) {
-    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Apariencia", style = MaterialTheme.typography.titleLarge)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Tema", style = MaterialTheme.typography.titleMedium)
+                listOf("claro" to "Claro", "oscuro" to "Oscuro", "adaptivo" to "Adaptivo").forEach { (value, label) ->
+                    Row(Modifier.fillMaxWidth().clickable { onThemeModeChange(value) }.padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = themeMode == value, onClick = { onThemeModeChange(value) })
+                        Text(label)
+                    }
+                }
+                Text("Adaptivo sigue el tema del teléfono y utiliza los colores dinámicos del sistema cuando están disponibles.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text("Documentos PDF", style = MaterialTheme.typography.titleLarge)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Color de fuente", style = MaterialTheme.typography.titleMedium)
+                listOf("negro" to "Negro", "azul" to "Azul", "rojo" to "Rojo").forEach { (value, label) ->
+                    Row(Modifier.fillMaxWidth().clickable { onDocumentFontColorChange(value) }.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = documentFontColor == value, onClick = { onDocumentFontColorChange(value) })
+                        Text(label)
+                    }
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Formato de fecha", style = MaterialTheme.typography.titleMedium)
+                listOf("dd/MM/yyyy" to "DD/MM/AAAA", "yyyy/MM/dd" to "AAAA/MM/DD", "MM/dd/yyyy" to "MM/DD/AAAA", "yyyy/dd/MM" to "AAAA/DD/MM").forEach { (value, label) ->
+                    Row(Modifier.fillMaxWidth().clickable { onDateFormatChange(value) }.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = dateFormat == value, onClick = { onDateFormatChange(value) })
+                        Text(label)
+                    }
+                }
+            }
+        }
         Text("Precisión de precios", style = MaterialTheme.typography.titleLarge)
         Text("Esta preferencia se aplica a los nuevos documentos y a los borradores que edites. El precio original del catálogo no se modifica.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
