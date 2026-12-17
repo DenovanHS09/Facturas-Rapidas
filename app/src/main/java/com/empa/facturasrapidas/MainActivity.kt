@@ -1269,7 +1269,7 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         if (stampUri != null) TextButton(onClick = { stampUri = null }) { Text("Quitar cuño") }
         if (logoUri != null) {
             Text("Logotipo seleccionado: ${logoUri!!.substringAfterLast('/').take(48)}")
-            TextButton(onClick = { logoUri = null }) { Text("Quitar logotipo") }
+            TextButton(onClick = { logoUri = null; logoBytes = null }) { Text("Quitar logotipo") }
         }
         Button(onClick = { onSave(profile.copy(
             legalName = legalName.trim(), address = address.trim(), ministry = ministry.trim(), logoBytes = logoBytes,
