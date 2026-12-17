@@ -783,7 +783,7 @@ private fun BillingSettingsScreen(
         Text("Precisión de precios", style = MaterialTheme.typography.titleLarge)
         Text("Esta preferencia se aplica a los nuevos documentos y a los borradores que edites. El precio original del catálogo no se modifica.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Card(Modifier.fillMaxWidth().clickable { onChange(true) }) {
+        Card(Modifier.fillMaxWidth().clickable { onChange(true) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RadioButton(selected = roundToTwoDecimals, onClick = { onChange(true) })
                 Column {
@@ -792,7 +792,7 @@ private fun BillingSettingsScreen(
                 }
             }
         }
-        Card(Modifier.fillMaxWidth().clickable { onChange(false) }) {
+        Card(Modifier.fillMaxWidth().clickable { onChange(false) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RadioButton(selected = !roundToTwoDecimals, onClick = { onChange(false) })
                 Column {
