@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val database = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "facturas-rapidas.db")
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .build()
         setContent {
             val preferences = androidx.compose.runtime.remember {
@@ -1228,6 +1228,7 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
     var preparedBy by remember(profile) { mutableStateOf(profile.preparedBy) }
     var preparedByRole by remember(profile) { mutableStateOf(profile.preparedByRole) }
     var logoUri by remember(profile) { mutableStateOf(profile.logoUri) }
+    var logoBytes by remember(profile) { mutableStateOf(profile.logoBytes) }
     var signatureUri by remember(profile) { mutableStateOf(profile.signatureUri) }
     var stampUri by remember(profile) { mutableStateOf(profile.stampUri) }
     fun persistImage(uri: android.net.Uri?): String? {
@@ -1235,7 +1236,12 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         return uri.toString()
     }
-    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> logoUri = persistImage(uri) }
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            logoUri = persistImage(uri)
+            logoBytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+        }
+    }
     val signaturePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> signatureUri = persistImage(uri) }
     val stampPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> stampUri = persistImage(uri) }
     Column(modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1265,7 +1271,7 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
             TextButton(onClick = { logoUri = null }) { Text("Quitar logotipo") }
         }
         Button(onClick = { onSave(profile.copy(
-            legalName = legalName.trim(), address = address.trim(), ministry = ministry.trim(),
+            legalName = legalName.trim(), address = address.trim(), ministry = ministry.trim(), logoBytes = logoBytes,
             companyCode = companyCode.trim(), unitName = unitName.trim(), nit = nit.trim(),
             bankPayee = bankPayee.trim(), bankAccount = bankAccount.trim(), bankBranch = bankBranch.trim(),
             phone = phone.trim(), email = email.trim(), footer = footer.trim(), logoUri = logoUri,
