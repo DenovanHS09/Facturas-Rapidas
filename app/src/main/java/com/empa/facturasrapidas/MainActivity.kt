@@ -348,13 +348,14 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 onDelete = { pendingDelete = it }
             )
             "C3" -> C3ListScreen(
-                Modifier.padding(padding), c3Batches, clients,
+                Modifier.padding(padding), c3Batches, clients, dateFormat,
                 onCreate = { clientId, date, name ->
                     val created = withContext(Dispatchers.IO) { repository.createC3(clientId, date, name) }
                     selectedC3 = created
                     section = "Detalle C3"
                 },
                 onOpen = { selectedC3 = it; section = "Detalle C3" },
+                onEdit = { editingC3Batch = it },
                 onRename = { batch, name -> scope.launch {
                     runCatching { repository.renameC3(batch.id, name) }
                         .onSuccess { selectedC3 = batch.copy(name = name.trim()) }
@@ -370,7 +371,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 val batchInvoices = invoices.filter { it.c3Id == batch.id }
                 val batchOffers = offers.filter { it.c3Id == batch.id }
                 C3DetailScreen(
-                    Modifier.padding(padding), batch, clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(),
+                    Modifier.padding(padding), batch, clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(), dateFormat,
                     batchInvoices, batchOffers,
                     onOpenInvoice = { openDetails(it, false) },
                     onOpenOffer = { openDetails(it, true) },
@@ -802,7 +803,7 @@ private fun BillingSettingsScreen(
     }
 }
 
-private fun formatDocumentDate(raw: String, pattern: String): String {
+internal fun formatDocumentDate(raw: String, pattern: String): String {
     return runCatching {
         val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(raw) ?: return raw
         SimpleDateFormat(pattern, Locale("es")).format(parsed)
