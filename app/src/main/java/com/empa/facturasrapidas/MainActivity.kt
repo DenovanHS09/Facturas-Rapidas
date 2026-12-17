@@ -14,6 +14,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -341,7 +348,15 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
             }
         }
     ) { padding ->
-        when (section) {
+        AnimatedContent(
+            targetState = section,
+            transitionSpec = {
+                (slideInHorizontally(animationSpec = androidx.compose.animation.core.tween(180)) { it / 12 } + fadeIn(androidx.compose.animation.core.tween(180))) togetherWith
+                    (slideOutHorizontally(animationSpec = androidx.compose.animation.core.tween(140)) { -it / 16 } + fadeOut(androidx.compose.animation.core.tween(140)))
+            },
+            label = "screen-navigation"
+        ) { targetSection ->
+        when (targetSection) {
             "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }, onBackup = { backupSavePicker.launch("Facturas-Rapidas-Respaldo.frbk") }, onRestore = { backupOpenPicker.launch(arrayOf("application/octet-stream", "application/x-sqlite3", "*/*")) }) { section = it }
             "Facturas" -> DocumentList(
                 Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
@@ -444,6 +459,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 }
             )
         }
+        }
     }
 
     if (showNewInvoiceChoice) AlertDialog(
@@ -492,7 +508,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     else scope.launch {
                         runCatching { repository.updateC3(batch.id, name, clientId, parseDocumentDate(issueDate, dateFormat) ?: issueDate) }
                             .onSuccess {
-                                selectedC3 = batch.copy(name = name.trim(), clientId = clientId, issueDate = issueDate)
+                                selectedC3 = batch.copy(name = name.trim(), clientId = clientId, issueDate = parseDocumentDate(issueDate, dateFormat) ?: issueDate)
                                 editingC3Batch = null
                                 notice = "Datos del C3 actualizados."
                             }
