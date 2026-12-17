@@ -394,7 +394,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             runCatching {
                                 val documents = batchInvoices.map { repository.getDetails(it.id, false) }
                                 val client = clients.firstOrNull { it.id == batch.clientId }
-                                withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client, documentFontColor) }
+                                withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client, documentFontColor, dateFormat) }
                             }.onSuccess { PdfExporter.print(context, it) }
                                 .onFailure { error = it.message ?: "No se pudo generar el PDF del C3." }
                         }
@@ -551,7 +551,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         val clientId = document.invoice?.clientId ?: document.offer?.clientId
                         val client = clients.firstOrNull { it.id == clientId }
                         val file = withContext(Dispatchers.IO) {
-                            PdfExporter.create(context, document, companyProfile, client, documentFontColor)
+                            PdfExporter.create(context, document, companyProfile, client, documentFontColor, dateFormat)
                         }
                         when (action) {
                             "preview" -> PdfExporter.preview(context, file)
