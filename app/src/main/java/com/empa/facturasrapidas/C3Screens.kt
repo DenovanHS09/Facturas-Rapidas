@@ -78,7 +78,7 @@ internal fun C3ListScreen(
             val matchesSearch = query.isBlank() || batch.name.lowercase().contains(query) ||
                 batch.number.lowercase().contains(query) || clientName.lowercase().contains(query)
             val matchesClient = selectedClientId == null || batch.clientId == selectedClientId
-            val matchesDate = dateFilter.isBlank() || batch.issueDate == dateFilter.trim()
+            val matchesDate = dateFilter.isBlank() || parseDocumentDate(dateFilter.trim(), dateFormat) == batch.issueDate
             val matchesMonth = selectedMonth == null || batch.issueDate.startsWith(selectedMonth!!)
             matchesSearch && matchesClient && matchesDate && matchesMonth
         }
@@ -152,15 +152,15 @@ internal fun C3ListScreen(
                 OutlinedTextField(
                     value = dateFilter,
                     onValueChange = { dateFilter = it },
-                    label = { Text("Fecha exacta · AAAA-MM-DD") },
+                    label = { Text("Fecha exacta · $dateFormat") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     trailingIcon = {
                         if (dateFilter.isNotBlank()) TextButton(onClick = { dateFilter = "" }) { Text("Borrar") }
                     }
                 )
-                if (dateFilter.isNotBlank() && !dateFilter.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
-                    Text("Usa el formato AAAA-MM-DD.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                if (dateFilter.isNotBlank() && parseDocumentDate(dateFilter.trim(), dateFormat) == null) {
+                    Text("Usa el formato $dateFormat.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                 }
             }
             if (hasFilters) {
@@ -197,8 +197,7 @@ internal fun C3ListScreen(
                 }
                 if (batches.isEmpty()) {
                     item { Text("Todavía no hay C3. Pulsa + para crear el primero.", style = MaterialTheme.typography.bodyMedium) }
-                } else if (filteredBatches.isEmpty()) {
-                    item { Text("No se encontraron C3 con esos criterios.", style = MaterialTheme.typography.bodyMedium) }
+                } else if (filteredBatches.isEmpty()) {                    item { Text("No se encontraron C3 con esos criterios.", style = MaterialTheme.typography.bodyMedium) }
                 } else {
                     item {
                         Text(
