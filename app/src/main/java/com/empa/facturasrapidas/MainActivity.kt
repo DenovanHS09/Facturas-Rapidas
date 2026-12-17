@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -197,8 +198,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             issueDate = item.issueDate,
                             notes = listOf(item.comment, item.accountCode.takeIf { it.isNotBlank() }?.let { "Cuenta C3: $it" }).filterNotNull().joinToString("\\n"),
                             c3Reference = reference
-                        ), roundToTwoDecimals)                        created++
-                    }
+                        ), roundToTwoDecimals)                        created++                    }
                 }                "Importación C3 terminada: $created factura(s) creada(s), $skipped ya existían."
             }.onSuccess { notice = it }.onFailure { error = it.message ?: "No se pudo importar el archivo C3." }
         }
@@ -298,7 +298,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         },
         bottomBar = {
             if (!showEditor && details == null) {
-                Surface(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 5.dp) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Surface(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 420.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 5.dp) {
                 NavigationBar(containerColor = androidx.compose.ui.graphics.Color.Transparent, tonalElevation = 0.dp, modifier = Modifier.height(72.dp)) {
                     NavigationBarItem(
                         selected = section == "Inicio",
@@ -318,6 +319,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                         label = { Text("Ajustes") }
                     )
+                }
                 }
                 }
             }
@@ -397,8 +399,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             runCatching {
                                 val documents = batchInvoices.map { repository.getDetails(it.id, false) }
                                 val client = clients.firstOrNull { it.id == batch.clientId }                                withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client, documentFontColor, dateFormat) }
-                            }.onSuccess { PdfExporter.print(context, it) }
-                                .onFailure { error = it.message ?: "No se pudo generar el PDF del C3." }
+                            }.onSuccess { PdfExporter.print(context, it) }                                .onFailure { error = it.message ?: "No se pudo generar el PDF del C3." }
                         }                    }
                 )
             }
@@ -597,8 +598,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         )
     }
     notice?.let {
-        AlertDialog(onDismissRequest = { notice = null }, title = { Text("Importación C3") }, text = { Text(it) },
-            confirmButton = { TextButton(onClick = { notice = null }) { Text("Aceptar") } })    }
+        AlertDialog(onDismissRequest = { notice = null }, title = { Text("Importación C3") }, text = { Text(it) },            confirmButton = { TextButton(onClick = { notice = null }) { Text("Aceptar") } })    }
 
     error?.let {
         AlertDialog(
@@ -797,8 +797,7 @@ private fun BillingSettingsScreen(
                     Text("Ejemplo: 125,678 → 125,68. Los importes derivados se mantienen a dos decimales.")                }
             }
         }
-        Card(Modifier.fillMaxWidth().clickable { onChange(false) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(Modifier.fillMaxWidth().clickable { onChange(false) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RadioButton(selected = !roundToTwoDecimals, onClick = { onChange(false) })
                 Column {
                     Text("Sin redondear", style = MaterialTheme.typography.titleMedium)
@@ -997,8 +996,7 @@ private fun DocumentEditor(
                 val surchargeValue = surchargeRaw.setScale(2, RoundingMode.HALF_UP)
                 Text("Subtotal: ${formatMoney(baseTotal)}")
                 Text("Recargos por conceptos: ${formatMoney(surchargeValue)}")
-                Text("Total: ${formatMoney(baseTotal.add(surchargeValue))}", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago") }, modifier = Modifier.fillMaxWidth())
+                Text("Total: ${formatMoney(baseTotal.add(surchargeValue))}", style = MaterialTheme.typography.titleMedium)                OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(operation, { operation = it }, label = { Text("Operación (MAYORISTA / MINORISTA)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(contract, { contract = it }, label = { Text("Contrato") }, modifier = Modifier.fillMaxWidth())
                 if (!isOffer) OutlinedTextField(c3Reference, { c3Reference = it }, label = { Text("Referencia C3") }, modifier = Modifier.fillMaxWidth())
@@ -1197,8 +1195,7 @@ private fun ProductCatalogScreen(modifier: Modifier, products: List<ProductEntit
             }
         }
     }
-    if (creating) ProductEditorDialog(editing, onDismiss = { creating = false }, onSave = { onSave(it); creating = false })
-}
+    if (creating) ProductEditorDialog(editing, onDismiss = { creating = false }, onSave = { onSave(it); creating = false })}
 
 @Composable
 private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit) {
