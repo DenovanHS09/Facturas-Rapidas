@@ -523,6 +523,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         DocumentDetailDialog(
             details = document,
             clients = clients,
+            dateFormat = dateFormat,
             onDismiss = { details = null },
             onEdit = {
                 editorOffer = document.type == "OFERTA"
@@ -1027,6 +1028,7 @@ internal fun formatMoney(value: BigDecimal): String = BillingRules.money(value)
 private fun DocumentDetailDialog(
     details: DocumentDetails,
     clients: List<ClientEntity>,
+    dateFormat: String,
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onConvert: () -> Unit,
