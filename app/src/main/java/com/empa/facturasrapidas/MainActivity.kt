@@ -10,8 +10,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,8 +30,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
@@ -44,6 +48,10 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -247,13 +255,58 @@ private fun FacturasRapidasApp(db: AppDatabase) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(section) },
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        Text(section, style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            when (section) {
+                                "Inicio" -> "Tu espacio de trabajo"
+                                "Facturas" -> "Documentos y comprobantes"
+                                "Ofertas" -> "Propuestas para tus clientes"
+                                "C3" -> "Listados agrupados"
+                                "Configuración" -> "Personaliza tu experiencia"
+                                else -> "Gestiona tu información"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
                 navigationIcon = {
-                    if (section != "Inicio") IconButton(onClick = { section = "Inicio" }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                    if (section != "Inicio") {
+                        IconButton(onClick = { section = "Inicio" }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                        }
                     }
                 }
             )
+        },
+        bottomBar = {
+            if (!showEditor && details == null) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 0.dp
+                ) {
+                    NavigationBarItem(
+                        selected = section == "Inicio",
+                        onClick = { section = "Inicio" },
+                        icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                        label = { Text("Inicio") }
+                    )
+                    NavigationBarItem(
+                        selected = section == "Facturas" || section == "Ofertas" || section == "C3" || section == "Detalle C3",
+                        onClick = { section = "Facturas" },
+                        icon = { Icon(Icons.Default.ReceiptLong, contentDescription = null) },
+                        label = { Text("Documentos") }
+                    )
+                    NavigationBarItem(
+                        selected = section == "Configuración",
+                        onClick = { section = "Configuración" },
+                        icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                        label = { Text("Ajustes") }
+                    )
+                }
+            }
         },
         floatingActionButton = {
             if (section == "Facturas" || section == "Ofertas" || section == "Detalle C3") {
@@ -506,43 +559,121 @@ private fun FacturasRapidasApp(db: AppDatabase) {
 
 @Composable
 private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onOpen: (String) -> Unit) {
-    val modules = listOf(
-        Triple("Configuración", "Decimales y presentación de precios", Icons.Default.Settings),
-        Triple("Facturas", "Crear y consultar facturas", Icons.Default.ReceiptLong),
-        Triple("Ofertas", "Preparar ofertas convertibles", Icons.Default.Description),
-        Triple("C3", "Agrupar varias facturas por cliente y fecha", Icons.Default.Description),
-        Triple("Clientes", "Directorio de clientes", Icons.Default.People),
-        Triple("Productos", "Catálogo de productos", Icons.Default.Inventory2),
-        Triple("Empresa", "Datos institucionales", Icons.Default.Business)
-    )
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(
+        modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         item {
-            Spacer(Modifier.height(8.dp))
-            Text("Facturación, sin complicaciones", style = MaterialTheme.typography.headlineSmall)
-            Text("Herramientas para agilizar el trabajo diario.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
+            Column(Modifier.padding(top = 8.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Facturación, sin complicaciones", style = MaterialTheme.typography.headlineSmall)
+                Text("Todo lo que necesitas para tu trabajo diario.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        items(modules) { item ->
-            Card(Modifier.fillMaxWidth().clickable { onOpen(item.first) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Row(Modifier.padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Icon(item.third, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Column {
-                        Text(item.first, style = MaterialTheme.typography.titleMedium)
-                        Text(item.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item {
+            DashboardModuleGroup(
+                title = "Documentos",
+                modules = listOf(
+                    Triple("Facturas", "Crear y consultar facturas", Icons.Default.ReceiptLong),
+                    Triple("Ofertas", "Preparar ofertas convertibles", Icons.Default.Description),
+                    Triple("C3", "Agrupar facturas por cliente y fecha", Icons.Default.Description)
+                ),
+                onOpen = onOpen
+            )
+        }
+        item {
+            DashboardModuleGroup(
+                title = "Gestión",
+                modules = listOf(
+                    Triple("Clientes", "Directorio de clientes", Icons.Default.People),
+                    Triple("Productos", "Catálogo y precios unitarios", Icons.Default.Inventory2),
+                    Triple("Empresa", "Datos para tus documentos PDF", Icons.Default.Business)
+                ),
+                onOpen = onOpen
+            )
+        }
+        item {
+            DashboardModuleGroup(
+                title = "Sistema",
+                modules = listOf(
+                    Triple("Configuración", "Precisión y presentación de precios", Icons.Default.Settings)
+                ),
+                onOpen = onOpen
+            )
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Herramientas", style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(onClick = onImportC3, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Description, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Importar facturas desde Excel C3")
+                    }
+                    Text(
+                        "Cada hoja se procesa como una factura independiente, conservando bodega y recargo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onBackup, modifier = Modifier.weight(1f)) { Text("Crear respaldo") }
+                        OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f)) { Text("Restaurar") }
                     }
                 }
             }
         }
-        item {
-            OutlinedButton(onClick = onImportC3, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Description, contentDescription = null)
-                Text("Importar facturas desde Excel C3")
+        item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+@Composable
+private fun DashboardModuleGroup(
+    title: String,
+    modules: List<Triple<String, String, androidx.compose.ui.graphics.vector.ImageVector>>,
+    onOpen: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(Modifier.padding(horizontal = 14.dp)) {
+                modules.forEachIndexed { index, module ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpen(module.first) }.padding(vertical = 11.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(13.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (index % 2 == 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Box(Modifier.size(44.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                Icon(
+                                    module.third,
+                                    contentDescription = null,
+                                    tint = if (index % 2 == 0) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(module.first, style = MaterialTheme.typography.titleMedium)
+                            Text(module.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    }
+                    if (index != modules.lastIndex) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            modifier = Modifier.padding(start = 57.dp)
+                        )
+                    }
+                }
             }
-            Text("Cada hoja del libro se procesa como una factura independiente, conservando su bodega y recargo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            OutlinedButton(onClick = onBackup, modifier = Modifier.fillMaxWidth()) { Text("Crear copia de seguridad") }
-            OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth()) { Text("Restaurar copia de seguridad") }
         }
     }
 }
@@ -562,7 +693,7 @@ private fun BillingSettingsScreen(
                 RadioButton(selected = roundToTwoDecimals, onClick = { onChange(true) })
                 Column {
                     Text("Redondear a dos decimales", style = MaterialTheme.typography.titleMedium)
-                    Text("Ejemplo: 125,678 → 125,68. Los cálculos y el PDF usarán ese mismo importe.")
+                    Text("Ejemplo: 125,678 → 125,68. Los importes derivados se mantienen a dos decimales.")
                 }
             }
         }
@@ -571,7 +702,7 @@ private fun BillingSettingsScreen(
                 RadioButton(selected = !roundToTwoDecimals, onClick = { onChange(false) })
                 Column {
                     Text("Sin redondear", style = MaterialTheme.typography.titleMedium)
-                    Text("Conserva los decimales configurados y calcula importes, recargos y totales con esa precisión.")
+                    Text("Conserva todos los decimales del precio unitario. Los importes, recargos y totales siempre se expresan con dos decimales.")
                 }
             }
         }
