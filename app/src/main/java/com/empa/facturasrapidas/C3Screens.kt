@@ -70,7 +70,7 @@ internal fun C3ListScreen(
     val recentBatches = remember(batches) {
         batches.sortedWith(compareByDescending<C3BatchEntity> { it.issueDate }.thenByDescending { it.number }).take(3)
     }
-    val filteredBatches = remember(batches, clients, searchText, selectedClientId, dateFilter, sortMode) {
+    val filteredBatches = remember(batches, clients, searchText, selectedClientId, dateFilter, selectedMonth, sortMode) {
         val clientNames = clients.associate { it.id to it.name }
         val query = searchText.trim().lowercase()
         val filtered = batches.filter { batch ->
@@ -197,8 +197,7 @@ internal fun C3ListScreen(
                 }
                 if (batches.isEmpty()) {
                     item { Text("Todavía no hay C3. Pulsa + para crear el primero.", style = MaterialTheme.typography.bodyMedium) }
-                } else if (filteredBatches.isEmpty()) {                    item { Text("No se encontraron C3 con esos criterios.", style = MaterialTheme.typography.bodyMedium) }
-                } else {
+                } else if (filteredBatches.isEmpty()) {                    item { Text("No se encontraron C3 con esos criterios.", style = MaterialTheme.typography.bodyMedium) }                } else {
                     item {
                         Text(
                             if (hasFilters) "Resultados · ${filteredBatches.size}" else "Todos los listados · ${filteredBatches.size}",
