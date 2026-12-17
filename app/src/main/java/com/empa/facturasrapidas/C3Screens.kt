@@ -44,8 +44,10 @@ internal fun C3ListScreen(
     modifier: Modifier,
     batches: List<C3BatchEntity>,
     clients: List<ClientEntity>,
+    dateFormat: String,
     onCreate: suspend (String, String, String) -> Unit,
     onOpen: (C3BatchEntity) -> Unit,
+    onEdit: (C3BatchEntity) -> Unit,
     onRename: (C3BatchEntity, String) -> Unit,
     onDelete: (C3BatchEntity) -> Unit
 ) {
@@ -171,7 +173,7 @@ internal fun C3ListScreen(
                                         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                                             Text(clients.firstOrNull { it.id == batch.clientId }?.name.orEmpty(), style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                                            Text(batch.issueDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(formatDocumentDate(batch.issueDate, dateFormat), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
@@ -207,6 +209,7 @@ internal fun C3ListScreen(
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { onOpen(batch) }) { Text("Abrir") }
+                                    TextButton(onClick = { onEdit(batch) }) { Text("Editar") }
                                     TextButton(onClick = { editing = batch }) { Text("Renombrar") }
                                     TextButton(onClick = { deleting = batch }) { Text("Eliminar") }
                                 }
@@ -291,6 +294,7 @@ internal fun C3DetailScreen(
     modifier: Modifier,
     batch: C3BatchEntity,
     clientName: String,
+    dateFormat: String,
     invoices: List<InvoiceEntity>,
     offers: List<OfferEntity>,
     onOpenInvoice: (String) -> Unit,
