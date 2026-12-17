@@ -61,7 +61,7 @@ data class DocumentLineEntity(
 @Entity(tableName = "company_profile")
 data class CompanyProfileEntity(
     @PrimaryKey val id: Int = 1, val legalName: String = "", val address: String = "", val ministry: String = "",
-    val phone: String = "", val email: String = "", val footer: String = "", val logoUri: String? = null,
+    val phone: String = "", val email: String = "", val footer: String = "", val logoUri: String? = null, val logoBytes: ByteArray? = null,
     val organism: String = "MINCIN", val companyCode: String = "", val unitName: String = "",
     val nit: String = "", val bankPayee: String = "", val bankAccount: String = "",
     val bankBranch: String = "", val preparedBy: String = "", val preparedByRole: String = "",
