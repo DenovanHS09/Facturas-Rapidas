@@ -191,13 +191,16 @@ internal fun C3ListScreen(
                                             Text(formatDocumentDate(batch.issueDate, dateFormat), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
-                                }                            }
+                                }
+                            }
                         }
                     }
                 }
                 if (batches.isEmpty()) {
                     item { Text("Todavía no hay C3. Pulsa + para crear el primero.", style = MaterialTheme.typography.bodyMedium) }
-                } else if (filteredBatches.isEmpty()) {                    item { Text("No se encontraron C3 con esos criterios.", style = MaterialTheme.typography.bodyMedium) }                } else {
+                } else if (filteredBatches.isEmpty()) {
+                    item { Text("No se encontraron C3 con esos criterios.", style = MaterialTheme.typography.bodyMedium) }
+                } else {
                     item {
                         Text(
                             if (hasFilters) "Resultados · ${filteredBatches.size}" else "Todos los listados · ${filteredBatches.size}",
@@ -370,5 +373,38 @@ internal fun C3DetailScreen(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Ofertas · ${offers.size}", style = MaterialTheme.typography.titleSmall)
+                if (offers.isEmpty()) Text("Este C3 todavía no contiene ofertas.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        items(offers, key = { "offer-${it.id}" }) { offer ->
+            Card(Modifier.fillMaxWidth().clickable { onOpenOffer(offer.id) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(offer.number, style = MaterialTheme.typography.titleSmall)
+                        Text(offer.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("Oferta · Total: ${offer.total}", style = MaterialTheme.typography.bodySmall)
+                    Row {
+                        TextButton(onClick = { onOpenOffer(offer.id) }) { Text("Abrir") }
+                        if (offer.status == "BORRADOR" && offer.convertedInvoiceId == null) {
+                            TextButton(onClick = { onEditOffer(offer.id) }) { Text("Editar") }
+                            TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
+                            TextButton(onClick = { onDeleteOffer(offer.id) }) { Text("Eliminar") }
+                        } else TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
+                    }
+                }
+            }
+        }
+    }
+    if (confirmDeleteGroup) AlertDialog(
+        onDismissRequest = { confirmDeleteGroup = false },
+        title = { Text("Eliminar grupo C3") },
+        text = { Text("El grupo solo se eliminará si ya no contiene facturas ni ofertas. Los documentos no se borrarán automáticamente.") },
+        confirmButton = { Button(onClick = { confirmDeleteGroup = false; onDeleteC3() }) { Text("Eliminar grupo") } },
+        dismissButton = { TextButton(onClick = { confirmDeleteGroup = false }) { Text("Cancelar") } }
+    )
+}
+
 
 private fun c3MonthLabel(key: String): String = runCatching { val parsed = SimpleDateFormat("yyyy-MM", Locale.ROOT).parse(key) ?: return key; SimpleDateFormat("MMMM yyyy", Locale("es")).format(parsed).replaceFirstChar { it.uppercase() } }.getOrDefault(key)
