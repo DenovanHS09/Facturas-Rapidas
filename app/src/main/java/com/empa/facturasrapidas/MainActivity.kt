@@ -10,6 +10,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -203,6 +214,9 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         }
     }
     var section by remember { mutableStateOf("Inicio") }
+    val navigationHistory = remember { mutableStateListOf("Inicio") }
+    LaunchedEffect(section) { if (navigationHistory.lastOrNull() != section) navigationHistory.add(section) }
+    fun navigateBack() { if (navigationHistory.size > 1) { navigationHistory.removeAt(navigationHistory.lastIndex); section = navigationHistory.last() } else section = "Inicio" }
     var editorOffer by remember { mutableStateOf(false) }
     var editorDetails by remember { mutableStateOf<DocumentDetails?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -259,7 +273,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     }
 
     BackHandler(enabled = section != "Inicio" || showEditor || details != null) {
-        when { showEditor -> showEditor = false; details != null -> details = null; section != "Inicio" -> section = "Inicio" }
+        when { showEditor -> showEditor = false; details != null -> details = null; section != "Inicio" -> navigateBack() }
     }
     BackHandler(enabled = section == "Inicio" && !showEditor && details == null) { confirmExit = true }
 
@@ -285,7 +299,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 },
                 navigationIcon = {
                     if (section != "Inicio") {
-                        IconButton(onClick = { section = "Inicio" }) {
+                        IconButton(onClick = { navigateBack() }) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
                         }
                     }
@@ -294,10 +308,9 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         },
         bottomBar = {
             if (!showEditor && details == null) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    tonalElevation = 0.dp
-                ) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Surface(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 420.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 5.dp) {
+                        NavigationBar(containerColor = androidx.compose.ui.graphics.Color.Transparent, tonalElevation = 0.dp, modifier = Modifier.height(72.dp)) {
                     NavigationBarItem(
                         selected = section == "Inicio",
                         onClick = { section = "Inicio" },
@@ -316,6 +329,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                         label = { Text("Ajustes") }
                     )
+                        }
+                    }
                 }
             }
         },
@@ -333,7 +348,15 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
             }
         }
     ) { padding ->
-        when (section) {
+        AnimatedContent(
+            targetState = section,
+            transitionSpec = {
+                (slideInHorizontally(animationSpec = androidx.compose.animation.core.tween(180)) { it / 12 } + fadeIn(androidx.compose.animation.core.tween(180))) togetherWith
+                    (slideOutHorizontally(animationSpec = androidx.compose.animation.core.tween(140)) { -it / 16 } + fadeOut(androidx.compose.animation.core.tween(140)))
+            },
+            label = "screen-navigation"
+        ) { targetSection ->
+        when (targetSection) {
             "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }, onBackup = { backupSavePicker.launch("Facturas-Rapidas-Respaldo.frbk") }, onRestore = { backupOpenPicker.launch(arrayOf("application/octet-stream", "application/x-sqlite3", "*/*")) }) { section = it }
             "Facturas" -> DocumentList(
                 Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
@@ -436,6 +459,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 }
             )
         }
+        }
     }
 
     if (showNewInvoiceChoice) AlertDialog(
@@ -454,7 +478,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     editingC3Batch?.let { batch ->
         var name by remember(batch) { mutableStateOf(batch.name) }
         var clientId by remember(batch) { mutableStateOf(batch.clientId) }
-        var issueDate by remember(batch) { mutableStateOf(batch.issueDate) }
+        var issueDate by remember(batch, dateFormat) { mutableStateOf(formatDocumentDate(batch.issueDate, dateFormat)) }
         var clientMenu by remember { mutableStateOf(false) }
         var validation by remember { mutableStateOf<String?>(null) }
         AlertDialog(
@@ -473,18 +497,18 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             }
                         }
                     }
-                    OutlinedTextField(issueDate, { issueDate = it; validation = null }, label = { Text("Fecha operativa · AAAA-MM-DD") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(issueDate, { issueDate = it; validation = null }, label = { Text("Fecha operativa · $dateFormat") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
                 Button(onClick = {
                     if (clientId.isBlank()) validation = "Selecciona un cliente."
-                    else if (!issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) validation = "Usa el formato AAAA-MM-DD."
+                    else if (parseDocumentDate(issueDate, dateFormat) == null) validation = "Introduce una fecha válida con el formato $dateFormat."
                     else scope.launch {
-                        runCatching { repository.updateC3(batch.id, name, clientId, issueDate) }
+                        runCatching { repository.updateC3(batch.id, name, clientId, parseDocumentDate(issueDate, dateFormat) ?: issueDate) }
                             .onSuccess {
-                                selectedC3 = batch.copy(name = name.trim(), clientId = clientId, issueDate = issueDate)
+                                selectedC3 = batch.copy(name = name.trim(), clientId = clientId, issueDate = parseDocumentDate(issueDate, dateFormat) ?: issueDate)
                                 editingC3Batch = null
                                 notice = "Datos del C3 actualizados."
                             }
@@ -504,6 +528,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
             clients = clients,
             products = products,
             roundToTwoDecimals = roundToTwoDecimals,
+            dateFormat = dateFormat,
             onDismiss = { showEditor = false },
             onSave = { draft ->
                 if (draft.clientId.isNullOrBlank()) { error = "Debes seleccionar un cliente antes de guardar la factura o la oferta." } else scope.launch {
@@ -743,18 +768,24 @@ private fun BillingSettingsScreen(
     dateFormat: String,
     onDateFormatChange: (String) -> Unit
 ) {
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Apariencia", style = MaterialTheme.typography.titleLarge)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Tema", style = MaterialTheme.typography.titleMedium)
-                listOf("claro" to "Claro", "oscuro" to "Oscuro", "adaptivo" to "Adaptivo").forEach { (value, label) ->
-                    Row(Modifier.fillMaxWidth().clickable { onThemeModeChange(value) }.padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        RadioButton(selected = themeMode == value, onClick = { onThemeModeChange(value) })
-                        Text(label)
+                listOf("claro" to "Claro", "oscuro" to "Oscuro", "adaptivo" to "Adaptativo").forEach { (value, label) ->
+                    val selected = themeMode == value
+                    Card(modifier = Modifier.fillMaxWidth().border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)).clickable { onThemeModeChange(value) }, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(label, style = MaterialTheme.typography.titleSmall, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
+                                Text(when(value) { "claro" -> "Mantiene siempre la apariencia clara"; "oscuro" -> "Mantiene siempre la apariencia oscura"; else -> "Sigue automáticamente el tema del teléfono" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (selected) Icon(Icons.Default.ChevronRight, contentDescription = "Tema seleccionado", tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
-                Text("Adaptivo sigue el tema del teléfono y utiliza los colores dinámicos del sistema cuando están disponibles.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Adaptativo sigue el tema del teléfono y utiliza los colores dinámicos del sistema cuando están disponibles.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Text("Documentos PDF", style = MaterialTheme.typography.titleLarge)
@@ -804,6 +835,15 @@ private fun BillingSettingsScreen(
     }
 }
 
+internal fun parseDocumentDate(value: String, pattern: String): String? {
+    if (value.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return runCatching { java.time.LocalDate.parse(value).toString() }.getOrNull()
+    return runCatching {
+        val parser = SimpleDateFormat(pattern, Locale("es")).apply { isLenient = false }
+        val parsed = parser.parse(value) ?: return null
+        SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(parsed)
+    }.getOrNull()
+}
+
 internal fun formatDocumentDate(raw: String, pattern: String): String {
     return runCatching {
         val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(raw) ?: return raw
@@ -830,35 +870,82 @@ private fun DocumentList(
     onDuplicate: (String) -> Unit,
     onDelete: (Pair<String, Boolean>) -> Unit
 ) {
-    if (documents.isEmpty()) {
-        Column(modifier.fillMaxSize().padding(24.dp)) {
-            Text(if (isOffer) "Todavía no hay ofertas" else "Todavía no hay facturas", style = MaterialTheme.typography.titleMedium)
-            Text("Pulsa + para crear el primer documento.")
+    var searchText by remember { mutableStateOf("") }
+    var selectedClientId by remember { mutableStateOf<String?>(null) }
+    var statusFilter by remember { mutableStateOf("TODOS") }
+    var clientMenu by remember { mutableStateOf(false) }
+    var statusMenu by remember { mutableStateOf(false) }
+    val filteredDocuments = remember(documents, clients, searchText, selectedClientId, statusFilter) {
+        val query = searchText.trim().lowercase()
+        documents.filter { document ->
+            val clientName = clients.firstOrNull { it.id == document.clientId }?.name.orEmpty()
+            (query.isBlank() || document.number.lowercase().contains(query) || clientName.lowercase().contains(query)) &&
+                (selectedClientId == null || document.clientId == selectedClientId) &&
+                (statusFilter == "TODOS" || document.status == statusFilter)
         }
-    } else {
-        val grouped = documents.groupBy { it.date.take(7) }.toSortedMap(compareByDescending { it })
-        LazyColumn(modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            grouped.forEach { (monthKey, monthDocuments) ->
-                item(key = "month-$monthKey") {
-                    Text(monthLabel(monthKey), style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+    }
+    val grouped = filteredDocuments.groupBy { it.date.take(7) }.toSortedMap(compareByDescending { it })
+    Column(modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        OutlinedTextField(
+            value = searchText,
+            onValueChange = { searchText = it },
+            label = { Text(if (isOffer) "Buscar oferta o cliente" else "Buscar factura o cliente") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(clients.firstOrNull { it.id == selectedClientId }?.name ?: "Todos los clientes", maxLines = 1)
                 }
-                items(monthDocuments, key = { it.id }) { document ->
-                    Card(Modifier.fillMaxWidth().clickable { onOpen(document.id) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Text(document.number, style = MaterialTheme.typography.titleMedium)
-                                Text(document.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
-                            Text("Fecha: ${formatDocumentDate(document.date, dateFormat)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
-                            Row {
-                                TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
-                                if (document.status == "BORRADOR") TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
-                                TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
-                                if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
+                DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
+                    DropdownMenuItem(text = { Text("Todos los clientes") }, onClick = { selectedClientId = null; clientMenu = false })
+                    clients.forEach { client ->
+                        DropdownMenuItem(text = { Text(client.name) }, onClick = { selectedClientId = client.id; clientMenu = false })
+                    }
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                OutlinedButton(onClick = { statusMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(when(statusFilter) { "BORRADOR" -> "Borradores"; "EMITIDA" -> "Emitidas"; else -> "Todos los estados" }, maxLines = 1)
+                }
+                DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
+                    listOf("TODOS" to "Todos los estados", "BORRADOR" to "Borradores", "EMITIDA" to "Emitidas").forEach { (value, label) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = { statusFilter = value; statusMenu = false })
+                    }
+                }
+            }
+        }
+        if (documents.isEmpty()) {
+            Text(if (isOffer) "Todavía no hay ofertas. Pulsa + para crear la primera." else "Todavía no hay facturas. Pulsa + para crear la primera.", style = MaterialTheme.typography.bodyMedium)
+        } else if (filteredDocuments.isEmpty()) {
+            Text("No hay documentos que coincidan con esos filtros.", style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { searchText = ""; selectedClientId = null; statusFilter = "TODOS" }) { Text("Limpiar filtros") }
+        } else {
+            Text("${filteredDocuments.size} resultado(s)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                grouped.forEach { (monthKey, monthDocuments) ->
+                    item(key = "month-$monthKey") {
+                        Text(monthLabel(monthKey), style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                    }
+                    items(monthDocuments, key = { it.id }) { document ->
+                        Card(Modifier.fillMaxWidth().clickable { onOpen(document.id) },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text(document.number, style = MaterialTheme.typography.titleMedium)
+                                    Text(document.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
+                                Text("Fecha: ${formatDocumentDate(document.date, dateFormat)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
+                                Row {
+                                    TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
+                                    if (document.status == "BORRADOR") TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
+                                    TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
+                                    if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
+                                }
                             }
                         }
                     }
@@ -885,6 +972,7 @@ private fun DocumentEditor(
     clients: List<ClientEntity>,
     products: List<ProductEntity>,
     roundToTwoDecimals: Boolean,
+    dateFormat: String,
     onDismiss: () -> Unit,
     onSave: (DocumentDraft) -> Unit
 ) {
@@ -898,9 +986,9 @@ private fun DocumentEditor(
     }
     var invoiceNumber by remember(initial) { mutableStateOf(initialHeader?.number ?: "") }
     var clientId by remember(initial, initialC3) { mutableStateOf(initialC3?.clientId ?: initialHeader?.clientId ?: initialOffer?.clientId) }
-    var issueDate by remember(initial, initialC3) { mutableStateOf(initialC3?.issueDate ?: initialHeader?.issueDate ?: initialOffer?.issueDate ?: SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())) }
-    var dueDate by remember(initial) { mutableStateOf(initialHeader?.dueDate ?: "") }
-    var validUntil by remember(initial) { mutableStateOf(initialOffer?.validUntil ?: "") }
+    var issueDate by remember(initial, initialC3, dateFormat) { mutableStateOf(formatDocumentDate(initialC3?.issueDate ?: initialHeader?.issueDate ?: initialOffer?.issueDate ?: SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date()), dateFormat)) }
+    var dueDate by remember(initial, dateFormat) { mutableStateOf(initialHeader?.dueDate?.takeIf { it.isNotBlank() }?.let { formatDocumentDate(it, dateFormat) } ?: "") }
+    var validUntil by remember(initial, dateFormat) { mutableStateOf(initialOffer?.validUntil?.takeIf { it.isNotBlank() }?.let { formatDocumentDate(it, dateFormat) } ?: "") }
     var notes by remember(initial) { mutableStateOf(initialHeader?.notes ?: initialOffer?.notes ?: "") }
     var paymentTerms by remember(initial) { mutableStateOf(initialHeader?.paymentTerms ?: initialOffer?.paymentTerms ?: "") }
     var paymentMethod by remember(initial) { mutableStateOf(initialHeader?.paymentMethod ?: initialOffer?.paymentMethod ?: "") }
@@ -926,14 +1014,14 @@ private fun DocumentEditor(
                             clients.forEach { client -> DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false }) }
                         }
                     }
-                    OutlinedTextField(issueDate, { issueDate = it }, label = { Text("Fecha de emisión (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(issueDate, { issueDate = it }, label = { Text("Fecha de emisión ($dateFormat)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 } else {
-                    Text("C3: " + initialC3.number + " · " + clients.firstOrNull { it.id == initialC3.clientId }?.name.orEmpty() + " · " + initialC3.issueDate)
+                    Text("C3: " + initialC3.number + " · " + clients.firstOrNull { it.id == initialC3.clientId }?.name.orEmpty() + " · " + formatDocumentDate(initialC3.issueDate, dateFormat))
                 }
                 if (isOffer) {
-                    OutlinedTextField(validUntil, { validUntil = it }, label = { Text("Válida hasta (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(validUntil, { validUntil = it }, label = { Text("Válida hasta ($dateFormat)") }, modifier = Modifier.fillMaxWidth())
                 } else {
-                    OutlinedTextField(dueDate, { dueDate = it }, label = { Text("Fecha de vencimiento (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(dueDate, { dueDate = it }, label = { Text("Fecha de vencimiento ($dateFormat)") }, modifier = Modifier.fillMaxWidth())
                 }
                 Text("Conceptos", style = MaterialTheme.typography.titleMedium)
                 lines.forEachIndexed { index, line ->
@@ -998,9 +1086,9 @@ private fun DocumentEditor(
                 onSave(DocumentDraft(
                     clientId = clientId,
                     lines = lines.map { DraftLine(it.productId, it.description, it.quantity, it.unitPrice, it.productCode, it.unit, it.warehouse, it.surchargePercent.trim().ifBlank { "0" }) },
-                    issueDate = issueDate.trim(),
-                    dueDate = dueDate.trim(),
-                    validUntil = validUntil.trim(),
+                    issueDate = parseDocumentDate(issueDate.trim(), dateFormat) ?: issueDate.trim(),
+                    dueDate = dueDate.trim().takeIf { it.isNotBlank() }?.let { parseDocumentDate(it, dateFormat) ?: it }.orEmpty(),
+                    validUntil = validUntil.trim().takeIf { it.isNotBlank() }?.let { parseDocumentDate(it, dateFormat) ?: it }.orEmpty(),
                     notes = notes.trim(),
                     paymentTerms = paymentTerms.trim(),
                     paymentMethod = paymentMethod.trim(),
@@ -1049,8 +1137,8 @@ private fun DocumentDetailDialog(
                 Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
                 Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
                 Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
-                if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${invoice.dueDate}")
-                if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${offer.validUntil}")
+                if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}")
+                if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}")
                 Text("Conceptos", style = MaterialTheme.typography.titleMedium)
                 details.lines.forEach { line ->
                     Column {

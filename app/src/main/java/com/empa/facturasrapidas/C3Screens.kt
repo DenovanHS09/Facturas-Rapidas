@@ -59,6 +59,9 @@ internal fun C3ListScreen(
     var selectedClientId by remember { mutableStateOf<String?>(null) }
     var dateFilter by remember { mutableStateOf("") }
     var showDateFilter by remember { mutableStateOf(false) }
+    var monthFilterExpanded by remember { mutableStateOf(false) }
+    var selectedMonth by remember { mutableStateOf<String?>(null) }
+    val availableMonths = remember(batches) { batches.map { it.issueDate.take(7) }.distinct().sortedDescending() }
     var clientFilterExpanded by remember { mutableStateOf(false) }
     var sortExpanded by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf("recent") }
@@ -67,7 +70,7 @@ internal fun C3ListScreen(
     val recentBatches = remember(batches) {
         batches.sortedWith(compareByDescending<C3BatchEntity> { it.issueDate }.thenByDescending { it.number }).take(3)
     }
-    val filteredBatches = remember(batches, clients, searchText, selectedClientId, dateFilter, sortMode) {
+    val filteredBatches = remember(batches, clients, searchText, selectedClientId, dateFilter, selectedMonth, sortMode) {
         val clientNames = clients.associate { it.id to it.name }
         val query = searchText.trim().lowercase()
         val filtered = batches.filter { batch ->
@@ -75,8 +78,9 @@ internal fun C3ListScreen(
             val matchesSearch = query.isBlank() || batch.name.lowercase().contains(query) ||
                 batch.number.lowercase().contains(query) || clientName.lowercase().contains(query)
             val matchesClient = selectedClientId == null || batch.clientId == selectedClientId
-            val matchesDate = dateFilter.isBlank() || batch.issueDate == dateFilter.trim()
-            matchesSearch && matchesClient && matchesDate
+            val matchesDate = dateFilter.isBlank() || parseDocumentDate(dateFilter.trim(), dateFormat) == batch.issueDate
+            val matchesMonth = selectedMonth == null || batch.issueDate.startsWith(selectedMonth!!)
+            matchesSearch && matchesClient && matchesDate && matchesMonth
         }
         when (sortMode) {
             "oldest" -> filtered.sortedWith(compareBy<C3BatchEntity> { it.issueDate }.thenBy { it.number })
@@ -85,7 +89,7 @@ internal fun C3ListScreen(
             else -> filtered.sortedWith(compareByDescending<C3BatchEntity> { it.issueDate }.thenByDescending { it.number })
         }
     }
-    val hasFilters = searchText.isNotBlank() || selectedClientId != null || dateFilter.isNotBlank()
+    val hasFilters = searchText.isNotBlank() || selectedClientId != null || dateFilter.isNotBlank() || selectedMonth != null
     val sortLabel = when (sortMode) {
         "oldest" -> "Antiguos"
         "name" -> "Nombre A-Z"
@@ -131,23 +135,32 @@ internal fun C3ListScreen(
                         }
                     }
                 }
-                OutlinedButton(onClick = { showDateFilter = !showDateFilter }) {
-                    Text(if (showDateFilter) "Fecha −" else "Fecha +")
+                Box(Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { monthFilterExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(selectedMonth?.let { c3MonthLabel(it) } ?: "Mes", maxLines = 1)
+                    }
+                    DropdownMenu(expanded = monthFilterExpanded, onDismissRequest = { monthFilterExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Todos los meses") }, onClick = { selectedMonth = null; monthFilterExpanded = false })
+                        availableMonths.forEach { month ->
+                            DropdownMenuItem(text = { Text(c3MonthLabel(month)) }, onClick = { selectedMonth = month; monthFilterExpanded = false })
+                        }
+                    }
                 }
             }
+            TextButton(onClick = { showDateFilter = !showDateFilter }) { Text(if (showDateFilter) "Ocultar fecha exacta" else "Filtrar por fecha exacta") }
             if (showDateFilter) {
                 OutlinedTextField(
                     value = dateFilter,
                     onValueChange = { dateFilter = it },
-                    label = { Text("Fecha exacta · AAAA-MM-DD") },
+                    label = { Text("Fecha exacta · $dateFormat") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     trailingIcon = {
                         if (dateFilter.isNotBlank()) TextButton(onClick = { dateFilter = "" }) { Text("Borrar") }
                     }
                 )
-                if (dateFilter.isNotBlank() && !dateFilter.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
-                    Text("Usa el formato AAAA-MM-DD.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                if (dateFilter.isNotBlank() && parseDocumentDate(dateFilter.trim(), dateFormat) == null) {
+                    Text("Usa el formato $dateFormat.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                 }
             }
             if (hasFilters) {
@@ -157,6 +170,7 @@ internal fun C3ListScreen(
                         searchText = ""
                         selectedClientId = null
                         dateFilter = ""
+                        selectedMonth = null
                         showDateFilter = false
                         sortMode = "recent"
                     }) { Text("Limpiar filtros") }
@@ -196,6 +210,7 @@ internal fun C3ListScreen(
                     items(filteredBatches, key = { it.id }) { batch ->
                         Card(Modifier.fillMaxWidth().clickable { onOpen(batch) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                             Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                if (filteredBatches.indexOfFirst { it.issueDate.take(7) == batch.issueDate.take(7) } == filteredBatches.indexOf(batch)) Text(c3MonthLabel(batch.issueDate.take(7)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.weight(1f))
                                     Text(formatDocumentDate(batch.issueDate, dateFormat), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -230,7 +245,7 @@ internal fun C3ListScreen(
 
     if (showCreate) {
         var clientId by remember { mutableStateOf(clients.firstOrNull()?.id.orEmpty()) }
-        var date by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())) }
+        var date by remember(dateFormat) { mutableStateOf(formatDocumentDate(SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date()), dateFormat)) }
         var name by remember { mutableStateOf("") }
         var clientMenu by remember { mutableStateOf(false) }
         var validation by remember { mutableStateOf<String?>(null) }
@@ -250,17 +265,17 @@ internal fun C3ListScreen(
                         }
                     }
                     OutlinedTextField(name, { name = it }, label = { Text("Nombre del C3 (opcional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(date, { date = it }, label = { Text("Fecha (AAAA-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(date, { date = it }, label = { Text("Fecha ($dateFormat)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
                 Button(onClick = {
                     if (clientId.isBlank() || clients.none { it.id == clientId }) validation = "Selecciona un cliente válido."
-                    else if (!date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) validation = "Introduce la fecha como AAAA-MM-DD."
+                    else if (parseDocumentDate(date, dateFormat) == null) validation = "Introduce una fecha válida con el formato $dateFormat."
                     else createScope.launch {
                         validation = "Guardando C3…"
-                        runCatching { onCreate(clientId, date, name.trim()) }
+                        runCatching { onCreate(clientId, parseDocumentDate(date, dateFormat) ?: date, name.trim()) }
                             .onSuccess { showCreate = false }
                             .onFailure { validation = it.message ?: "No se pudo crear el C3. Inténtalo nuevamente." }
                     }
@@ -390,3 +405,6 @@ internal fun C3DetailScreen(
         dismissButton = { TextButton(onClick = { confirmDeleteGroup = false }) { Text("Cancelar") } }
     )
 }
+
+
+private fun c3MonthLabel(key: String): String = runCatching { val parsed = SimpleDateFormat("yyyy-MM", Locale.ROOT).parse(key) ?: return key; SimpleDateFormat("MMMM yyyy", Locale("es")).format(parsed).replaceFirstChar { it.uppercase() } }.getOrDefault(key)
