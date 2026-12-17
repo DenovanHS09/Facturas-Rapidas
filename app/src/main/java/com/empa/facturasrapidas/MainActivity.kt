@@ -393,7 +393,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             runCatching {
                                 val documents = batchInvoices.map { repository.getDetails(it.id, false) }
                                 val client = clients.firstOrNull { it.id == batch.clientId }
-                                withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client) }
+                                withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client, documentFontColor) }
                             }.onSuccess { PdfExporter.print(context, it) }
                                 .onFailure { error = it.message ?: "No se pudo generar el PDF del C3." }
                         }
@@ -550,7 +550,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         val clientId = document.invoice?.clientId ?: document.offer?.clientId
                         val client = clients.firstOrNull { it.id == clientId }
                         val file = withContext(Dispatchers.IO) {
-                            PdfExporter.create(context, document, companyProfile, client)
+                            PdfExporter.create(context, document, companyProfile, client, documentFontColor)
                         }
                         when (action) {
                             "preview" -> PdfExporter.preview(context, file)
@@ -1044,7 +1044,7 @@ private fun DocumentDetailDialog(
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
-                Text("Fecha: ${invoice?.issueDate ?: offer?.issueDate.orEmpty()}")
+                Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
                 Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
                 if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${invoice.dueDate}")
                 if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${offer.validUntil}")
