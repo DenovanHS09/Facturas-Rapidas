@@ -60,9 +60,12 @@ object PdfExporter {
             canvas = page!!.canvas
             y = 30f
             val logo = company?.logoUri
-            if (logo != null) runCatching {
+            val logoBitmap = company?.logoBytes?.let { bytes ->
+                runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+            } ?: if (logo != null) runCatching {
                 context.contentResolver.openInputStream(Uri.parse(logo))?.use { BitmapFactory.decodeStream(it) }
-            }.getOrNull()?.let { bitmap ->
+            }.getOrNull() else null
+            logoBitmap?.let { bitmap ->
                 canvas!!.drawBitmap(bitmap, null, Rect(475, 22, 555, 82), normal)
                 bitmap.recycle()
             }
