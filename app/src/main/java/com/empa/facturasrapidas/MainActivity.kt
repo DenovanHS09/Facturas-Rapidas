@@ -785,7 +785,7 @@ private fun BillingSettingsScreen(
                         }
                     }
                 }
-                Text("Adaptivo sigue el tema del teléfono y utiliza los colores dinámicos del sistema cuando están disponibles.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Adaptativo sigue el tema del teléfono y utiliza los colores dinámicos del sistema cuando están disponibles.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Text("Documentos PDF", style = MaterialTheme.typography.titleLarge)
@@ -870,35 +870,82 @@ private fun DocumentList(
     onDuplicate: (String) -> Unit,
     onDelete: (Pair<String, Boolean>) -> Unit
 ) {
-    if (documents.isEmpty()) {
-        Column(modifier.fillMaxSize().padding(24.dp)) {
-            Text(if (isOffer) "Todavía no hay ofertas" else "Todavía no hay facturas", style = MaterialTheme.typography.titleMedium)
-            Text("Pulsa + para crear el primer documento.")
+    var searchText by remember { mutableStateOf("") }
+    var selectedClientId by remember { mutableStateOf<String?>(null) }
+    var statusFilter by remember { mutableStateOf("TODOS") }
+    var clientMenu by remember { mutableStateOf(false) }
+    var statusMenu by remember { mutableStateOf(false) }
+    val filteredDocuments = remember(documents, clients, searchText, selectedClientId, statusFilter) {
+        val query = searchText.trim().lowercase()
+        documents.filter { document ->
+            val clientName = clients.firstOrNull { it.id == document.clientId }?.name.orEmpty()
+            (query.isBlank() || document.number.lowercase().contains(query) || clientName.lowercase().contains(query)) &&
+                (selectedClientId == null || document.clientId == selectedClientId) &&
+                (statusFilter == "TODOS" || document.status == statusFilter)
         }
-    } else {
-        val grouped = documents.groupBy { it.date.take(7) }.toSortedMap(compareByDescending { it })
-        LazyColumn(modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            grouped.forEach { (monthKey, monthDocuments) ->
-                item(key = "month-$monthKey") {
-                    Text(monthLabel(monthKey), style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+    }
+    val grouped = filteredDocuments.groupBy { it.date.take(7) }.toSortedMap(compareByDescending { it })
+    Column(modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        OutlinedTextField(
+            value = searchText,
+            onValueChange = { searchText = it },
+            label = { Text(if (isOffer) "Buscar oferta o cliente" else "Buscar factura o cliente") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(clients.firstOrNull { it.id == selectedClientId }?.name ?: "Todos los clientes", maxLines = 1)
                 }
-                items(monthDocuments, key = { it.id }) { document ->
-                    Card(Modifier.fillMaxWidth().clickable { onOpen(document.id) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Text(document.number, style = MaterialTheme.typography.titleMedium)
-                                Text(document.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
-                            Text("Fecha: ${formatDocumentDate(document.date, dateFormat)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
-                            Row {
-                                TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
-                                if (document.status == "BORRADOR") TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
-                                TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
-                                if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
+                DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
+                    DropdownMenuItem(text = { Text("Todos los clientes") }, onClick = { selectedClientId = null; clientMenu = false })
+                    clients.forEach { client ->
+                        DropdownMenuItem(text = { Text(client.name) }, onClick = { selectedClientId = client.id; clientMenu = false })
+                    }
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                OutlinedButton(onClick = { statusMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(when(statusFilter) { "BORRADOR" -> "Borradores"; "EMITIDA" -> "Emitidas"; else -> "Todos los estados" }, maxLines = 1)
+                }
+                DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
+                    listOf("TODOS" to "Todos los estados", "BORRADOR" to "Borradores", "EMITIDA" to "Emitidas").forEach { (value, label) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = { statusFilter = value; statusMenu = false })
+                    }
+                }
+            }
+        }
+        if (documents.isEmpty()) {
+            Text(if (isOffer) "Todavía no hay ofertas. Pulsa + para crear la primera." else "Todavía no hay facturas. Pulsa + para crear la primera.", style = MaterialTheme.typography.bodyMedium)
+        } else if (filteredDocuments.isEmpty()) {
+            Text("No hay documentos que coincidan con esos filtros.", style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { searchText = ""; selectedClientId = null; statusFilter = "TODOS" }) { Text("Limpiar filtros") }
+        } else {
+            Text("${filteredDocuments.size} resultado(s)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                grouped.forEach { (monthKey, monthDocuments) ->
+                    item(key = "month-$monthKey") {
+                        Text(monthLabel(monthKey), style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                    }
+                    items(monthDocuments, key = { it.id }) { document ->
+                        Card(Modifier.fillMaxWidth().clickable { onOpen(document.id) },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text(document.number, style = MaterialTheme.typography.titleMedium)
+                                    Text(document.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
+                                Text("Fecha: ${formatDocumentDate(document.date, dateFormat)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
+                                Row {
+                                    TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
+                                    if (document.status == "BORRADOR") TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
+                                    TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
+                                    if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
+                                }
                             }
                         }
                     }
@@ -1090,8 +1137,8 @@ private fun DocumentDetailDialog(
                 Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
                 Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
                 Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
-                if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${invoice.dueDate}")
-                if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${offer.validUntil}")
+                if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}")
+                if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}")
                 Text("Conceptos", style = MaterialTheme.typography.titleMedium)
                 details.lines.forEach { line ->
                     Column {
