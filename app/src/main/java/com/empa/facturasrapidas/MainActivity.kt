@@ -452,17 +452,45 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
 
     editingC3Batch?.let { batch ->
         var name by remember(batch) { mutableStateOf(batch.name) }
+        var clientId by remember(batch) { mutableStateOf(batch.clientId) }
+        var issueDate by remember(batch) { mutableStateOf(batch.issueDate) }
+        var clientMenu by remember { mutableStateOf(false) }
+        var validation by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { editingC3Batch = null },
-            title = { Text("Cambiar nombre del C3") },
-            text = { OutlinedTextField(name, { name = it }, label = { Text("Nombre del grupo") }, modifier = Modifier.fillMaxWidth(), singleLine = true) },
-            confirmButton = { Button(onClick = {
-                scope.launch {
-                    runCatching { repository.renameC3(batch.id, name) }
-                        .onSuccess { selectedC3 = batch.copy(name = name.trim()); editingC3Batch = null }
-                        .onFailure { error = it.message ?: "No se pudo renombrar el C3." }
+            title = { Text("Editar comprobante C3") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text("Nombre del grupo") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Box {
+                        OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente")
+                        }
+                        DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
+                            clients.forEach { client ->
+                                DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false })
+                            }
+                        }
+                    }
+                    OutlinedTextField(issueDate, { issueDate = it; validation = null }, label = { Text("Fecha operativa · AAAA-MM-DD") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
-            }, enabled = name.isNotBlank()) { Text("Guardar") } },
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (clientId.isBlank()) validation = "Selecciona un cliente."
+                    else if (!issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) validation = "Usa el formato AAAA-MM-DD."
+                    else scope.launch {
+                        runCatching { repository.updateC3(batch.id, name, clientId, issueDate) }
+                            .onSuccess {
+                                selectedC3 = batch.copy(name = name.trim(), clientId = clientId, issueDate = issueDate)
+                                editingC3Batch = null
+                                notice = "Datos del C3 actualizados."
+                            }
+                            .onFailure { validation = it.message ?: "No se pudo actualizar el C3." }
+                    }
+                }, enabled = name.isNotBlank()) { Text("Guardar cambios") }
+            },
             dismissButton = { TextButton(onClick = { editingC3Batch = null }) { Text("Cancelar") } }
         )
     }
