@@ -745,7 +745,7 @@ private fun BillingSettingsScreen(
 ) {
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Apariencia", style = MaterialTheme.typography.titleLarge)
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Tema", style = MaterialTheme.typography.titleMedium)
                 listOf("claro" to "Claro", "oscuro" to "Oscuro", "adaptivo" to "Adaptivo").forEach { (value, label) ->
@@ -758,7 +758,7 @@ private fun BillingSettingsScreen(
             }
         }
         Text("Documentos PDF", style = MaterialTheme.typography.titleLarge)
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Color de fuente", style = MaterialTheme.typography.titleMedium)
                 listOf("negro" to "Negro", "azul" to "Azul", "rojo" to "Rojo").forEach { (value, label) ->
@@ -769,7 +769,7 @@ private fun BillingSettingsScreen(
                 }
             }
         }
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Formato de fecha", style = MaterialTheme.typography.titleMedium)
                 listOf("dd/MM/yyyy" to "DD/MM/AAAA", "yyyy/MM/dd" to "AAAA/MM/DD", "MM/dd/yyyy" to "MM/DD/AAAA", "yyyy/dd/MM" to "AAAA/DD/MM").forEach { (value, label) ->
@@ -937,7 +937,7 @@ private fun DocumentEditor(
                 }
                 Text("Conceptos", style = MaterialTheme.typography.titleMedium)
                 lines.forEachIndexed { index, line ->
-                    Card(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Concepto ${index + 1}", style = MaterialTheme.typography.labelLarge)
                             var productMenu by remember(line.id) { mutableStateOf(false) }
@@ -1099,7 +1099,7 @@ private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>,
         if (clients.isEmpty()) Text("Aún no hay clientes. Añade el primero para agilizar la facturación.")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(clients, key = { it.id }) { client ->
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(14.dp)) {
                         Text(client.name, style = MaterialTheme.typography.titleMedium)
                         if (client.taxCode.isNotBlank()) Text("Identificación: ${client.taxCode}")
@@ -1172,7 +1172,7 @@ private fun ProductCatalogScreen(modifier: Modifier, products: List<ProductEntit
         if (products.isEmpty()) Text("Aún no hay productos. Añade los artículos y sus precios habituales.")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(products, key = { it.id }) { product ->
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(14.dp)) {
                         Text(product.name, style = MaterialTheme.typography.titleMedium)
                         Text("Código: ${product.code.ifBlank { "—" }} · Unidad: ${product.unit.ifBlank { "—" }}")
