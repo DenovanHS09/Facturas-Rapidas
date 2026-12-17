@@ -337,13 +337,13 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
             "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }, onBackup = { backupSavePicker.launch("Facturas-Rapidas-Respaldo.frbk") }, onRestore = { backupOpenPicker.launch(arrayOf("application/octet-stream", "application/x-sqlite3", "*/*")) }) { section = it }
             "Facturas" -> DocumentList(
                 Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
-                clients, false, onOpen = { openDetails(it, false) },
+                clients, false, dateFormat, onOpen = { openDetails(it, false) },
                 onEdit = { editDocument(it, false) }, onDuplicate = { duplicateDocument(it, false) },
                 onDelete = { pendingDelete = it }
             )
             "Ofertas" -> DocumentList(
                 Modifier.padding(padding), offers.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
-                clients, true, onOpen = { openDetails(it, true) },
+                clients, true, dateFormat, onOpen = { openDetails(it, true) },
                 onEdit = { editDocument(it, true) }, onDuplicate = { duplicateDocument(it, true) },
                 onDelete = { pendingDelete = it }
             )
@@ -774,12 +774,27 @@ private fun BillingSettingsScreen(
     }
 }
 
+private fun formatDocumentDate(raw: String, pattern: String): String {
+    return runCatching {
+        val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(raw) ?: return raw
+        SimpleDateFormat(pattern, Locale("es")).format(parsed)
+    }.getOrDefault(raw)
+}
+
+private fun monthLabel(monthKey: String): String {
+    return runCatching {
+        val parsed = SimpleDateFormat("yyyy-MM", Locale.ROOT).parse(monthKey) ?: return monthKey
+        SimpleDateFormat("MMMM yyyy", Locale("es")).format(parsed).replaceFirstChar { it.uppercase() }
+    }.getOrDefault(monthKey)
+}
+
 @Composable
 private fun DocumentList(
     modifier: Modifier,
     documents: List<DocumentRow>,
     clients: List<ClientEntity>,
     isOffer: Boolean,
+    dateFormat: String,
     onOpen: (String) -> Unit,
     onEdit: (String) -> Unit,
     onDuplicate: (String) -> Unit,
@@ -791,20 +806,30 @@ private fun DocumentList(
             Text("Pulsa + para crear el primer documento.")
         }
     } else {
-        LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(documents) { document ->
-                Card(Modifier.fillMaxWidth().clickable { onOpen(document.id) }) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(document.number, style = MaterialTheme.typography.titleMedium)
-                        Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
-                        Text("Fecha: ${document.date} · ${document.status}")
-                        Text("Total: ${document.total}", style = MaterialTheme.typography.bodyLarge)
-                        Text("Toca para ver detalles", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        Row {
-                            TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
-                            if (document.status == "BORRADOR") TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
-                            TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
-                            if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar borrador") }
+        val grouped = documents.groupBy { it.date.take(7) }.toSortedMap(compareByDescending { it })
+        LazyColumn(modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            grouped.forEach { (monthKey, monthDocuments) ->
+                item(key = "month-$monthKey") {
+                    Text(monthLabel(monthKey), style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                }
+                items(monthDocuments, key = { it.id }) { document ->
+                    Card(Modifier.fillMaxWidth().clickable { onOpen(document.id) },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text(document.number, style = MaterialTheme.typography.titleMedium)
+                                Text(document.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
+                            Text("Fecha: ${formatDocumentDate(document.date, dateFormat)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
+                            Row {
+                                TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
+                                if (document.status == "BORRADOR") TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
+                                TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
+                                if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
+                            }
                         }
                     }
                 }
