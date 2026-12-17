@@ -68,11 +68,17 @@ private val MaterialYouShapes = Shapes(
 
 @Composable
 fun FacturasRapidasTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    themeMode: String = "adaptivo",
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    val systemDark = isSystemInDarkTheme()
+    val darkTheme = when (themeMode) {
+        "claro" -> false
+        "oscuro" -> true
+        else -> systemDark
+    }
+    val dynamicColor = themeMode == "adaptivo"
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && darkTheme ->
             dynamicDarkColorScheme(context)
