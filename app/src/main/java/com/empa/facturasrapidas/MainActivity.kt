@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.print.PrintManager
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -35,6 +36,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -110,6 +115,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val database = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "facturas-rapidas.db")
             .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .build()
@@ -228,6 +234,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     var selectedC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
     var editorC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
     var showNewInvoiceChoice by remember { mutableStateOf(false) }
+    var newInvoiceChoice by remember { mutableStateOf("factura") }
     var editingC3Batch by remember { mutableStateOf<C3BatchEntity?>(null) }
 
     fun openDetails(id: String, isOffer: Boolean) {
@@ -311,7 +318,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         bottomBar = {
             if (!showEditor && details == null) {
                 Box(
-                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                     contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
                     Surface(
@@ -371,7 +378,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         floatingActionButton = {
             if (section == "Facturas" || section == "Ofertas" || section == "Detalle C3") {
                 FloatingActionButton(onClick = {
-                    if (section == "Facturas") showNewInvoiceChoice = true
+                    if (section == "Facturas") { newInvoiceChoice = "factura"; showNewInvoiceChoice = true }
                     else {
                         editorOffer = section == "Ofertas"
                         editorDetails = null
@@ -498,13 +505,33 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
 
     if (showNewInvoiceChoice) AlertDialog(
         onDismissRequest = { showNewInvoiceChoice = false },
-        title = { Text("¿Qué deseas crear?") },
-        text = { Text("Crea una factura independiente o inicia un comprobante C3 para agrupar varias facturas.") },
-        confirmButton = {
-            Column {
-                TextButton(onClick = { showNewInvoiceChoice = false; editorOffer = false; editorDetails = null; editorC3 = null; showEditor = true }) { Text("Crear Factura Simple") }
-                TextButton(onClick = { showNewInvoiceChoice = false; section = "C3" }) { Text("Crear C3") }
+        title = { Text("¿Qué documento deseas crear?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingChoiceCard(
+                    "Factura simple",
+                    "Crear una factura independiente.",
+                    newInvoiceChoice == "factura"
+                ) { newInvoiceChoice = "factura" }
+                SettingChoiceCard(
+                    "Comprobante C3",
+                    "Agrupar varias facturas por cliente y fecha.",
+                    newInvoiceChoice == "c3"
+                ) { newInvoiceChoice = "c3" }
             }
+        },
+        confirmButton = {
+            Button(onClick = {
+                showNewInvoiceChoice = false
+                if (newInvoiceChoice == "factura") {
+                    editorOffer = false
+                    editorDetails = null
+                    editorC3 = null
+                    showEditor = true
+                } else {
+                    section = "C3"
+                }
+            }) { Text("Continuar") }
         },
         dismissButton = { TextButton(onClick = { showNewInvoiceChoice = false }) { Text("Cancelar") } }
     )
