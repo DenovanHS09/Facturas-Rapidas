@@ -1,6 +1,8 @@
 package com.empa.facturasrapidas
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -341,9 +343,19 @@ internal fun C3DetailScreen(
                     TextButton(onClick = onEditC3) { Text("Renombrar") }
                     TextButton(onClick = { confirmDeleteGroup = true }) { Text("Eliminar grupo") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = onNewInvoice, modifier = Modifier.weight(1f)) { Text("Añadir factura") }
-                    OutlinedButton(onClick = onNewOffer, modifier = Modifier.weight(1f)) { Text("Añadir oferta") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    C3DocumentActionCard(
+                        title = "Añadir factura",
+                        description = "Nueva factura en este C3",
+                        modifier = Modifier.weight(1f),
+                        onClick = onNewInvoice
+                    )
+                    C3DocumentActionCard(
+                        title = "Añadir oferta",
+                        description = "Nueva oferta en este C3",
+                        modifier = Modifier.weight(1f),
+                        onClick = onNewOffer
+                    )
                 }
                 OutlinedButton(onClick = onPrint, enabled = invoices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                     Text("PDF conjunto · ${invoices.size} factura(s)")
@@ -408,3 +420,28 @@ internal fun C3DetailScreen(
 
 
 private fun c3MonthLabel(key: String): String = runCatching { val parsed = SimpleDateFormat("yyyy-MM", Locale.ROOT).parse(key) ?: return key; SimpleDateFormat("MMMM yyyy", Locale("es")).format(parsed).replaceFirstChar { it.uppercase() } }.getOrDefault(key)
+
+ 
+@Composable
+private fun C3DocumentActionCard(
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = modifier
+            .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+    }
+}
