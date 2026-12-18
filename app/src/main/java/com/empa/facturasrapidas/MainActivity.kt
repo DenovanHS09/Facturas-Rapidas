@@ -7,10 +7,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.print.PrintManager
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +36,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -108,6 +115,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val database = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "facturas-rapidas.db")
             .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .build()
@@ -155,7 +163,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     val context = LocalContext.current
     val billingPreferences = remember(context) { context.getSharedPreferences("billing_preferences", android.content.Context.MODE_PRIVATE) }
     var roundToTwoDecimals by remember {
-        mutableStateOf(billingPreferences.getBoolean("round_prices_to_two_decimals", true))
+        mutableStateOf(billingPreferences.getBoolean("round_prices_to_two_decimals", false))
     }
     var documentFontColor by remember { mutableStateOf(billingPreferences.getString("document_font_color", "negro") ?: "negro") }
     var dateFormat by remember { mutableStateOf(billingPreferences.getString("date_format", "dd/MM/yyyy") ?: "dd/MM/yyyy") }
@@ -226,6 +234,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     var selectedC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
     var editorC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
     var showNewInvoiceChoice by remember { mutableStateOf(false) }
+    var newInvoiceChoice by remember { mutableStateOf("factura") }
     var editingC3Batch by remember { mutableStateOf<C3BatchEntity?>(null) }
 
     fun openDetails(id: String, isOffer: Boolean) {
@@ -308,27 +317,59 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         },
         bottomBar = {
             if (!showEditor && details == null) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Surface(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 420.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 5.dp) {
-                        NavigationBar(containerColor = androidx.compose.ui.graphics.Color.Transparent, tonalElevation = 0.dp, modifier = Modifier.height(72.dp)) {
-                    NavigationBarItem(
-                        selected = section == "Inicio",
-                        onClick = { section = "Inicio" },
-                        icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                        label = { Text("Inicio") }
-                    )
-                    NavigationBarItem(
-                        selected = section == "Facturas" || section == "Ofertas" || section == "C3" || section == "Detalle C3",
-                        onClick = { section = "Facturas" },
-                        icon = { Icon(Icons.Default.ReceiptLong, contentDescription = null) },
-                        label = { Text("Documentos") }
-                    )
-                    NavigationBarItem(
-                        selected = section == "Configuración",
-                        onClick = { section = "Configuración" },
-                        icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                        label = { Text("Ajustes") }
-                    )
+                Box(
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) {
+                    Surface(
+                        modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 280.dp),
+                        shape = RoundedCornerShape(32.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shadowElevation = 6.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(64.dp).padding(5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            val destinations = listOf(
+                                Triple("Inicio", Icons.Default.Home, section == "Inicio"),
+                                Triple("Documentos", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
+                                Triple("Ajustes", Icons.Default.Settings, section == "Configuración")
+                            )
+                            destinations.forEachIndexed { index, destination ->
+                                val active = destination.third
+                                Box(
+                                    modifier = Modifier.weight(if (active) 1.55f else 0.72f).height(52.dp)
+                                        .clip(RoundedCornerShape(26.dp))
+                                        .background(if (active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                                        .clickable {
+                                            when (index) {
+                                                0 -> section = "Inicio"
+                                                1 -> section = "Facturas"
+                                                else -> section = "Configuración"
+                                            }
+                                        },
+                                    contentAlignment = androidx.compose.ui.Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            destination.second,
+                                            contentDescription = destination.first,
+                                            tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(23.dp)
+                                        )
+                                        if (active) {
+                                            Spacer(Modifier.size(7.dp))
+                                            Text(destination.first, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -337,7 +378,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         floatingActionButton = {
             if (section == "Facturas" || section == "Ofertas" || section == "Detalle C3") {
                 FloatingActionButton(onClick = {
-                    if (section == "Facturas") showNewInvoiceChoice = true
+                    if (section == "Facturas") { newInvoiceChoice = "factura"; showNewInvoiceChoice = true }
                     else {
                         editorOffer = section == "Ofertas"
                         editorDetails = null
@@ -464,13 +505,33 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
 
     if (showNewInvoiceChoice) AlertDialog(
         onDismissRequest = { showNewInvoiceChoice = false },
-        title = { Text("¿Qué deseas crear?") },
-        text = { Text("Crea una factura independiente o inicia un comprobante C3 para agrupar varias facturas.") },
-        confirmButton = {
-            Column {
-                TextButton(onClick = { showNewInvoiceChoice = false; editorOffer = false; editorDetails = null; editorC3 = null; showEditor = true }) { Text("Crear Factura Simple") }
-                TextButton(onClick = { showNewInvoiceChoice = false; section = "C3" }) { Text("Crear C3") }
+        title = { Text("¿Qué documento deseas crear?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingChoiceCard(
+                    "Factura simple",
+                    "Crear una factura independiente.",
+                    newInvoiceChoice == "factura"
+                ) { newInvoiceChoice = "factura" }
+                SettingChoiceCard(
+                    "Comprobante C3",
+                    "Agrupar varias facturas por cliente y fecha.",
+                    newInvoiceChoice == "c3"
+                ) { newInvoiceChoice = "c3" }
             }
+        },
+        confirmButton = {
+            Button(onClick = {
+                showNewInvoiceChoice = false
+                if (newInvoiceChoice == "factura") {
+                    editorOffer = false
+                    editorDetails = null
+                    editorC3 = null
+                    showEditor = true
+                } else {
+                    section = "C3"
+                }
+            }) { Text("Continuar") }
         },
         dismissButton = { TextButton(onClick = { showNewInvoiceChoice = false }) { Text("Cancelar") } }
     )
@@ -757,6 +818,43 @@ private fun DashboardModuleGroup(
 }
 
 @Composable
+private fun SettingChoiceCard(
+    title: String,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth()
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                shape = RoundedCornerShape(16.dp)
+            )
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall,
+                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
+                Text(description, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (selected) Icon(Icons.Default.ChevronRight, contentDescription = "Opción seleccionada", tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
 private fun BillingSettingsScreen(
     modifier: Modifier,
     roundToTwoDecimals: Boolean,
@@ -771,65 +869,62 @@ private fun BillingSettingsScreen(
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Apariencia", style = MaterialTheme.typography.titleLarge)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Tema", style = MaterialTheme.typography.titleMedium)
-                listOf("claro" to "Claro", "oscuro" to "Oscuro", "adaptivo" to "Adaptativo").forEach { (value, label) ->
-                    val selected = themeMode == value
-                    Card(modifier = Modifier.fillMaxWidth().border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)).clickable { onThemeModeChange(value) }, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(label, style = MaterialTheme.typography.titleSmall, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
-                                Text(when(value) { "claro" -> "Mantiene siempre la apariencia clara"; "oscuro" -> "Mantiene siempre la apariencia oscura"; else -> "Sigue automáticamente el tema del teléfono" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (selected) Icon(Icons.Default.ChevronRight, contentDescription = "Tema seleccionado", tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Tema de la aplicación", style = MaterialTheme.typography.titleMedium)
+                listOf(
+                    Triple("claro", "Claro", "Mantiene siempre la apariencia clara."),
+                    Triple("oscuro", "Oscuro", "Mantiene siempre la apariencia oscura."),
+                    Triple("adaptivo", "Adaptativo", "Sigue automáticamente el tema del teléfono.")
+                ).forEach { (value, label, description) ->
+                    SettingChoiceCard(label, description, themeMode == value) { onThemeModeChange(value) }
                 }
-                Text("Adaptativo sigue el tema del teléfono y utiliza los colores dinámicos del sistema cuando están disponibles.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("En Android 12 o superior se utilizan colores dinámicos cuando están disponibles.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+
         Text("Documentos PDF", style = MaterialTheme.typography.titleLarge)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Color de fuente", style = MaterialTheme.typography.titleMedium)
                 listOf("negro" to "Negro", "azul" to "Azul", "rojo" to "Rojo").forEach { (value, label) ->
-                    Row(Modifier.fillMaxWidth().clickable { onDocumentFontColorChange(value) }.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        RadioButton(selected = documentFontColor == value, onClick = { onDocumentFontColorChange(value) })
-                        Text(label)
+                    SettingChoiceCard(label, "Color utilizado en los documentos PDF.", documentFontColor == value) {
+                        onDocumentFontColorChange(value)
                     }
                 }
             }
         }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Formato de fecha", style = MaterialTheme.typography.titleMedium)
-                listOf("dd/MM/yyyy" to "DD/MM/AAAA", "yyyy/MM/dd" to "AAAA/MM/DD", "MM/dd/yyyy" to "MM/DD/AAAA", "yyyy/dd/MM" to "AAAA/DD/MM").forEach { (value, label) ->
-                    Row(Modifier.fillMaxWidth().clickable { onDateFormatChange(value) }.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        RadioButton(selected = dateFormat == value, onClick = { onDateFormatChange(value) })
-                        Text(label)
+                listOf(
+                    "dd/MM/yyyy" to "DD/MM/AAAA",
+                    "yyyy/MM/dd" to "AAAA/MM/DD",
+                    "MM/dd/yyyy" to "MM/DD/AAAA",
+                    "yyyy/dd/MM" to "AAAA/DD/MM"
+                ).forEach { (value, label) ->
+                    SettingChoiceCard(label, "Ejemplo: ${formatDocumentDate("2026-12-17", value)}", dateFormat == value) {
+                        onDateFormatChange(value)
                     }
                 }
             }
         }
+
         Text("Precisión de precios", style = MaterialTheme.typography.titleLarge)
-        Text("Esta preferencia se aplica a los nuevos documentos y a los borradores que edites. El precio original del catálogo no se modifica.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Card(Modifier.fillMaxWidth().clickable { onChange(true) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                RadioButton(selected = roundToTwoDecimals, onClick = { onChange(true) })
-                Column {
-                    Text("Redondear a dos decimales", style = MaterialTheme.typography.titleMedium)
-                    Text("Ejemplo: 125,678 → 125,68. Los importes derivados se mantienen a dos decimales.")
-                }
-            }
-        }
-        Card(Modifier.fillMaxWidth().clickable { onChange(false) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                RadioButton(selected = !roundToTwoDecimals, onClick = { onChange(false) })
-                Column {
-                    Text("Sin redondear", style = MaterialTheme.typography.titleMedium)
-                    Text("Conserva todos los decimales del precio unitario. Los importes, recargos y totales siempre se expresan con dos decimales.")
-                }
+        Text("La preferencia se aplica al precio unitario de los productos. Los importes, recargos y totales siempre se expresan con dos decimales.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingChoiceCard(
+                    "Sin redondeo",
+                    "Conserva todos los decimales configurados en el precio unitario.",
+                    !roundToTwoDecimals
+                ) { onChange(false) }
+                SettingChoiceCard(
+                    "Redondear a dos decimales",
+                    "Ejemplo: 125,678 → 125,68.",
+                    roundToTwoDecimals
+                ) { onChange(true) }
             }
         }
     }
