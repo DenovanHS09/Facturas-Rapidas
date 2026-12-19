@@ -358,8 +358,13 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             )
                             destinations.forEachIndexed { index, destination ->
                                 val active = destination.third
+                                val animatedWeight by animateFloatAsState(
+                                    targetValue = if (active) 1.55f else 0.72f,
+                                    animationSpec = tween(durationMillis = 260),
+                                    label = "pill-destination-width"
+                                )
                                 Box(
-                                    modifier = Modifier.weight(if (active) 1.55f else 0.72f).height(52.dp)
+                                    modifier = Modifier.weight(animatedWeight).height(52.dp)
                                         .clip(RoundedCornerShape(26.dp))
                                         .background(if (active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
                                         .clickable {
