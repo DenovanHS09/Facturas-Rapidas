@@ -583,7 +583,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             }
                         }
                     }
-                    OutlinedTextField(issueDate, { issueDate = it; validation = null }, label = { Text("Fecha operativa · $dateFormat") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    DateInputField(issueDate, dateFormat, "Fecha operativa") { issueDate = it; validation = null }
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
