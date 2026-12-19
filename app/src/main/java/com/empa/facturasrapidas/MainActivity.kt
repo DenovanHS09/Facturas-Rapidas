@@ -134,11 +134,12 @@ class MainActivity : ComponentActivity() {
             }
             FacturasRapidasTheme(themeMode = themeMode) {
                 val view = LocalView.current
+                val systemDarkTheme = androidx.compose.foundation.isSystemInDarkTheme()
                 SideEffect {
                     val window = (view.context as? android.app.Activity)?.window
                     window?.let {
                         val lightBars = themeMode == "claro" ||
-                            (themeMode == "adaptivo" && !androidx.compose.foundation.isSystemInDarkTheme())
+                            (themeMode == "adaptivo" && !systemDarkTheme)
                         WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = lightBars
                         WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = lightBars
                     }
