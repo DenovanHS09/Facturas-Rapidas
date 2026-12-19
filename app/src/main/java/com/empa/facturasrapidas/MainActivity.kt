@@ -347,7 +347,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         bottomBar = {
             if (!showEditor && details == null) {
                 Box(
-                    Modifier.fillMaxWidth().padding(bottom = 8.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp),
                     contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
                     Surface(
@@ -1393,7 +1393,12 @@ private fun DocumentDetailDialog(
         onDismissRequest = onDismiss,
         title = { Text(number) },
         text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.42f).coerceAtLeast(180f).dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
                 Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
                 Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
@@ -1418,16 +1423,22 @@ private fun DocumentDetailDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
         dismissButton = {
             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                Row {
-                    TextButton(onClick = { onPdfAction("preview") }) { Text("Vista previa PDF") }
-                    TextButton(onClick = { onPdfAction("share") }) { Text("Compartir") }
-                    TextButton(onClick = { onPdfAction("print") }) { Text("Imprimir") }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = { onPdfAction("preview") }) { Text("Vista previa PDF", maxLines = 1) }
+                    TextButton(onClick = { onPdfAction("share") }) { Text("Compartir", maxLines = 1) }
+                    TextButton(onClick = { onPdfAction("print") }) { Text("Imprimir", maxLines = 1) }
                 }
-                Row {
-                    TextButton(onClick = onDuplicate) { Text("Duplicar") }
-                    if (offer?.convertedInvoiceId == null && offer != null) TextButton(onClick = onConvert) { Text("Convertir") }
-                    if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onEdit) { Text("Editar") }
-                    if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onDelete) { Text("Eliminar") }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDuplicate) { Text("Duplicar", maxLines = 1) }
+                    if (offer?.convertedInvoiceId == null && offer != null) TextButton(onClick = onConvert) { Text("Convertir a factura", maxLines = 1) }
+                    if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onEdit) { Text("Editar", maxLines = 1) }
+                    if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onDelete) { Text("Eliminar", maxLines = 1) }
                 }
             }
         }
