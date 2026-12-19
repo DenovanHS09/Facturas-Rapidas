@@ -980,6 +980,53 @@ private fun BillingSettingsScreen(
             }
         }
     }
+  
+@Composable
+private fun PdfImageLayoutSettingsCard() {
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("pdf_layout_preferences", android.content.Context.MODE_PRIVATE) }
+    val defaults = listOf(
+        "signature_x" to "45", "signature_y" to "735", "signature_width" to "110", "signature_height" to "45",
+        "stamp_x" to "170", "stamp_y" to "720", "stamp_width" to "75", "stamp_height" to "75"
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Posición de firma y cuño", style = MaterialTheme.typography.titleLarge)
+        Text("Ajusta las coordenadas y dimensiones en puntos PDF. El origen (0, 0) está en la esquina superior izquierda.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        listOf("signature" to "Firma", "stamp" to "Cuño").forEach { (prefix, title) ->
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    val fields = listOf("x" to "Horizontal", "y" to "Vertical", "width" to "Ancho", "height" to "Alto")
+                    fields.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { (field, label) ->
+                                val key = "${prefix}_${field}"
+                                var value by remember(key) { mutableStateOf(preferences.getInt(key, defaults.first { it.first == key }.second.toInt()).toString()) }
+                                OutlinedTextField(
+                                    value = value,
+                                    onValueChange = { next ->
+                                        value = next.filter { it.isDigit() }.take(4)
+                                        value.toIntOrNull()?.let { preferences.edit().putInt(key, it.coerceIn(0, 2000)).apply() }
+                                    },
+                                    label = { Text(label) },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        OutlinedButton(onClick = {
+            val editor = preferences.edit()
+            defaults.forEach { (key, value) -> editor.putInt(key, value.toInt()) }
+            editor.apply()
+        }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar posiciones predeterminadas") }
+    }
+}
+      PdfImageLayoutSettingsCard()
 }
 
 internal fun parseDocumentDate(value: String, pattern: String): String? {
