@@ -95,6 +95,7 @@ class DocumentRepository(private val db: AppDatabase) {
     }
 
     private suspend fun nextInvoiceNumber(): String = nextInvoiceNumber(db.invoiceDao().allNumbers())
+    suspend fun nextInvoiceNumberPreview(): String = nextInvoiceNumber()
 
     suspend fun createDocument(isOffer: Boolean, clientId: String?, description: String, quantityText: String, priceText: String, notes: String): String =
         saveDocument(isOffer, null, DocumentDraft(clientId, listOf(DraftLine(description = description, quantity = quantityText, unitPrice = priceText)), notes = notes))
