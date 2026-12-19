@@ -187,12 +187,12 @@ internal fun C3ListScreen(
                             }
                         )
                     }
+                    val context = LocalContext.current
                     IconButton(onClick = {
                         val initial = parseDocumentDate(dateFilter, dateFormat)?.let {
                             runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(it) }.getOrNull()
                         } ?: Date()
                         val calendar = Calendar.getInstance().apply { time = initial }
-                        val context = LocalContext.current
                         android.app.DatePickerDialog(context, { _, year, month, day ->
                             val chosen = Calendar.getInstance().apply { set(year, month, day) }.time
                             dateFilter = SimpleDateFormat(dateFormat, Locale("es")).format(chosen)
