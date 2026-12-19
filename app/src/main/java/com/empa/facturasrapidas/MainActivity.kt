@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
@@ -47,6 +48,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalView
@@ -1039,7 +1041,7 @@ private fun PdfImageLayoutSettingsCard() {
                     FilterChip(selected = selected == "stamp", onClick = { selected = "stamp" }, label = { Text("Cuño") })
                 }
                 Canvas(Modifier.fillMaxWidth().height(330.dp).pointerInput(Unit) {
-                    androidx.compose.foundation.gestures.detectDragGestures(
+                    detectDragGestures(
                         onDragStart = { point ->
                             val sx = size.width / 595f; val sy = size.height / 842f
                             fun hit(prefix: String): Boolean {
