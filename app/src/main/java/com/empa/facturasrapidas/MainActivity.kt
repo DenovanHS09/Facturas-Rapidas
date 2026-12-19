@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
@@ -350,7 +351,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
                     Surface(
-                        modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 280.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 320.dp),
                         shape = RoundedCornerShape(32.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         shadowElevation = 6.dp,
@@ -368,13 +369,22 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             )
                             destinations.forEachIndexed { index, destination ->
                                 val active = destination.third
-                                val animatedWeight by animateFloatAsState(
-                                    targetValue = if (active) 1.55f else 0.72f,
-                                    animationSpec = tween(durationMillis = 260),
-                                    label = "pill-destination-width"
+                                val selectionScale by animateFloatAsState(
+                                    targetValue = if (active) 1f else 0.94f,
+                                    animationSpec = tween(durationMillis = 160),
+                                    label = "pill-selection-scale"
+                                )
+                                val labelAlpha by animateFloatAsState(
+                                    targetValue = if (active) 1f else 0f,
+                                    animationSpec = tween(durationMillis = 110),
+                                    label = "pill-label-alpha"
                                 )
                                 Box(
-                                    modifier = Modifier.weight(animatedWeight).height(52.dp)
+                                    modifier = Modifier.weight(1f).height(52.dp)
+                                        .graphicsLayer {
+                                            scaleX = selectionScale
+                                            scaleY = selectionScale
+                                        }
                                         .clip(RoundedCornerShape(26.dp))
                                         .background(if (active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
                                         .clickable {
@@ -396,10 +406,14 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                             tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(23.dp)
                                         )
-                                        if (active) {
-                                            Spacer(Modifier.size(7.dp))
-                                            Text(destination.first, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1)
-                                        }
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            destination.first,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            maxLines = 1,
+                                            modifier = Modifier.graphicsLayer { alpha = labelAlpha }
+                                        )
                                     }
                                 }
                             }
