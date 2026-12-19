@@ -231,7 +231,7 @@ class DocumentRepository(private val db: AppDatabase) {
     suspend fun convertOffer(offerId: String, invoiceNumber: String, issueDate: String): String = db.withTransaction {
         val offer = db.offerDao().findById(offerId) ?: throw IllegalArgumentException("La oferta no existe")
         require(offer.convertedInvoiceId == null) { "La oferta ya fue convertida" }
-        require(issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Fecha de factura no válida." }
+        require(runCatching { java.time.LocalDate.parse(issueDate) }.isSuccess) { "Fecha de factura no válida." }
         val number = invoiceNumber.trim().ifBlank { nextInvoiceNumber() }
         require(db.invoiceDao().findByNumber(number) == null) { "Ya existe una factura con ese número." }
         require(db.offerDao().findByNumber(number) == null) { "El número ya está utilizado por una oferta." }
@@ -240,7 +240,7 @@ class DocumentRepository(private val db: AppDatabase) {
         db.invoiceDao().insert(InvoiceEntity(
             id = id, number = number, clientId = offer.clientId, issueDate = issueDate, c3Id = offer.c3Id,
             subtotal = offer.subtotal, total = offer.total, surchargeTotal = offer.surchargeTotal,
-            notes = "Generada desde la oferta " + offer.number, paymentTerms = offer.paymentTerms,
+            notes = listOf(offer.notes.trim(), "Generada desde la oferta " + offer.number).filter { it.isNotBlank() }.joinToString("\\n"), paymentTerms = offer.paymentTerms,
             paymentMethod = offer.paymentMethod, operation = offer.operation, contract = offer.contract,
             totalInWords = offer.totalInWords
         ))
