@@ -142,6 +142,13 @@ class MainActivity : ComponentActivity() {
                     window?.let {
                         val lightBars = themeMode == "claro" ||
                             (themeMode == "adaptivo" && !systemDarkTheme)
+                        it.statusBarColor = android.graphics.Color.TRANSPARENT
+                        it.navigationBarColor = android.graphics.Color.TRANSPARENT
+                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                            it.isStatusBarContrastEnforced = false
+                            it.isNavigationBarContrastEnforced = false
+                        }
+                        WindowCompat.setDecorFitsSystemWindows(it, false)
                         WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = lightBars
                         WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = lightBars
                     }
