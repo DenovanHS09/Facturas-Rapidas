@@ -20,6 +20,9 @@ internal fun nextInvoiceNumber(existingNumbers: List<String>): String {
 }
 
 /** Generates the next C3 number from the highest existing sequence, not row count. */
+internal fun nextOfferNumber(existingNumbers: List<String>): String =
+    if (existingNumbers.isEmpty()) "OF-000001" else nextInvoiceNumber(existingNumbers)
+
 internal fun nextC3Number(existingNumbers: List<String>): String {
     val highest = existingNumbers.mapNotNull { value ->
         Regex("^C3-(\\d+)$").matchEntire(value)?.groupValues?.get(1)?.toLongOrNull()
@@ -145,7 +148,7 @@ class DocumentRepository(private val db: AppDatabase) {
             )
         }
         val amounts = BillingRules.amounts(normalizedLines)
-        val number = if (isOffer) existingOffer?.number?.takeIf { draft.number.isBlank() } ?: draft.number.trim().ifBlank { nextInvoiceNumber(db.offerDao().allNumbers()) }
+        val number = if (isOffer) existingOffer?.number?.takeIf { draft.number.isBlank() } ?: draft.number.trim().ifBlank { nextOfferNumber(db.offerDao().allNumbers()) }
             else draft.number.trim().ifBlank { existingInvoice?.number ?: nextInvoiceNumber() }
         if (!isOffer) {
             val sameInvoice = db.invoiceDao().findByNumber(number)
@@ -240,7 +243,7 @@ class DocumentRepository(private val db: AppDatabase) {
         db.invoiceDao().insert(InvoiceEntity(
             id = id, number = number, clientId = offer.clientId, issueDate = issueDate, c3Id = offer.c3Id,
             subtotal = offer.subtotal, total = offer.total, surchargeTotal = offer.surchargeTotal,
-            notes = listOf(offer.notes.trim(), "Generada desde la oferta " + offer.number).filter { it.isNotBlank() }.joinToString("\\n"), paymentTerms = offer.paymentTerms,
+            notes = listOf(offer.notes.trim(), "Generada desde la oferta " + offer.number).filter { it.isNotBlank() }.joinToString("\n"), paymentTerms = offer.paymentTerms,
             paymentMethod = offer.paymentMethod, operation = offer.operation, contract = offer.contract,
             totalInWords = offer.totalInWords
         ))
