@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.core.view.WindowCompat
 import java.util.Calendar
@@ -38,6 +39,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -363,65 +366,89 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         shadowElevation = 6.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().height(64.dp).padding(5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        BoxWithConstraints(
+                            modifier = Modifier.fillMaxWidth().height(64.dp).padding(5.dp)
                         ) {
                             val destinations = listOf(
                                 Triple("Inicio", Icons.Default.Home, section == "Inicio"),
                                 Triple("Documentos", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
                                 Triple("Ajustes", Icons.Default.Settings, section == "Configuración")
                             )
-                            destinations.forEachIndexed { index, destination ->
-                                val active = destination.third
-                                val selectionScale by animateFloatAsState(
-                                    targetValue = if (active) 1f else 0.94f,
-                                    animationSpec = tween(durationMillis = 160),
-                                    label = "pill-selection-scale"
-                                )
-                                val labelAlpha by animateFloatAsState(
-                                    targetValue = if (active) 1f else 0f,
-                                    animationSpec = tween(durationMillis = 110),
-                                    label = "pill-label-alpha"
-                                )
-                                Box(
-                                    modifier = Modifier.weight(1f).height(52.dp)
-                                        .graphicsLayer {
-                                            scaleX = selectionScale
-                                            scaleY = selectionScale
-                                        }
-                                        .clip(RoundedCornerShape(26.dp))
-                                        .background(if (active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-                                        .clickable {
-                                            when (index) {
-                                                0 -> section = "Inicio"
-                                                1 -> section = "Facturas"
-                                                else -> section = "Configuración"
-                                            }
-                                        },
-                                    contentAlignment = androidx.compose.ui.Alignment.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
+                            val selectedIndex = destinations.indexOfFirst { it.third }.coerceAtLeast(0)
+                            val unitWidth = maxWidth / 2.99f
+                            val indicatorWidth = unitWidth * 1.55f
+                            val targetOffset = unitWidth * (selectedIndex * 0.72f)
+                            val animatedOffset by animateDpAsState(
+                                targetValue = targetOffset,
+                                animationSpec = tween(durationMillis = 260),
+                                label = "pill-indicator-position"
+                            )
+                            Box(
+                                Modifier.offset(x = animatedOffset).width(indicatorWidth).height(52.dp)
+                                    .clip(RoundedCornerShape(26.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                destinations.forEachIndexed { index, destination ->
+                                    val active = destination.third
+                                    Box(
+                                        modifier = Modifier.weight(1f).height(52.dp)
+                                            .clickable {
+                                                when (index) {
+                                                    0 -> section = "Inicio"
+                                                    1 -> section = "Facturas"
+                                                    else -> section = "Configuración"
+                                                }
+                                            },
+                                        contentAlignment = androidx.compose.ui.Alignment.Center
                                     ) {
-                                        Icon(
-                                            destination.second,
-                                            contentDescription = destination.first,
-                                            tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(23.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            destination.first,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            maxLines = 1,
-                                            modifier = Modifier.graphicsLayer { alpha = labelAlpha }
-                                        )
+                                        if (!active) {
+                                            Icon(
+                                                destination.second,
+                                                contentDescription = destination.first,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(23.dp)
+                                            )
+                                        }
                                     }
                                 }
+                            }
+                            val activeDestination = destinations[selectedIndex]
+                            val labelAlpha by animateFloatAsState(
+                                targetValue = 1f,
+                                animationSpec = tween(durationMillis = 180),
+                                label = "pill-active-label"
+                            )
+                            Row(
+                                modifier = Modifier.offset(x = animatedOffset).width(indicatorWidth).height(52.dp)
+                                    .clip(RoundedCornerShape(26.dp))
+                                    .clickable {
+                                        when (selectedIndex) {
+                                            0 -> section = "Inicio"
+                                            1 -> section = "Facturas"
+                                            else -> section = "Configuración"
+                                        }
+                                    },
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    activeDestination.second,
+                                    contentDescription = activeDestination.first,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(23.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    activeDestination.first,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    modifier = Modifier.graphicsLayer { alpha = labelAlpha }
+                                )
                             }
                         }
                     }
