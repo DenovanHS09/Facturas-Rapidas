@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.core.view.WindowCompat
 import java.util.Calendar
@@ -38,6 +39,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,6 +70,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -362,65 +366,89 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         shadowElevation = 6.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().height(64.dp).padding(5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        BoxWithConstraints(
+                            modifier = Modifier.fillMaxWidth().height(64.dp).padding(5.dp)
                         ) {
                             val destinations = listOf(
                                 Triple("Inicio", Icons.Default.Home, section == "Inicio"),
                                 Triple("Documentos", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
                                 Triple("Ajustes", Icons.Default.Settings, section == "Configuración")
                             )
-                            destinations.forEachIndexed { index, destination ->
-                                val active = destination.third
-                                val selectionScale by animateFloatAsState(
-                                    targetValue = if (active) 1f else 0.94f,
-                                    animationSpec = tween(durationMillis = 160),
-                                    label = "pill-selection-scale"
-                                )
-                                val labelAlpha by animateFloatAsState(
-                                    targetValue = if (active) 1f else 0f,
-                                    animationSpec = tween(durationMillis = 110),
-                                    label = "pill-label-alpha"
-                                )
-                                Box(
-                                    modifier = Modifier.weight(1f).height(52.dp)
-                                        .graphicsLayer {
-                                            scaleX = selectionScale
-                                            scaleY = selectionScale
-                                        }
-                                        .clip(RoundedCornerShape(26.dp))
-                                        .background(if (active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-                                        .clickable {
-                                            when (index) {
-                                                0 -> section = "Inicio"
-                                                1 -> section = "Facturas"
-                                                else -> section = "Configuración"
-                                            }
-                                        },
-                                    contentAlignment = androidx.compose.ui.Alignment.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
+                            val selectedIndex = destinations.indexOfFirst { it.third }.coerceAtLeast(0)
+                            val unitWidth = maxWidth / 2.99f
+                            val indicatorWidth = unitWidth * 1.55f
+                            val targetOffset = unitWidth * (selectedIndex * 0.72f)
+                            val animatedOffset by animateDpAsState(
+                                targetValue = targetOffset,
+                                animationSpec = tween(durationMillis = 260),
+                                label = "pill-indicator-position"
+                            )
+                            Box(
+                                Modifier.offset(x = animatedOffset).width(indicatorWidth).height(52.dp)
+                                    .clip(RoundedCornerShape(26.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                destinations.forEachIndexed { index, destination ->
+                                    val active = destination.third
+                                    Box(
+                                        modifier = Modifier.weight(1f).height(52.dp)
+                                            .clickable {
+                                                when (index) {
+                                                    0 -> section = "Inicio"
+                                                    1 -> section = "Facturas"
+                                                    else -> section = "Configuración"
+                                                }
+                                            },
+                                        contentAlignment = androidx.compose.ui.Alignment.Center
                                     ) {
-                                        Icon(
-                                            destination.second,
-                                            contentDescription = destination.first,
-                                            tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(23.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            destination.first,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            maxLines = 1,
-                                            modifier = Modifier.graphicsLayer { alpha = labelAlpha }
-                                        )
+                                        if (!active) {
+                                            Icon(
+                                                destination.second,
+                                                contentDescription = destination.first,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(23.dp)
+                                            )
+                                        }
                                     }
                                 }
+                            }
+                            val activeDestination = destinations[selectedIndex]
+                            val labelAlpha by animateFloatAsState(
+                                targetValue = 1f,
+                                animationSpec = tween(durationMillis = 180),
+                                label = "pill-active-label"
+                            )
+                            Row(
+                                modifier = Modifier.offset(x = animatedOffset).width(indicatorWidth).height(52.dp)
+                                    .clip(RoundedCornerShape(26.dp))
+                                    .clickable {
+                                        when (selectedIndex) {
+                                            0 -> section = "Inicio"
+                                            1 -> section = "Facturas"
+                                            else -> section = "Configuración"
+                                        }
+                                    },
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    activeDestination.second,
+                                    contentDescription = activeDestination.first,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(23.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    activeDestination.first,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    modifier = Modifier.graphicsLayer { alpha = labelAlpha }
+                                )
                             }
                         }
                     }
@@ -850,7 +878,7 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
                 }
             }
         }
-        item { Spacer(Modifier.height(8.dp)) }
+        item { Spacer(Modifier.height(104.dp)) }
     }
 }
 
@@ -1432,62 +1460,78 @@ private fun DocumentDetailDialog(
     val number = invoice?.number ?: offer?.number.orEmpty()
     val clientId = invoice?.clientId ?: offer?.clientId
     val total = invoice?.total ?: offer?.total.orEmpty()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(number) },
-        text = {
+    val canEdit = (offer?.status ?: invoice?.status) == "BORRADOR"
+    val canConvert = offer != null && offer.convertedInvoiceId == null
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
+                .heightIn(min = 300.dp, max = screenHeight * 0.86f),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp
+        ) {
             Column(
-                Modifier.fillMaxWidth()
-                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.42f).coerceAtLeast(180f).dp)
-                    .verticalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
-                Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
-                Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
-                if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}")
-                if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}")
-                Text("Conceptos", style = MaterialTheme.typography.titleMedium)
-                details.lines.forEach { line ->
-                    Column {
-                        Text(line.description, style = MaterialTheme.typography.bodyMedium)
-                        Text("${line.productCode} · ${line.quantity} ${line.unit} × ${line.unitPrice}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Recargo: ${line.surchargePercent}% (${line.surchargeAmount}) · Total línea: ${(line.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO).add(line.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)}")
-                        if (line.warehouse.isNotBlank()) Text("Bodega: ${line.warehouse}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(number, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text("Cerrar") }
+                }
+                Column(
+                    Modifier.fillMaxWidth().weight(1f, fill = true).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
+                    Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
+                    Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
+                    if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}")
+                    if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}")
+                    Text("Conceptos", style = MaterialTheme.typography.titleMedium)
+                    details.lines.forEach { line ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(line.description, style = MaterialTheme.typography.bodyMedium)
+                            Text("${line.productCode} · ${line.quantity} ${line.unit} × ${line.unitPrice}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Recargo: ${line.surchargePercent}% (${line.surchargeAmount}) · Total línea: ${(line.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO).add(line.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)}")
+                            if (line.warehouse.isNotBlank()) Text("Bodega: ${line.warehouse}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Text("TOTAL: $total", style = MaterialTheme.typography.titleLarge)
+                    val notes = invoice?.notes ?: offer?.notes.orEmpty()
+                    val terms = invoice?.paymentTerms ?: offer?.paymentTerms.orEmpty()
+                    if (terms.isNotBlank()) Text("Condiciones: $terms")
+                    if (notes.isNotBlank()) Text("Observaciones: $notes")
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { onPdfAction("preview") }, modifier = Modifier.weight(1f)) { Text("Vista previa", maxLines = 1) }
+                    TextButton(onClick = { onPdfAction("share") }, modifier = Modifier.weight(1f)) { Text("Compartir", maxLines = 1) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { onPdfAction("print") }, modifier = Modifier.weight(1f)) { Text("Imprimir", maxLines = 1) }
+                    TextButton(onClick = onDuplicate, modifier = Modifier.weight(1f)) { Text("Duplicar", maxLines = 1) }
+                }
+                if (canConvert || canEdit) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (canConvert) TextButton(onClick = onConvert, modifier = Modifier.weight(1f)) { Text("Convertir a factura", maxLines = 1) }
+                        if (canEdit) TextButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Editar", maxLines = 1) }
                     }
                 }
-                Text("TOTAL: $total", style = MaterialTheme.typography.titleLarge)
-                val notes = invoice?.notes ?: offer?.notes.orEmpty()
-                val terms = invoice?.paymentTerms ?: offer?.paymentTerms.orEmpty()
-                if (terms.isNotBlank()) Text("Condiciones: $terms")
-                if (notes.isNotBlank()) Text("Observaciones: $notes")
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
-        dismissButton = {
-            Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = { onPdfAction("preview") }) { Text("Vista previa PDF", maxLines = 1) }
-                    TextButton(onClick = { onPdfAction("share") }) { Text("Compartir", maxLines = 1) }
-                    TextButton(onClick = { onPdfAction("print") }) { Text("Imprimir", maxLines = 1) }
-                }
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onDuplicate) { Text("Duplicar", maxLines = 1) }
-                    if (offer?.convertedInvoiceId == null && offer != null) TextButton(onClick = onConvert) { Text("Convertir a factura", maxLines = 1) }
-                    if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onEdit) { Text("Editar", maxLines = 1) }
-                    if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onDelete) { Text("Eliminar", maxLines = 1) }
+                if (canEdit) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onDelete) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+                    }
                 }
             }
         }
-    )
+    }
 }
-
 
 @Composable
 private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>, onSave: (ClientEntity) -> Unit, onDelete: (ClientEntity) -> Unit) {
