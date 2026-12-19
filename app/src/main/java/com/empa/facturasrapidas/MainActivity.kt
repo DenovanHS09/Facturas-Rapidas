@@ -67,7 +67,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
@@ -850,7 +850,7 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
                 }
             }
         }
-        item { Spacer(Modifier.height(8.dp)) }
+        item { Spacer(Modifier.height(104.dp)) }
     }
 }
 
@@ -1432,62 +1432,78 @@ private fun DocumentDetailDialog(
     val number = invoice?.number ?: offer?.number.orEmpty()
     val clientId = invoice?.clientId ?: offer?.clientId
     val total = invoice?.total ?: offer?.total.orEmpty()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(number) },
-        text = {
+    val canEdit = (offer?.status ?: invoice?.status) == "BORRADOR"
+    val canConvert = offer != null && offer.convertedInvoiceId == null
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
+                .heightIn(min = 300.dp, max = screenHeight * 0.86f),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp
+        ) {
             Column(
-                Modifier.fillMaxWidth()
-                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.42f).coerceAtLeast(180f).dp)
-                    .verticalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
-                Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
-                Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
-                if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}")
-                if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}")
-                Text("Conceptos", style = MaterialTheme.typography.titleMedium)
-                details.lines.forEach { line ->
-                    Column {
-                        Text(line.description, style = MaterialTheme.typography.bodyMedium)
-                        Text("${line.productCode} · ${line.quantity} ${line.unit} × ${line.unitPrice}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Recargo: ${line.surchargePercent}% (${line.surchargeAmount}) · Total línea: ${(line.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO).add(line.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)}")
-                        if (line.warehouse.isNotBlank()) Text("Bodega: ${line.warehouse}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(number, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text("Cerrar") }
+                }
+                Column(
+                    Modifier.fillMaxWidth().weight(1f, fill = true).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
+                    Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
+                    Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
+                    if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}")
+                    if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}")
+                    Text("Conceptos", style = MaterialTheme.typography.titleMedium)
+                    details.lines.forEach { line ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(line.description, style = MaterialTheme.typography.bodyMedium)
+                            Text("${line.productCode} · ${line.quantity} ${line.unit} × ${line.unitPrice}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Recargo: ${line.surchargePercent}% (${line.surchargeAmount}) · Total línea: ${(line.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO).add(line.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)}")
+                            if (line.warehouse.isNotBlank()) Text("Bodega: ${line.warehouse}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Text("TOTAL: $total", style = MaterialTheme.typography.titleLarge)
+                    val notes = invoice?.notes ?: offer?.notes.orEmpty()
+                    val terms = invoice?.paymentTerms ?: offer?.paymentTerms.orEmpty()
+                    if (terms.isNotBlank()) Text("Condiciones: $terms")
+                    if (notes.isNotBlank()) Text("Observaciones: $notes")
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { onPdfAction("preview") }, modifier = Modifier.weight(1f)) { Text("Vista previa", maxLines = 1) }
+                    TextButton(onClick = { onPdfAction("share") }, modifier = Modifier.weight(1f)) { Text("Compartir", maxLines = 1) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { onPdfAction("print") }, modifier = Modifier.weight(1f)) { Text("Imprimir", maxLines = 1) }
+                    TextButton(onClick = onDuplicate, modifier = Modifier.weight(1f)) { Text("Duplicar", maxLines = 1) }
+                }
+                if (canConvert || canEdit) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (canConvert) TextButton(onClick = onConvert, modifier = Modifier.weight(1f)) { Text("Convertir a factura", maxLines = 1) }
+                        if (canEdit) TextButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Editar", maxLines = 1) }
                     }
                 }
-                Text("TOTAL: $total", style = MaterialTheme.typography.titleLarge)
-                val notes = invoice?.notes ?: offer?.notes.orEmpty()
-                val terms = invoice?.paymentTerms ?: offer?.paymentTerms.orEmpty()
-                if (terms.isNotBlank()) Text("Condiciones: $terms")
-                if (notes.isNotBlank()) Text("Observaciones: $notes")
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
-        dismissButton = {
-            Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = { onPdfAction("preview") }) { Text("Vista previa PDF", maxLines = 1) }
-                    TextButton(onClick = { onPdfAction("share") }) { Text("Compartir", maxLines = 1) }
-                    TextButton(onClick = { onPdfAction("print") }) { Text("Imprimir", maxLines = 1) }
-                }
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onDuplicate) { Text("Duplicar", maxLines = 1) }
-                    if (offer?.convertedInvoiceId == null && offer != null) TextButton(onClick = onConvert) { Text("Convertir a factura", maxLines = 1) }
-                    if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onEdit) { Text("Editar", maxLines = 1) }
-                    if ((offer?.status ?: invoice?.status) == "BORRADOR") TextButton(onClick = onDelete) { Text("Eliminar", maxLines = 1) }
+                if (canEdit) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onDelete) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+                    }
                 }
             }
         }
-    )
+    }
 }
-
 
 @Composable
 private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>, onSave: (ClientEntity) -> Unit, onDelete: (ClientEntity) -> Unit) {
