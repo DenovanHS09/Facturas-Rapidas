@@ -144,12 +144,16 @@ class DocumentRepository(private val db: AppDatabase) {
             )
         }
         val amounts = BillingRules.amounts(normalizedLines)
-        val number = if (isOffer) existingOffer?.number ?: ("OF-" + (db.offerDao().count() + 1).toString().padStart(6, '0'))
+        val number = if (isOffer) existingOffer?.number?.takeIf { draft.number.isBlank() } ?: draft.number.trim().ifBlank { nextInvoiceNumber(db.offerDao().allNumbers()) }
             else draft.number.trim().ifBlank { existingInvoice?.number ?: nextInvoiceNumber() }
         if (!isOffer) {
             val sameInvoice = db.invoiceDao().findByNumber(number)
             require(sameInvoice == null || sameInvoice.id == id) { "Ya existe una factura con ese número." }
             require(db.offerDao().findByNumber(number) == null) { "El número ya está utilizado por una oferta." }
+        } else {
+            val sameOffer = db.offerDao().findByNumber(number)
+            require(sameOffer == null || sameOffer.id == id) { "Ya existe una oferta con ese número." }
+            require(db.invoiceDao().findByNumber(number) == null) { "El número ya está utilizado por una factura." }
         }
 
         if (isOffer) {
@@ -223,14 +227,17 @@ class DocumentRepository(private val db: AppDatabase) {
         return saveDocument(isOffer, null, draft, roundToTwoDecimals)
     }
 
-    suspend fun convertOffer(offerId: String): String = db.withTransaction {
+    suspend fun convertOffer(offerId: String, invoiceNumber: String, issueDate: String): String = db.withTransaction {
         val offer = db.offerDao().findById(offerId) ?: throw IllegalArgumentException("La oferta no existe")
         require(offer.convertedInvoiceId == null) { "La oferta ya fue convertida" }
+        require(issueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Fecha de factura no válida." }
+        val number = invoiceNumber.trim().ifBlank { nextInvoiceNumber() }
+        require(db.invoiceDao().findByNumber(number) == null) { "Ya existe una factura con ese número." }
+        require(db.offerDao().findByNumber(number) == null) { "El número ya está utilizado por una oferta." }
         val id = UUID.randomUUID().toString()
-        val number = nextInvoiceNumber()
         val lines = db.documentLineDao().getForDocument(offerId, "OFERTA")
         db.invoiceDao().insert(InvoiceEntity(
-            id = id, number = number, clientId = offer.clientId, issueDate = offer.c3Id?.let { db.c3BatchDao().findById(it)?.issueDate } ?: currentDate(), c3Id = offer.c3Id,
+            id = id, number = number, clientId = offer.clientId, issueDate = issueDate, c3Id = offer.c3Id,
             subtotal = offer.subtotal, total = offer.total, surchargeTotal = offer.surchargeTotal,
             notes = "Generada desde la oferta " + offer.number, paymentTerms = offer.paymentTerms,
             paymentMethod = offer.paymentMethod, operation = offer.operation, contract = offer.contract,
@@ -242,4 +249,5 @@ class DocumentRepository(private val db: AppDatabase) {
         check(db.offerDao().markConverted(offerId, id) == 1) { "No se pudo convertir la oferta" }
         id
     }
+}
 }
