@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -1017,34 +1019,82 @@ private fun BillingSettingsScreen(
 private fun PdfImageLayoutSettingsCard() {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("pdf_layout_preferences", android.content.Context.MODE_PRIVATE) }
-    val defaults = remember {
-        mapOf(
-            "signature_x" to 45, "signature_y" to 735, "signature_width" to 110, "signature_height" to 45,
-            "stamp_x" to 170, "stamp_y" to 720, "stamp_width" to 75, "stamp_height" to 75
-        )
+    val defaults = remember { mapOf("signature_x" to 45, "signature_y" to 735, "signature_width" to 110, "signature_height" to 45, "stamp_x" to 170, "stamp_y" to 720, "stamp_width" to 75, "stamp_height" to 75) }
+    val values = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>().apply { defaults.forEach { (key, value) -> put(key, preferences.getInt(key, value)) } } }
+    var selected by remember { mutableStateOf("signature") }
+    var resizing by remember { mutableStateOf(false) }
+    fun save(key: String, value: Int) {
+        val safe = value.coerceIn(0, if (key.endsWith("_width")) 595 else if (key.endsWith("_height")) 842 else if (key.endsWith("_x")) 595 else 842)
+        values[key] = safe
+        preferences.edit().putInt(key, safe).apply()
     }
-    val values = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>().apply {
-        defaults.forEach { (key, value) -> put(key, preferences.getInt(key, value)) }
-    } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Posición de firma y cuño", style = MaterialTheme.typography.titleLarge)
-        Text("Ajusta las coordenadas y dimensiones en puntos PDF. El origen (0, 0) está en la esquina superior izquierda.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Ubicación y tamaño de firma y cuño", style = MaterialTheme.typography.titleLarge)
+        Text("Arrastra cada elemento para moverlo. Usa el pequeño tirador de su esquina inferior derecha para cambiar el tamaño. Los campos numéricos permiten un ajuste preciso.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Vista previa de la página", style = MaterialTheme.typography.titleMedium)
-                Canvas(Modifier.fillMaxWidth().height(190.dp)) {
-                    val sx = size.width / 595f
-                    val sy = size.height / 842f
-                    drawRect(Color.White)
-                    drawRect(Color(0xFFB8B8B8), topLeft = androidx.compose.ui.geometry.Offset(20f*sx, 25f*sy), size = androidx.compose.ui.geometry.Size(555f*sx, 55f*sy))
-                    drawRect(Color(0xFFE5E5E5), topLeft = androidx.compose.ui.geometry.Offset(20f*sx, 110f*sy), size = androidx.compose.ui.geometry.Size(555f*sx, 390f*sy))
-                    drawRect(Color(0xFF6750A4), topLeft = androidx.compose.ui.geometry.Offset((values["signature_x"] ?: 45)*sx, (values["signature_y"] ?: 735)*sy),
-                        size = androidx.compose.ui.geometry.Size((values["signature_width"] ?: 110)*sx, (values["signature_height"] ?: 45)*sy))
-                    drawRect(Color(0xFFB58B38), topLeft = androidx.compose.ui.geometry.Offset((values["stamp_x"] ?: 170)*sx, (values["stamp_y"] ?: 720)*sy),
-                        size = androidx.compose.ui.geometry.Size((values["stamp_width"] ?: 75)*sx, (values["stamp_height"] ?: 75)*sy))
+                Text("Factura / oferta de ejemplo", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = selected == "signature", onClick = { selected = "signature" }, label = { Text("Firma") })
+                    FilterChip(selected = selected == "stamp", onClick = { selected = "stamp" }, label = { Text("Cuño") })
                 }
-                Text("Morado: firma · Dorado: cuño", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Canvas(Modifier.fillMaxWidth().height(330.dp).pointerInput(Unit) {
+                    androidx.compose.foundation.gestures.detectDragGestures(
+                        onDragStart = { point ->
+                            val sx = size.width / 595f; val sy = size.height / 842f
+                            fun hit(prefix: String): Boolean {
+                                val x = (values["${prefix}_x"] ?: defaults.getValue("${prefix}_x")) * sx
+                                val y = (values["${prefix}_y"] ?: defaults.getValue("${prefix}_y")) * sy
+                                val w = (values["${prefix}_width"] ?: defaults.getValue("${prefix}_width")) * sx
+                                val h = (values["${prefix}_height"] ?: defaults.getValue("${prefix}_height")) * sy
+                                return point.x in x..(x + w) && point.y in y..(y + h)
+                            }
+                            selected = when { hit("stamp") -> "stamp"; hit("signature") -> "signature"; else -> selected }
+                            val x = (values["${selected}_x"] ?: defaults.getValue("${selected}_x")) * sx
+                            val y = (values["${selected}_y"] ?: defaults.getValue("${selected}_y")) * sy
+                            val w = (values["${selected}_width"] ?: defaults.getValue("${selected}_width")) * sx
+                            val h = (values["${selected}_height"] ?: defaults.getValue("${selected}_height")) * sy
+                            resizing = point.x >= x + w - 24f && point.y >= y + h - 24f
+                        },
+                        onDrag = { change, drag ->
+                            change.consume()
+                            val sx = size.width / 595f; val sy = size.height / 842f
+                            val xKey = "${selected}_x"; val yKey = "${selected}_y"
+                            val wKey = "${selected}_width"; val hKey = "${selected}_height"
+                            val x = values[xKey] ?: defaults.getValue(xKey); val y = values[yKey] ?: defaults.getValue(yKey)
+                            val w = values[wKey] ?: defaults.getValue(wKey); val h = values[hKey] ?: defaults.getValue(hKey)
+                            if (resizing) {
+                                save(wKey, (w + (drag.x / sx).toInt()).coerceIn(20, (595 - x).coerceAtLeast(20)))
+                                save(hKey, (h + (drag.y / sy).toInt()).coerceIn(20, (842 - y).coerceAtLeast(20)))
+                            } else {
+                                save(xKey, (x + (drag.x / sx).toInt()).coerceIn(0, (595 - w).coerceAtLeast(0)))
+                                save(yKey, (y + (drag.y / sy).toInt()).coerceIn(0, (842 - h).coerceAtLeast(0)))
+                            }
+                        }
+                    )
+                }) {
+                    val sx = size.width / 595f; val sy = size.height / 842f
+                    drawRect(Color.White)
+                    drawRect(Color(0xFFDDDDDD), androidx.compose.ui.geometry.Offset(0f, 0f), size, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                    drawRect(Color(0xFFE9E9E9), androidx.compose.ui.geometry.Offset(22f*sx, 22f*sy), androidx.compose.ui.geometry.Size(551f*sx, 78f*sy))
+                    drawRect(Color(0xFF777777), androidx.compose.ui.geometry.Offset(30f*sx, 43f*sy), androidx.compose.ui.geometry.Size(190f*sx, 5f*sy))
+                    drawRect(Color(0xFFAAAAAA), androidx.compose.ui.geometry.Offset(30f*sx, 62f*sy), androidx.compose.ui.geometry.Size(260f*sx, 4f*sy))
+                    drawRect(Color(0xFFBBBBBB), androidx.compose.ui.geometry.Offset(30f*sx, 122f*sy), androidx.compose.ui.geometry.Size(280f*sx, 5f*sy))
+                    drawRect(Color(0xFFDDDDDD), androidx.compose.ui.geometry.Offset(30f*sx, 155f*sy), androidx.compose.ui.geometry.Size(535f*sx, 3f*sy))
+                    repeat(6) { i -> drawRect(Color(0xFFE5E5E5), androidx.compose.ui.geometry.Offset(30f*sx, (180f + i*35f)*sy), androidx.compose.ui.geometry.Size(535f*sx, 2f*sy)) }
+                    drawRect(Color(0xFF888888), androidx.compose.ui.geometry.Offset(350f*sx, 410f*sy), androidx.compose.ui.geometry.Size(215f*sx, 5f*sy))
+                    drawRect(Color(0xFFBBBBBB), androidx.compose.ui.geometry.Offset(30f*sx, 485f*sy), androidx.compose.ui.geometry.Size(360f*sx, 4f*sy))
+                    listOf("signature" to Color(0xFF6750A4), "stamp" to Color(0xFFB58B38)).forEach { (prefix, color) ->
+                        val x = (values["${prefix}_x"] ?: defaults.getValue("${prefix}_x")) * sx
+                        val y = (values["${prefix}_y"] ?: defaults.getValue("${prefix}_y")) * sy
+                        val w = (values["${prefix}_width"] ?: defaults.getValue("${prefix}_width")) * sx
+                        val h = (values["${prefix}_height"] ?: defaults.getValue("${prefix}_height")) * sy
+                        drawRect(color.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(w, h))
+                        drawRect(if (selected == prefix) color else color.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(w, h), style = androidx.compose.ui.graphics.drawscope.Stroke(if (selected == prefix) 2.dp.toPx() else 1.dp.toPx()))
+                        drawCircle(color, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x + w, y + h))
+                    }
+                }
+                Text("Morado: firma · Dorado: cuño · Toca o arrastra para seleccionar.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         listOf("signature" to "Firma", "stamp" to "Cuño").forEach { (prefix, title) ->
@@ -1054,40 +1104,17 @@ private fun PdfImageLayoutSettingsCard() {
                     listOf("x" to "Horizontal", "y" to "Vertical", "width" to "Ancho", "height" to "Alto").chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { (field, label) ->
-                                val key = "${prefix}_${field}"
-                                val value = values[key] ?: defaults.getValue(key)
-                                OutlinedTextField(
-                                    value = value.toString(),
-                                    onValueChange = { raw ->
-                                        val next = raw.filter { it.isDigit() }.take(4).toIntOrNull()
-                                        if (next != null) {
-                                            val max = if (field == "width") 595 else if (field == "height") 842 else 2000
-                                            val safe = next.coerceIn(1, max)
-                                            values[key] = safe
-                                            preferences.edit().putInt(key, safe).apply()
-                                        } else if (raw.isEmpty()) {
-                                            values[key] = 1
-                                            preferences.edit().putInt(key, 1).apply()
-                                        }
-                                    },
-                                    label = { Text(label) }, modifier = Modifier.weight(1f), singleLine = true
-                                )
+                                val key = "${prefix}_${field}"; val value = values[key] ?: defaults.getValue(key)
+                                OutlinedTextField(value = value.toString(), onValueChange = { raw -> raw.filter { it.isDigit() }.take(4).toIntOrNull()?.let { save(key, it) } }, label = { Text(label) }, modifier = Modifier.weight(1f), singleLine = true)
                             }
                         }
                     }
                 }
             }
         }
-        OutlinedButton(onClick = {
-            values.clear()
-            values.putAll(defaults)
-            val editor = preferences.edit()
-            defaults.forEach { (key, value) -> editor.putInt(key, value) }
-            editor.apply()
-        }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar posiciones predeterminadas") }
+        OutlinedButton(onClick = { values.clear(); values.putAll(defaults); val editor = preferences.edit(); defaults.forEach { (key, value) -> editor.putInt(key, value) }; editor.apply() }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar posiciones predeterminadas") }
     }
 }
-
 internal fun parseDocumentDate(value: String, pattern: String): String? {
     if (value.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return runCatching { java.time.LocalDate.parse(value).toString() }.getOrNull()
     return runCatching {
