@@ -24,6 +24,12 @@ class DocumentNumberTest {
         assertEquals("FAC-000035", com.empa.facturasrapidas.data.local.nextInvoiceNumber(listOf("FAC-000034")))
     }
 
+    @Test fun offerNumberHasItsOwnPrefixAndIndependentSequence() {
+        assertEquals("OF-000001", com.empa.facturasrapidas.data.local.nextOfferNumber(emptyList()))
+        assertEquals("OF-000003", com.empa.facturasrapidas.data.local.nextOfferNumber(listOf("OF-000001", "OF-000002")))
+        assertEquals("OF-000002", com.empa.facturasrapidas.data.local.nextOfferNumber(listOf("OF-000001")))
+    }
+
     @Test fun c3NumberStartsAtOneAndIncrements() {
         assertEquals("C3-000001", com.empa.facturasrapidas.data.local.nextC3Number(emptyList()))
         assertEquals("C3-000002", com.empa.facturasrapidas.data.local.nextC3Number(listOf("C3-000001")))

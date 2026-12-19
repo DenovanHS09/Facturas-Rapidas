@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT * FROM offers ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<OfferEntity>>
  @Query("SELECT * FROM offers WHERE id = :id LIMIT 1") suspend fun findById(id: String): OfferEntity?
  @Query("SELECT COUNT(*) FROM offers") suspend fun count(): Int
+ @Query("SELECT number FROM offers") suspend fun allNumbers(): List<String>
  @Query("SELECT * FROM offers WHERE c3Id = :c3Id ORDER BY number") fun observeForC3(c3Id: String): Flow<List<OfferEntity>>
  @Query("SELECT * FROM offers WHERE c3Id = :c3Id") suspend fun findForC3(c3Id: String): List<OfferEntity>
  @Query("SELECT * FROM offers WHERE number = :number LIMIT 1") suspend fun findByNumber(number: String): OfferEntity?

@@ -15,6 +15,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.LocalContext
+import java.util.Calendar
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -41,6 +45,25 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
+
+
+@Composable
+private fun C3DateInput(value: String, dateFormat: String, label: String, onChange: (String) -> Unit) {
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(value, onChange, label = { Text("$label ($dateFormat)") }, modifier = Modifier.weight(1f), singleLine = true)
+        IconButton(onClick = {
+            val initial = parseDocumentDate(value, dateFormat)?.let {
+                runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(it) }.getOrNull()
+            } ?: Date()
+            val calendar = Calendar.getInstance().apply { time = initial }
+            android.app.DatePickerDialog(context, { _, year, month, day ->
+                val chosen = Calendar.getInstance().apply { set(year, month, day) }.time
+                onChange(SimpleDateFormat(dateFormat, Locale("es")).format(chosen))
+            }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show()
+        }) { Icon(Icons.Default.Event, contentDescription = "Elegir fecha") }
+    }
+}
 
 @Composable
 internal fun C3ListScreen(
@@ -151,16 +174,31 @@ internal fun C3ListScreen(
             }
             TextButton(onClick = { showDateFilter = !showDateFilter }) { Text(if (showDateFilter) "Ocultar fecha exacta" else "Filtrar por fecha exacta") }
             if (showDateFilter) {
-                OutlinedTextField(
-                    value = dateFilter,
-                    onValueChange = { dateFilter = it },
-                    label = { Text("Fecha exacta · $dateFormat") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    trailingIcon = {
-                        if (dateFilter.isNotBlank()) TextButton(onClick = { dateFilter = "" }) { Text("Borrar") }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        OutlinedTextField(
+                            value = dateFilter,
+                            onValueChange = { dateFilter = it },
+                            label = { Text("Fecha exacta · $dateFormat") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            trailingIcon = {
+                                if (dateFilter.isNotBlank()) TextButton(onClick = { dateFilter = "" }) { Text("Borrar") }
+                            }
+                        )
                     }
-                )
+                    val context = LocalContext.current
+                    IconButton(onClick = {
+                        val initial = parseDocumentDate(dateFilter, dateFormat)?.let {
+                            runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(it) }.getOrNull()
+                        } ?: Date()
+                        val calendar = Calendar.getInstance().apply { time = initial }
+                        android.app.DatePickerDialog(context, { _, year, month, day ->
+                            val chosen = Calendar.getInstance().apply { set(year, month, day) }.time
+                            dateFilter = SimpleDateFormat(dateFormat, Locale("es")).format(chosen)
+                        }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show()
+                    }) { Icon(Icons.Default.Event, contentDescription = "Elegir fecha del filtro") }
+                }
                 if (dateFilter.isNotBlank() && parseDocumentDate(dateFilter.trim(), dateFormat) == null) {
                     Text("Usa el formato $dateFormat.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                 }
@@ -267,7 +305,7 @@ internal fun C3ListScreen(
                         }
                     }
                     OutlinedTextField(name, { name = it }, label = { Text("Nombre del C3 (opcional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(date, { date = it }, label = { Text("Fecha ($dateFormat)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    C3DateInput(date, dateFormat, "Fecha") { date = it }
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },

@@ -10,13 +10,21 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.core.view.WindowCompat
+import java.util.Calendar
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -127,6 +135,24 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(preferences.getString("theme_mode", "adaptivo") ?: "adaptivo")
             }
             FacturasRapidasTheme(themeMode = themeMode) {
+                val view = LocalView.current
+                val systemDarkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+                SideEffect {
+                    val window = (view.context as? android.app.Activity)?.window
+                    window?.let {
+                        val lightBars = themeMode == "claro" ||
+                            (themeMode == "adaptivo" && !systemDarkTheme)
+                        it.statusBarColor = android.graphics.Color.TRANSPARENT
+                        it.navigationBarColor = android.graphics.Color.TRANSPARENT
+                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                            it.isStatusBarContrastEnforced = false
+                            it.isNavigationBarContrastEnforced = false
+                        }
+                        WindowCompat.setDecorFitsSystemWindows(it, false)
+                        WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = lightBars
+                        WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = lightBars
+                    }
+                }
                 FacturasRapidasApp(database, themeMode, onThemeModeChange = {
                     themeMode = it
                     preferences.edit().putString("theme_mode", it).apply()
@@ -235,6 +261,9 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     var editorC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
     var showNewInvoiceChoice by remember { mutableStateOf(false) }
     var newInvoiceChoice by remember { mutableStateOf("factura") }
+    var convertingOffer by remember { mutableStateOf<DocumentDetails?>(null) }
+    var conversionNumber by remember { mutableStateOf("") }
+    var conversionDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())) }
     var editingC3Batch by remember { mutableStateOf<C3BatchEntity?>(null) }
 
     fun openDetails(id: String, isOffer: Boolean) {
@@ -340,8 +369,13 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             )
                             destinations.forEachIndexed { index, destination ->
                                 val active = destination.third
+                                val animatedWeight by animateFloatAsState(
+                                    targetValue = if (active) 1.55f else 0.72f,
+                                    animationSpec = tween(durationMillis = 260),
+                                    label = "pill-destination-width"
+                                )
                                 Box(
-                                    modifier = Modifier.weight(if (active) 1.55f else 0.72f).height(52.dp)
+                                    modifier = Modifier.weight(animatedWeight).height(52.dp)
                                         .clip(RoundedCornerShape(26.dp))
                                         .background(if (active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
                                         .clickable {
@@ -558,7 +592,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             }
                         }
                     }
-                    OutlinedTextField(issueDate, { issueDate = it; validation = null }, label = { Text("Fecha operativa · $dateFormat") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    DateInputField(issueDate, dateFormat, "Fecha operativa") { issueDate = it; validation = null }
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
@@ -623,13 +657,13 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
             onDuplicate = { duplicateDocument(document.id, document.type == "OFERTA") },
             onConvert = {
                 scope.launch {
-                    runCatching { repository.convertOffer(document.id) }
-                        .onSuccess { invoiceId ->
-                            details = null
-                            section = "Facturas"
-                            openDetails(invoiceId, false)
+                    runCatching { repository.nextInvoiceNumberPreview() }
+                        .onSuccess { suggested ->
+                            conversionNumber = suggested
+                            conversionDate = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+                            convertingOffer = document
                         }
-                        .onFailure { error = it.message ?: "No se pudo convertir la oferta" }
+                        .onFailure { error = it.message ?: "No se pudo proponer el número de factura." }
                 }
             },
             onPdfAction = { action ->
@@ -648,6 +682,40 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     }.onFailure { error = it.message ?: "No se pudo generar el PDF" }
                 }
             }
+        )
+    }
+
+    convertingOffer?.let { offerDetails ->
+        var displayedDate by remember(offerDetails.id, dateFormat) {
+            mutableStateOf(formatDocumentDate(conversionDate, dateFormat))
+        }
+        AlertDialog(
+            onDismissRequest = { convertingOffer = null },
+            title = { Text("Convertir a factura") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("La oferta original se conservará. Revisa los datos de la nueva factura.")
+                    OutlinedTextField(conversionNumber, { conversionNumber = it }, label = { Text("Número de factura") }, supportingText = { Text("Número recomendado; puedes modificarlo.") }, singleLine = true)
+                    DateInputField(displayedDate, dateFormat, "Fecha de emisión") { displayedDate = it }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val rawDate = parseDocumentDate(displayedDate, dateFormat)
+                    if (rawDate == null) error = "La fecha de conversión no es válida."
+                    else scope.launch {
+                        runCatching { repository.convertOffer(offerDetails.id, conversionNumber, rawDate) }
+                            .onSuccess { invoiceId ->
+                                convertingOffer = null
+                                details = null
+                                section = "Facturas"
+                                openDetails(invoiceId, false)
+                            }
+                            .onFailure { error = it.message ?: "No se pudo convertir la oferta." }
+                    }
+                }) { Text("Convertir") }
+            },
+            dismissButton = { TextButton(onClick = { convertingOffer = null }) { Text("Cancelar") } }
         )
     }
 
@@ -927,6 +995,82 @@ private fun BillingSettingsScreen(
                 ) { onChange(true) }
             }
         }
+        PdfImageLayoutSettingsCard()
+    }
+}
+
+@Composable
+private fun PdfImageLayoutSettingsCard() {
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("pdf_layout_preferences", android.content.Context.MODE_PRIVATE) }
+    val defaults = remember {
+        mapOf(
+            "signature_x" to 45, "signature_y" to 735, "signature_width" to 110, "signature_height" to 45,
+            "stamp_x" to 170, "stamp_y" to 720, "stamp_width" to 75, "stamp_height" to 75
+        )
+    }
+    val values = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>().apply {
+        defaults.forEach { (key, value) -> put(key, preferences.getInt(key, value)) }
+    } }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Posición de firma y cuño", style = MaterialTheme.typography.titleLarge)
+        Text("Ajusta las coordenadas y dimensiones en puntos PDF. El origen (0, 0) está en la esquina superior izquierda.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Vista previa de la página", style = MaterialTheme.typography.titleMedium)
+                Canvas(Modifier.fillMaxWidth().height(190.dp)) {
+                    val sx = size.width / 595f
+                    val sy = size.height / 842f
+                    drawRect(Color.White)
+                    drawRect(Color(0xFFB8B8B8), topLeft = androidx.compose.ui.geometry.Offset(20f*sx, 25f*sy), size = androidx.compose.ui.geometry.Size(555f*sx, 55f*sy))
+                    drawRect(Color(0xFFE5E5E5), topLeft = androidx.compose.ui.geometry.Offset(20f*sx, 110f*sy), size = androidx.compose.ui.geometry.Size(555f*sx, 390f*sy))
+                    drawRect(Color(0xFF6750A4), topLeft = androidx.compose.ui.geometry.Offset((values["signature_x"] ?: 45)*sx, (values["signature_y"] ?: 735)*sy),
+                        size = androidx.compose.ui.geometry.Size((values["signature_width"] ?: 110)*sx, (values["signature_height"] ?: 45)*sy))
+                    drawRect(Color(0xFFB58B38), topLeft = androidx.compose.ui.geometry.Offset((values["stamp_x"] ?: 170)*sx, (values["stamp_y"] ?: 720)*sy),
+                        size = androidx.compose.ui.geometry.Size((values["stamp_width"] ?: 75)*sx, (values["stamp_height"] ?: 75)*sy))
+                }
+                Text("Morado: firma · Dorado: cuño", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        listOf("signature" to "Firma", "stamp" to "Cuño").forEach { (prefix, title) ->
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    listOf("x" to "Horizontal", "y" to "Vertical", "width" to "Ancho", "height" to "Alto").chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { (field, label) ->
+                                val key = "${prefix}_${field}"
+                                val value = values[key] ?: defaults.getValue(key)
+                                OutlinedTextField(
+                                    value = value.toString(),
+                                    onValueChange = { raw ->
+                                        val next = raw.filter { it.isDigit() }.take(4).toIntOrNull()
+                                        if (next != null) {
+                                            val max = if (field == "width") 595 else if (field == "height") 842 else 2000
+                                            val safe = next.coerceIn(1, max)
+                                            values[key] = safe
+                                            preferences.edit().putInt(key, safe).apply()
+                                        } else if (raw.isEmpty()) {
+                                            values[key] = 1
+                                            preferences.edit().putInt(key, 1).apply()
+                                        }
+                                    },
+                                    label = { Text(label) }, modifier = Modifier.weight(1f), singleLine = true
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        OutlinedButton(onClick = {
+            values.clear()
+            values.putAll(defaults)
+            val editor = preferences.edit()
+            defaults.forEach { (key, value) -> editor.putInt(key, value) }
+            editor.apply()
+        }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar posiciones predeterminadas") }
     }
 }
 
@@ -1060,6 +1204,23 @@ private fun SimpleCatalogScreen(modifier: Modifier, title: String, values: List<
 }
 
 @Composable
+private fun DateInputField(value: String, dateFormat: String, label: String, onValueChange: (String) -> Unit) {
+    val context = LocalContext.current
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(value, onValueChange, label = { Text("$label ($dateFormat)") }, modifier = Modifier.weight(1f), singleLine = true)
+        IconButton(onClick = {
+            val raw = parseDocumentDate(value, dateFormat)
+            val initial = raw?.let { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(it) } ?: Date()
+            val cal = Calendar.getInstance().apply { time = initial }
+            android.app.DatePickerDialog(context, { _, year, month, day ->
+                val chosen = Calendar.getInstance().apply { set(year, month, day) }.time
+                onValueChange(SimpleDateFormat(dateFormat, Locale("es")).format(chosen))
+            }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+        }) { Icon(Icons.Default.Event, contentDescription = "Elegir fecha") }
+    }
+}
+
+@Composable
 private fun DocumentEditor(
     isOffer: Boolean,
     initial: DocumentDetails?,
@@ -1080,6 +1241,7 @@ private fun DocumentEditor(
         }
     }
     var invoiceNumber by remember(initial) { mutableStateOf(initialHeader?.number ?: "") }
+    var offerNumber by remember(initial) { mutableStateOf(initialOffer?.number ?: "") }
     var clientId by remember(initial, initialC3) { mutableStateOf(initialC3?.clientId ?: initialHeader?.clientId ?: initialOffer?.clientId) }
     var issueDate by remember(initial, initialC3, dateFormat) { mutableStateOf(formatDocumentDate(initialC3?.issueDate ?: initialHeader?.issueDate ?: initialOffer?.issueDate ?: SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date()), dateFormat)) }
     var dueDate by remember(initial, dateFormat) { mutableStateOf(initialHeader?.dueDate?.takeIf { it.isNotBlank() }?.let { formatDocumentDate(it, dateFormat) } ?: "") }
@@ -1097,9 +1259,12 @@ private fun DocumentEditor(
         title = { Text(if (initial == null) if (isOffer) "Nueva oferta" else "Nueva factura" else "Editar ${if (isOffer) "oferta" else "factura"}") },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp - 72).coerceAtLeast(240).dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!isOffer) {
-                    OutlinedTextField(invoiceNumber, { invoiceNumber = it }, label = { Text("Número de factura (vacío = automático)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                }
+                OutlinedTextField(
+                    value = if (isOffer) offerNumber else invoiceNumber,
+                    onValueChange = { if (isOffer) offerNumber = it else invoiceNumber = it },
+                    label = { Text(if (isOffer) "Número de oferta" else "Número de factura (vacío = automático)") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                )
                 if (initialC3 == null) {
                     Box {
                         OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
@@ -1109,14 +1274,14 @@ private fun DocumentEditor(
                             clients.forEach { client -> DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false }) }
                         }
                     }
-                    OutlinedTextField(issueDate, { issueDate = it }, label = { Text("Fecha de emisión ($dateFormat)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    DateInputField(issueDate, dateFormat, "Fecha de emisión") { issueDate = it }
                 } else {
                     Text("C3: " + initialC3.number + " · " + clients.firstOrNull { it.id == initialC3.clientId }?.name.orEmpty() + " · " + formatDocumentDate(initialC3.issueDate, dateFormat))
                 }
                 if (isOffer) {
-                    OutlinedTextField(validUntil, { validUntil = it }, label = { Text("Válida hasta ($dateFormat)") }, modifier = Modifier.fillMaxWidth())
+                    DateInputField(validUntil, dateFormat, "Válida hasta") { validUntil = it }
                 } else {
-                    OutlinedTextField(dueDate, { dueDate = it }, label = { Text("Fecha de vencimiento ($dateFormat)") }, modifier = Modifier.fillMaxWidth())
+                    DateInputField(dueDate, dateFormat, "Fecha de vencimiento") { dueDate = it }
                 }
                 Text("Conceptos", style = MaterialTheme.typography.titleMedium)
                 lines.forEachIndexed { index, line ->
@@ -1191,7 +1356,7 @@ private fun DocumentEditor(
                     contract = contract.trim(),
                     c3Reference = c3Reference.trim(),
                     c3Id = initialC3?.id ?: initialHeader?.c3Id ?: initialOffer?.c3Id,
-                    number = if (isOffer) "" else invoiceNumber.trim()
+                    number = if (isOffer) offerNumber.trim() else invoiceNumber.trim()
                 ))
             }) { Text("Guardar") }
         },
