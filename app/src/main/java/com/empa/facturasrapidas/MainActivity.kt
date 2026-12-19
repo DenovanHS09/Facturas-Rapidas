@@ -17,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
@@ -25,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.core.view.WindowCompat
 import java.util.Calendar
@@ -40,7 +40,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -366,36 +365,34 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         shadowElevation = 6.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
-                        BoxWithConstraints(
-                            modifier = Modifier.fillMaxWidth().height(64.dp).padding(5.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(64.dp).padding(5.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
                             val destinations = listOf(
                                 Triple("Inicio", Icons.Default.Home, section == "Inicio"),
                                 Triple("Documentos", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
                                 Triple("Ajustes", Icons.Default.Settings, section == "Configuración")
                             )
-                            val selectedIndex = destinations.indexOfFirst { it.third }.coerceAtLeast(0)
-                            val unitWidth = maxWidth / 2.99f
-                            val indicatorWidth = unitWidth * 1.55f
-                            val targetOffset = unitWidth * (selectedIndex * 0.72f)
-                            val animatedOffset by animateDpAsState(
-                                targetValue = targetOffset,
-                                animationSpec = tween(durationMillis = 260),
-                                label = "pill-indicator-position"
-                            )
-                            Box(
-                                Modifier.offset(x = animatedOffset).width(indicatorWidth).height(52.dp)
-                                    .clip(RoundedCornerShape(26.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                            ) {
-                                destinations.forEachIndexed { index, destination ->
-                                    val active = destination.third
-                                    Box(
-                                        modifier = Modifier.weight(1f).height(52.dp)
+                            destinations.forEachIndexed { index, destination ->
+                                val active = destination.third
+                                BoxWithConstraints(
+                                    modifier = Modifier.weight(1f).height(52.dp),
+                                    contentAlignment = androidx.compose.ui.Alignment.Center
+                                ) {
+                                    val pillWidth by androidx.compose.animation.core.animateDpAsState(
+                                        targetValue = if (active) maxWidth * 0.96f else 48.dp,
+                                        animationSpec = tween(durationMillis = 260),
+                                        label = "pill-expand-${index}"
+                                    )
+                                    val labelAlpha by animateFloatAsState(
+                                        targetValue = if (active) 1f else 0f,
+                                        animationSpec = tween(durationMillis = 150),
+                                        label = "pill-label-${index}"
+                                    )
+                                    Surface(
+                                        modifier = Modifier.width(pillWidth).height(52.dp)
+                                            .clip(RoundedCornerShape(26.dp))
                                             .clickable {
                                                 when (index) {
                                                     0 -> section = "Inicio"
@@ -403,52 +400,33 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                                     else -> section = "Configuración"
                                                 }
                                             },
-                                        contentAlignment = androidx.compose.ui.Alignment.Center
+                                        shape = RoundedCornerShape(26.dp),
+                                        color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
                                     ) {
-                                        if (!active) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                        ) {
                                             Icon(
                                                 destination.second,
                                                 contentDescription = destination.first,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(23.dp)
                                             )
+                                            if (active) {
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(
+                                                    destination.first,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.graphicsLayer { alpha = labelAlpha }
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            val activeDestination = destinations[selectedIndex]
-                            val labelAlpha by animateFloatAsState(
-                                targetValue = 1f,
-                                animationSpec = tween(durationMillis = 180),
-                                label = "pill-active-label"
-                            )
-                            Row(
-                                modifier = Modifier.offset(x = animatedOffset).width(indicatorWidth).height(52.dp)
-                                    .clip(RoundedCornerShape(26.dp))
-                                    .clickable {
-                                        when (selectedIndex) {
-                                            0 -> section = "Inicio"
-                                            1 -> section = "Facturas"
-                                            else -> section = "Configuración"
-                                        }
-                                    },
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    activeDestination.second,
-                                    contentDescription = activeDestination.first,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(23.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    activeDestination.first,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    maxLines = 1,
-                                    modifier = Modifier.graphicsLayer { alpha = labelAlpha }
-                                )
                             }
                         }
                     }
@@ -475,7 +453,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 (slideInHorizontally(animationSpec = androidx.compose.animation.core.tween(180)) { it / 12 } + fadeIn(androidx.compose.animation.core.tween(180))) togetherWith
                     (slideOutHorizontally(animationSpec = androidx.compose.animation.core.tween(140)) { -it / 16 } + fadeOut(androidx.compose.animation.core.tween(140)))
             },
-            label = "screen-navigation"
+            label = "screen-navigation",
+            modifier = Modifier.clipToBounds()
         ) { targetSection ->
         when (targetSection) {
             "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }, onBackup = { backupSavePicker.launch("Facturas-Rapidas-Respaldo.frbk") }, onRestore = { backupOpenPicker.launch(arrayOf("application/octet-stream", "application/x-sqlite3", "*/*")) }) { section = it }
@@ -878,7 +857,7 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
                 }
             }
         }
-        item { Spacer(Modifier.height(104.dp)) }
+        item { Spacer(Modifier.height(144.dp)) }
     }
 }
 
