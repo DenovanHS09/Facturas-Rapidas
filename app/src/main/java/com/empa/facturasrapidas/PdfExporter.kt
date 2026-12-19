@@ -182,8 +182,16 @@ object PdfExporter {
                 bitmap.recycle()
             }
         }
-        drawProfileImage(company?.signatureUri, Rect(45, 735, 155, 780))
-        drawProfileImage(company?.stampUri, Rect(170, 720, 245, 795))
+        val layout = context.getSharedPreferences("pdf_layout_preferences", Context.MODE_PRIVATE)
+        fun bounds(prefix: String, defaultX: Int, defaultY: Int, defaultWidth: Int, defaultHeight: Int): Rect {
+            val x = layout.getInt("${prefix}_x", defaultX).coerceIn(0, PAGE_WIDTH - 20)
+            val yPos = layout.getInt("${prefix}_y", defaultY).coerceIn(0, PAGE_HEIGHT - 20)
+            val width = layout.getInt("${prefix}_width", defaultWidth).coerceIn(20, PAGE_WIDTH - x)
+            val height = layout.getInt("${prefix}_height", defaultHeight).coerceIn(20, PAGE_HEIGHT - yPos)
+            return Rect(x, yPos, x + width, yPos + height)
+        }
+        drawProfileImage(company?.signatureUri, bounds("signature", 45, 735, 110, 45))
+        drawProfileImage(company?.stampUri, bounds("stamp", 170, 720, 75, 75))
         company?.footer?.takeIf { it.isNotBlank() }?.let { text(it, LEFT, 820f, small) }
         finishPage()
         FileOutputStream(file).use { document.writeTo(it) }
