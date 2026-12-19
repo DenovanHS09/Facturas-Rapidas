@@ -10,10 +10,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
@@ -994,33 +996,60 @@ private fun BillingSettingsScreen(
 private fun PdfImageLayoutSettingsCard() {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("pdf_layout_preferences", android.content.Context.MODE_PRIVATE) }
-    val defaults = listOf(
-        "signature_x" to "45", "signature_y" to "735", "signature_width" to "110", "signature_height" to "45",
-        "stamp_x" to "170", "stamp_y" to "720", "stamp_width" to "75", "stamp_height" to "75"
-    )
+    val defaults = remember {
+        mapOf(
+            "signature_x" to 45, "signature_y" to 735, "signature_width" to 110, "signature_height" to 45,
+            "stamp_x" to 170, "stamp_y" to 720, "stamp_width" to 75, "stamp_height" to 75
+        )
+    }
+    val values = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>().apply {
+        defaults.forEach { (key, value) -> put(key, preferences.getInt(key, value)) }
+    } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Posición de firma y cuño", style = MaterialTheme.typography.titleLarge)
         Text("Ajusta las coordenadas y dimensiones en puntos PDF. El origen (0, 0) está en la esquina superior izquierda.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Vista previa de la página", style = MaterialTheme.typography.titleMedium)
+                Canvas(Modifier.fillMaxWidth().height(190.dp)) {
+                    val sx = size.width / 595f
+                    val sy = size.height / 842f
+                    drawRect(Color.White)
+                    drawRect(Color(0xFFB8B8B8), topLeft = androidx.compose.ui.geometry.Offset(20f*sx, 25f*sy), size = androidx.compose.ui.geometry.Size(555f*sx, 55f*sy))
+                    drawRect(Color(0xFFE5E5E5), topLeft = androidx.compose.ui.geometry.Offset(20f*sx, 110f*sy), size = androidx.compose.ui.geometry.Size(555f*sx, 390f*sy))
+                    drawRect(Color(0xFF6750A4), topLeft = androidx.compose.ui.geometry.Offset((values["signature_x"] ?: 45)*sx, (values["signature_y"] ?: 735)*sy),
+                        size = androidx.compose.ui.geometry.Size((values["signature_width"] ?: 110)*sx, (values["signature_height"] ?: 45)*sy))
+                    drawRect(Color(0xFFB58B38), topLeft = androidx.compose.ui.geometry.Offset((values["stamp_x"] ?: 170)*sx, (values["stamp_y"] ?: 720)*sy),
+                        size = androidx.compose.ui.geometry.Size((values["stamp_width"] ?: 75)*sx, (values["stamp_height"] ?: 75)*sy))
+                }
+                Text("Morado: firma · Dorado: cuño", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         listOf("signature" to "Firma", "stamp" to "Cuño").forEach { (prefix, title) ->
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
-                    val fields = listOf("x" to "Horizontal", "y" to "Vertical", "width" to "Ancho", "height" to "Alto")
-                    fields.chunked(2).forEach { pair ->
+                    listOf("x" to "Horizontal", "y" to "Vertical", "width" to "Ancho", "height" to "Alto").chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { (field, label) ->
                                 val key = "${prefix}_${field}"
-                                var value by remember(key) { mutableStateOf(preferences.getInt(key, defaults.first { it.first == key }.second.toInt()).toString()) }
+                                val value = values[key] ?: defaults.getValue(key)
                                 OutlinedTextField(
-                                    value = value,
-                                    onValueChange = { next ->
-                                        value = next.filter { it.isDigit() }.take(4)
-                                        value.toIntOrNull()?.let { preferences.edit().putInt(key, it.coerceIn(0, 2000)).apply() }
+                                    value = value.toString(),
+                                    onValueChange = { raw ->
+                                        val next = raw.filter { it.isDigit() }.take(4).toIntOrNull()
+                                        if (next != null) {
+                                            val max = if (field == "width") 595 else if (field == "height") 842 else 2000
+                                            val safe = next.coerceIn(1, max)
+                                            values[key] = safe
+                                            preferences.edit().putInt(key, safe).apply()
+                                        } else if (raw.isEmpty()) {
+                                            values[key] = 1
+                                            preferences.edit().putInt(key, 1).apply()
+                                        }
                                     },
-                                    label = { Text(label) },
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true
+                                    label = { Text(label) }, modifier = Modifier.weight(1f), singleLine = true
                                 )
                             }
                         }
@@ -1029,8 +1058,10 @@ private fun PdfImageLayoutSettingsCard() {
             }
         }
         OutlinedButton(onClick = {
+            values.clear()
+            values.putAll(defaults)
             val editor = preferences.edit()
-            defaults.forEach { (key, value) -> editor.putInt(key, value.toInt()) }
+            defaults.forEach { (key, value) -> editor.putInt(key, value) }
             editor.apply()
         }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar posiciones predeterminadas") }
     }
