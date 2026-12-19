@@ -984,8 +984,10 @@ private fun BillingSettingsScreen(
                 ) { onChange(true) }
             }
         }
+        PdfImageLayoutSettingsCard()
     }
-  
+}
+
 @Composable
 private fun PdfImageLayoutSettingsCard() {
     val context = LocalContext.current
@@ -1030,8 +1032,6 @@ private fun PdfImageLayoutSettingsCard() {
             editor.apply()
         }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar posiciones predeterminadas") }
     }
-}
-      PdfImageLayoutSettingsCard()
 }
 
 internal fun parseDocumentDate(value: String, pattern: String): String? {
