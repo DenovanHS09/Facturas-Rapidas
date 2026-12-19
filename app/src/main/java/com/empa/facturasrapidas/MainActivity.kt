@@ -250,6 +250,9 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     var editorC3 by remember { mutableStateOf<C3BatchEntity?>(null) }
     var showNewInvoiceChoice by remember { mutableStateOf(false) }
     var newInvoiceChoice by remember { mutableStateOf("factura") }
+    var convertingOffer by remember { mutableStateOf<DocumentDetails?>(null) }
+    var conversionNumber by remember { mutableStateOf("") }
+    var conversionDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())) }
     var editingC3Batch by remember { mutableStateOf<C3BatchEntity?>(null) }
 
     fun openDetails(id: String, isOffer: Boolean) {
@@ -638,13 +641,13 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
             onDuplicate = { duplicateDocument(document.id, document.type == "OFERTA") },
             onConvert = {
                 scope.launch {
-                    runCatching { repository.convertOffer(document.id) }
-                        .onSuccess { invoiceId ->
-                            details = null
-                            section = "Facturas"
-                            openDetails(invoiceId, false)
+                    runCatching { repository.nextInvoiceNumberPreview() }
+                        .onSuccess { suggested ->
+                            conversionNumber = suggested
+                            conversionDate = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+                            convertingOffer = document
                         }
-                        .onFailure { error = it.message ?: "No se pudo convertir la oferta" }
+                        .onFailure { error = it.message ?: "No se pudo proponer el número de factura." }
                 }
             },
             onPdfAction = { action ->
@@ -663,6 +666,40 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     }.onFailure { error = it.message ?: "No se pudo generar el PDF" }
                 }
             }
+        )
+    }
+
+    convertingOffer?.let { offerDetails ->
+        var displayedDate by remember(offerDetails.id, dateFormat) {
+            mutableStateOf(formatDocumentDate(conversionDate, dateFormat))
+        }
+        AlertDialog(
+            onDismissRequest = { convertingOffer = null },
+            title = { Text("Convertir a factura") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("La oferta original se conservará. Revisa los datos de la nueva factura.")
+                    OutlinedTextField(conversionNumber, { conversionNumber = it }, label = { Text("Número de factura") }, supportingText = { Text("Número recomendado; puedes modificarlo.") }, singleLine = true)
+                    DateInputField(displayedDate, dateFormat, "Fecha de emisión") { displayedDate = it }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val rawDate = parseDocumentDate(displayedDate, dateFormat)
+                    if (rawDate == null) error = "La fecha de conversión no es válida."
+                    else scope.launch {
+                        runCatching { repository.convertOffer(offerDetails.id, conversionNumber, rawDate) }
+                            .onSuccess { invoiceId ->
+                                convertingOffer = null
+                                details = null
+                                section = "Facturas"
+                                openDetails(invoiceId, false)
+                            }
+                            .onFailure { error = it.message ?: "No se pudo convertir la oferta." }
+                    }
+                }) { Text("Convertir") }
+            },
+            dismissButton = { TextButton(onClick = { convertingOffer = null }) { Text("Cancelar") } }
         )
     }
 
