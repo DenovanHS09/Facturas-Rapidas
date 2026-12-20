@@ -188,7 +188,9 @@ namespace FacturasRapidas.Windows
         private void DrawLogo(XGraphics gfx,DataRow profile)
         {
             var path=Value(profile,"logoUri");
-            if(!String.IsNullOrWhiteSpace(path)&&File.Exists(path))
+            if(path.StartsWith("data:image/",StringComparison.OrdinalIgnoreCase))
+            {var bytes=Convert.FromBase64String(path.Substring(path.IndexOf(',')+1));using(var stream=new MemoryStream(bytes))using(var image=XImage.FromStream(stream))gfx.DrawImage(image,475,22,80,60);}
+            else if(!String.IsNullOrWhiteSpace(path)&&File.Exists(path))
             {using(var image=XImage.FromFile(path))gfx.DrawImage(image,475,22,80,60);}
             else if(profile["logoBytes"]!=DBNull.Value)
             {using(var stream=new MemoryStream((byte[])profile["logoBytes"]))using(var image=XImage.FromStream(stream))gfx.DrawImage(image,475,22,80,60);}
@@ -196,9 +198,11 @@ namespace FacturasRapidas.Windows
 
         private void DrawProfileImage(XGraphics gfx,string path,string prefix,int defaultX,int defaultY,int defaultWidth,int defaultHeight)
         {
-            if(String.IsNullOrWhiteSpace(path)||!File.Exists(path))return;
-            using(var image=XImage.FromFile(path))
-                gfx.DrawImage(image,SettingInt(prefix+"_x",defaultX),SettingInt(prefix+"_y",defaultY),SettingInt(prefix+"_width",defaultWidth),SettingInt(prefix+"_height",defaultHeight));
+            if(String.IsNullOrWhiteSpace(path))return;
+            var x=SettingInt(prefix+"_x",defaultX);var y=SettingInt(prefix+"_y",defaultY);var width=SettingInt(prefix+"_width",defaultWidth);var height=SettingInt(prefix+"_height",defaultHeight);
+            if(path.StartsWith("data:image/",StringComparison.OrdinalIgnoreCase))
+            {var bytes=Convert.FromBase64String(path.Substring(path.IndexOf(',')+1));using(var stream=new MemoryStream(bytes))using(var image=XImage.FromStream(stream))gfx.DrawImage(image,x,y,width,height);}
+            else if(File.Exists(path))using(var image=XImage.FromFile(path))gfx.DrawImage(image,x,y,width,height);
         }
 
         private static string Value(DataRow row,string column)
