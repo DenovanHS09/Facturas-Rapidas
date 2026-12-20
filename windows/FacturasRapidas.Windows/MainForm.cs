@@ -1,6 +1,10 @@
 using System;
 using System.Data;
+using System.Data.SQLite;
 using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using FacturasRapidas.Windows.Data;
 
@@ -8,214 +12,158 @@ namespace FacturasRapidas.Windows
 {
     public sealed class MainForm : Form
     {
-        private readonly Database _database;
-        private readonly Panel _navigation;
-        private readonly Panel _content;
-        private readonly Label _pageTitle;
-        private readonly Label _pageSubtitle;
-        private readonly Color _ink = Color.FromArgb(31, 42, 54);
-        private readonly Color _muted = Color.FromArgb(111, 126, 140);
-        private readonly Color _cyan = Color.FromArgb(36, 198, 217);
-        private readonly Color _surface = Color.FromArgb(255, 255, 255);
-
+        private readonly Database _db = new Database();
+        private readonly Panel _content = new Panel();
+        private readonly Label _title = new Label();
+        private readonly Label _subtitle = new Label();
+        private readonly Color _ink=Color.FromArgb(31,42,54), _muted=Color.FromArgb(111,126,140), _cyan=Color.FromArgb(36,198,217), _surface=Color.White;
         public MainForm()
         {
-            _database = new Database();
-            Text = "Facturas Rápidas";
-            StartPosition = FormStartPosition.CenterScreen;
-            MinimumSize = new Size(1024, 680);
-            Size = new Size(1280, 820);
-            Font = new Font("Segoe UI", 9F);
-            BackColor = Color.FromArgb(242, 246, 249);
-
-            _navigation = new Panel { Dock = DockStyle.Left, Width = 226, BackColor = Color.FromArgb(24, 34, 46), Padding = new Padding(14, 18, 14, 14) };
-            var brand = new Label { Dock = DockStyle.Top, Height = 76, Text = "FACTURAS\r\nRÁPIDAS", Font = new Font("Segoe UI", 17F, FontStyle.Bold), ForeColor = Color.White, Padding = new Padding(12, 4, 0, 0) };
-            _navigation.Controls.Add(brand);
-            var navItems = new[] { "Inicio", "Facturas", "Ofertas", "C3", "Clientes", "Productos", "Empresa", "Respaldos" };
-            var navPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(0, 12, 0, 0), BackColor = _navigation.BackColor };
-            foreach (var item in navItems)
+            Text="Facturas Rápidas"; StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(1024,680); Size=new Size(1280,820);
+            Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
+            var nav=new Panel{Dock=DockStyle.Left,Width=220,BackColor=Color.FromArgb(24,34,46),Padding=new Padding(12,16,12,12)};
+            var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
+            var menu=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,BackColor=nav.BackColor,Padding=new Padding(0,12,0,0)};
+            foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Respaldos"})
             {
-                var button = new Button { Text = "   " + item, Width = 194, Height = 43, FlatStyle = FlatStyle.Flat, TextAlign = System.Drawing.ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 9.5F), ForeColor = Color.FromArgb(222, 231, 239), BackColor = _navigation.BackColor, Cursor = Cursors.Hand, Margin = new Padding(0, 2, 0, 3), Tag = item };
-                button.FlatAppearance.BorderSize = 0;
-                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(43, 59, 75);
-                button.Click += delegate { Navigate((string)button.Tag); };
-                navPanel.Controls.Add(button);
+                var b=new Button{Text="   "+item,Tag=item,Width=192,Height=42,FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(225,234,242),BackColor=nav.BackColor,Font=new Font("Segoe UI",9.5F),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
+                b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=Color.FromArgb(43,59,75);b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};menu.Controls.Add(b);
             }
-            _navigation.Controls.Add(navPanel);
-            brand.BringToFront();
-
-            var main = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(242, 246, 249), Padding = new Padding(28, 22, 28, 24) };
-            var top = new Panel { Dock = DockStyle.Top, Height = 78, BackColor = Color.Transparent };
-            _pageTitle = new Label { AutoSize = true, Text = "Inicio", Font = new Font("Segoe UI", 22F, FontStyle.Bold), ForeColor = _ink, Location = new Point(0, 0) };
-            _pageSubtitle = new Label { AutoSize = true, Text = "Gestión local de documentos y clientes", Font = new Font("Segoe UI", 9.5F), ForeColor = _muted, Location = new Point(2, 42) };
-            top.Controls.Add(_pageTitle);
-            top.Controls.Add(_pageSubtitle);
-            _content = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(0, 10, 0, 0) };
-            main.Controls.Add(_content);
-            main.Controls.Add(top);
-            Controls.Add(main);
-            Controls.Add(_navigation);
-            Navigate("Inicio");
+            nav.Controls.Add(menu);nav.Controls.Add(brand);
+            var main=new Panel{Dock=DockStyle.Fill,Padding=new Padding(28,22,28,24),BackColor=BackColor};
+            var header=new Panel{Dock=DockStyle.Top,Height=76};
+            _title.AutoSize=true;_title.Font=new Font("Segoe UI",22F,FontStyle.Bold);_title.ForeColor=_ink;_title.Location=new Point(0,0);
+            _subtitle.AutoSize=true;_subtitle.Font=new Font("Segoe UI",9.5F);_subtitle.ForeColor=_muted;_subtitle.Location=new Point(2,42);
+            header.Controls.Add(_title);header.Controls.Add(_subtitle);_content.Dock=DockStyle.Fill;_content.BackColor=Color.Transparent;_content.Padding=new Padding(0,10,0,0);
+            main.Controls.Add(_content);main.Controls.Add(header);Controls.Add(main);Controls.Add(nav);Navigate("Inicio");
         }
-
-        private void Navigate(string section)
+        private void Navigate(string page)
         {
-            _pageTitle.Text = section;
-            _pageSubtitle.Text = section == "Inicio" ? "Resumen de tu actividad" : "Administración local · Sin conexión";
-            _content.Controls.Clear();
-            if (section == "Inicio") ShowDashboard();
-            else if (section == "Clientes") ShowTable("clients", "Clientes", "name, taxCode, address, phone, email", "Nombre, NIT/Código, Dirección, Teléfono, Correo");
-            else if (section == "Productos") ShowTable("products", "Productos", "code, name, unit, unitPrice, surchargePercent", "Código, Descripción, UM, Precio, Recargo %");
-            else if (section == "Facturas") ShowTable("invoices", "Facturas", "number, issueDate, status, subtotal, surchargeTotal, total", "Número, Fecha, Estado, Subtotal, Recargo, Total");
-            else if (section == "Ofertas") ShowTable("offers", "Ofertas", "number, issueDate, validUntil, status, total", "Número, Fecha, Válida hasta, Estado, Total");
-            else if (section == "C3") ShowTable("c3_batches", "Grupos C3", "number, name, issueDate, clientId", "Número, Nombre, Fecha, Cliente");
-            else if (section == "Empresa") ShowCompany();
-            else ShowBackups();
+            _title.Text=page;_subtitle.Text=page=="Inicio"?"Resumen de actividad y documentos":"Administración local · Sin conexión";_content.Controls.Clear();
+            if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
         }
-
-        private void ShowDashboard()
+        private void Dashboard()
         {
-            var table = _database.Query("SELECT (SELECT COUNT(*) FROM invoices) AS invoices, (SELECT COUNT(*) FROM offers) AS offers, (SELECT COUNT(*) FROM clients) AS clients, (SELECT COUNT(*) FROM products) AS products");
-            var row = table.Rows[0];
-            var cards = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 142, WrapContents = true, BackColor = Color.Transparent };
-            AddMetric(cards, "Facturas", row["invoices"].ToString(), "file-text");
-            AddMetric(cards, "Ofertas", row["offers"].ToString(), "file-check");
-            AddMetric(cards, "Clientes", row["clients"].ToString(), "users");
-            AddMetric(cards, "Productos", row["products"].ToString(), "package");
-            _content.Controls.Add(cards);
-
-            var welcome = new Panel { Dock = DockStyle.Top, Height = 170, BackColor = _surface, Padding = new Padding(24), Margin = new Padding(0, 14, 0, 0) };
-            var heading = new Label { Dock = DockStyle.Top, Height = 36, Text = "Tu espacio de trabajo", Font = new Font("Segoe UI", 17F, FontStyle.Bold), ForeColor = _ink };
-            var description = new Label { Dock = DockStyle.Top, Height = 52, Text = "Administra facturas, ofertas, C3, clientes y productos desde una aplicación local. Los datos se guardan en este equipo.", Font = new Font("Segoe UI", 10F), ForeColor = _muted };
-            var quick = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 42, FlowDirection = FlowDirection.LeftToRight };
-            AddAction(quick, "Nueva factura", delegate { Navigate("Facturas"); });
-            AddAction(quick, "Nuevo cliente", delegate { EditClient(null); });
-            AddAction(quick, "Nuevo producto", delegate { EditProduct(null); });
-            welcome.Controls.Add(quick); welcome.Controls.Add(description); welcome.Controls.Add(heading);
-            _content.Controls.Add(welcome);
+            var counts=_db.Query("SELECT (SELECT COUNT(*) FROM invoices) invoices,(SELECT COUNT(*) FROM offers) offers,(SELECT COUNT(*) FROM clients) clients,(SELECT COUNT(*) FROM products) products,(SELECT COUNT(*) FROM c3_batches) c3");
+            var r=counts.Rows[0];var cards=new FlowLayoutPanel{Dock=DockStyle.Top,Height=140,WrapContents=true};
+            foreach(var pair in new[]{new[]{"Facturas",r["invoices"].ToString()},new[]{"Ofertas",r["offers"].ToString()},new[]{"C3",r["c3"].ToString()},new[]{"Clientes",r["clients"].ToString()},new[]{"Productos",r["products"].ToString()}})
+            {var card=new Panel{Width=190,Height=108,BackColor=_surface,Margin=new Padding(0,0,12,12),Padding=new Padding(16)};card.Controls.Add(new Label{Dock=DockStyle.Fill,Text=pair[1],Font=new Font("Segoe UI",25F,FontStyle.Bold),ForeColor=_ink});card.Controls.Add(new Label{Dock=DockStyle.Top,Height=22,Text=pair[0],ForeColor=_muted});cards.Controls.Add(card);}
+            var recent=Grid();recent.DataSource=_db.Query("SELECT number AS Número,issueDate AS Fecha,status AS Estado,total AS Total FROM invoices ORDER BY rowid DESC LIMIT 12");
+            _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text="Facturas recientes",Font=new Font("Segoe UI",13F,FontStyle.Bold),ForeColor=_ink});_content.Controls.Add(cards);
         }
-
-        private void AddMetric(FlowLayoutPanel panel, string title, string value, string icon)
+        private DataGridView Grid()
         {
-            var card = new Panel { Width = 220, Height = 112, BackColor = _surface, Margin = new Padding(0, 0, 14, 12), Padding = new Padding(17) };
-            var caption = new Label { Dock = DockStyle.Top, Height = 24, Text = title, ForeColor = _muted, Font = new Font("Segoe UI", 9F) };
-            var number = new Label { Dock = DockStyle.Fill, Text = value, ForeColor = _ink, Font = new Font("Segoe UI", 25F, FontStyle.Bold) };
-            card.Controls.Add(number); card.Controls.Add(caption); panel.Controls.Add(card);
+            var g=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=_surface,BorderStyle=BorderStyle.None,RowHeadersVisible=false,EnableHeadersVisualStyles=false,ColumnHeadersHeight=40,RowTemplate={Height=34}};
+            g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);g.ColumnHeadersDefaultCellStyle.ForeColor=_ink;g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9F,FontStyle.Bold);g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);g.DefaultCellStyle.SelectionForeColor=_ink;return g;
         }
-
-        private void ShowTable(string table, string title, string columns, string headers)
+        private Button Button(string text,bool primary,Action action)
         {
-            var toolbar = new Panel { Dock = DockStyle.Top, Height = 52 };
-            var grid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false, BackgroundColor = _surface, BorderStyle = BorderStyle.None, RowHeadersVisible = false, EnableHeadersVisualStyles = false, ColumnHeadersHeight = 42, RowTemplate = { Height = 36 } };
-            grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(232, 240, 245);
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = _ink;
-            grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(211, 243, 247);
-            grid.DefaultCellStyle.SelectionForeColor = _ink;
-            Action reload = delegate
-            {
-                grid.DataSource = _database.Query("SELECT " + columns + " FROM " + table + " ORDER BY rowid DESC");
-                var labels = headers.Split(',');
-                for (int i = 0; i < grid.Columns.Count && i < labels.Length; i++) grid.Columns[i].HeaderText = labels[i].Trim();
-            };
-            var add = MakeButton("＋  Nuevo", true); add.Location = new Point(0, 4);
-            add.Click += delegate { if (table == "clients") EditClient(null); else if (table == "products") EditProduct(null); else MessageBox.Show("El editor de documentos se habilitará en la siguiente fase funcional.", "Facturas Rápidas", MessageBoxButtons.OK, MessageBoxIcon.Information); reload(); };
-            var refresh = MakeButton("Actualizar", false); refresh.Location = new Point(122, 4); refresh.Click += delegate { reload(); };
-            toolbar.Controls.Add(add); toolbar.Controls.Add(refresh);
-            _content.Controls.Add(grid); _content.Controls.Add(toolbar);
-            reload();
+            var b=new Button{Text=text,Width=118,Height=35,FlatStyle=FlatStyle.Flat,BackColor=primary?_cyan:Color.FromArgb(232,240,245),ForeColor=primary?Color.FromArgb(15,48,57):_ink,Font=new Font("Segoe UI",9F,FontStyle.Bold),Cursor=Cursors.Hand,Margin=new Padding(0,3,8,3)};
+            b.FlatAppearance.BorderSize=0;b.Click+=delegate{action();};return b;
         }
-
-        private void EditClient(DataRow existing)
+        private void Toolbar(DataGridView grid,params Button[] buttons){var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48,WrapContents=false};foreach(var b in buttons)bar.Controls.Add(b);_content.Controls.Add(grid);_content.Controls.Add(bar);}
+        private string Selected(DataGridView g){return g.CurrentRow==null||!g.Columns.Contains("id")?null:Convert.ToString(g.CurrentRow.Cells["id"].Value);}
+        private void ShowClients()
         {
-            using (var form = new RecordDialog("Cliente", new[] { "Nombre", "NIT / Código", "Dirección", "Teléfono", "Correo" }, existing == null ? null : new[] { existing["name"].ToString(), existing["taxCode"].ToString(), existing["address"].ToString(), existing["phone"].ToString(), existing["email"].ToString() }))
-            {
-                if (form.ShowDialog(this) != DialogResult.OK) return;
-                var v = form.Values;
-                if (String.IsNullOrWhiteSpace(v[0])) { MessageBox.Show("El nombre es obligatorio."); return; }
-                if (existing == null)
-                    _database.Execute("INSERT INTO clients(id,name,taxCode,address,phone,email) VALUES(@id,@name,@tax,@address,@phone,@email)", Database.P("@id", Guid.NewGuid().ToString()), Database.P("@name", v[0]), Database.P("@tax", v[1]), Database.P("@address", v[2]), Database.P("@phone", v[3]), Database.P("@email", v[4]));
-                else
-                    _database.Execute("UPDATE clients SET name=@name,taxCode=@tax,address=@address,phone=@phone,email=@email WHERE id=@id", Database.P("@id", existing["id"]), Database.P("@name", v[0]), Database.P("@tax", v[1]), Database.P("@address", v[2]), Database.P("@phone", v[3]), Database.P("@email", v[4]));
-                Navigate("Clientes");
-            }
+            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,name,taxCode,address,phone,email FROM clients ORDER BY name");g.Columns["id"].Visible=false;string[] h={"Cliente","NIT / Código","Dirección","Teléfono","Correo"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            Toolbar(g,Button("＋ Nuevo",true,delegate{EditClient(null);reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){EditClient(id);reload();}}),Button("Eliminar",false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show("¿Eliminar el cliente seleccionado?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM clients WHERE id=@id",Database.P("@id",id));reload();}}),Button("Actualizar",false,reload));reload();
         }
-
-        private void EditProduct(DataRow existing)
+        private void EditClient(string id)
         {
-            using (var form = new RecordDialog("Producto", new[] { "Código", "Descripción", "Unidad de medida", "Precio", "Recargo %" }, existing == null ? null : new[] { existing["code"].ToString(), existing["name"].ToString(), existing["unit"].ToString(), existing["unitPrice"].ToString(), existing["surchargePercent"].ToString() }))
-            {
-                if (form.ShowDialog(this) != DialogResult.OK) return;
-                var v = form.Values; decimal price, surcharge;
-                if (String.IsNullOrWhiteSpace(v[1]) || !Decimal.TryParse(v[3].Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out price) || price < 0 || (!String.IsNullOrWhiteSpace(v[4]) && v[4] != "-1" && (!Decimal.TryParse(v[4].Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out surcharge) || surcharge < 0)))
-                { MessageBox.Show("Revisa la descripción, el precio y el porcentaje de recargo."); return; }
-                if (existing == null)
-                    _database.Execute("INSERT INTO products(id,code,name,unit,unitPrice,surchargePercent) VALUES(@id,@code,@name,@unit,@price,@surcharge)", Database.P("@id", Guid.NewGuid().ToString()), Database.P("@code", v[0]), Database.P("@name", v[1]), Database.P("@unit", v[2]), Database.P("@price", price.ToString(System.Globalization.CultureInfo.InvariantCulture)), Database.P("@surcharge", String.IsNullOrWhiteSpace(v[4]) ? "-1" : v[4].Replace(',', '.')));
-                else
-                    _database.Execute("UPDATE products SET code=@code,name=@name,unit=@unit,unitPrice=@price,surchargePercent=@surcharge WHERE id=@id", Database.P("@id", existing["id"]), Database.P("@code", v[0]), Database.P("@name", v[1]), Database.P("@unit", v[2]), Database.P("@price", price.ToString(System.Globalization.CultureInfo.InvariantCulture)), Database.P("@surcharge", String.IsNullOrWhiteSpace(v[4]) ? "-1" : v[4].Replace(',', '.')));
-                Navigate("Productos");
-            }
+            var fields=new[]{"Nombre","NIT / Código","Dirección","Teléfono","Correo","Número inscripción RCC","Cuenta bancaria","Forma de pago","Operación","Contrato","Categoría"};var keys=new[]{"name","taxCode","address","phone","email","registrationNumber","bankAccount","paymentMethod","operation","contract","category"};
+            var old=id==null?null:_db.Query("SELECT * FROM clients WHERE id=@id",Database.P("@id",id)).Rows[0];var vals=keys.Select(k=>old==null?(k=="paymentMethod"?"TRANSFERENCIA":k=="operation"?"MAYORISTA":""):Convert.ToString(old[k])).ToArray();
+            using(var d=new TextRecordDialog("Datos del cliente",fields,vals)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;if(String.IsNullOrWhiteSpace(v[0]))throw new InvalidOperationException("El nombre es obligatorio.");
+                if(id==null){id=Guid.NewGuid().ToString();_db.Execute("INSERT INTO clients(id,name,taxCode,address,phone,email,registrationNumber,bankAccount,paymentMethod,operation,contract,category) VALUES(@id,@v0,@v1,@v2,@v3,@v4,@v5,@v6,@v7,@v8,@v9,@v10)",Database.P("@id",id),Database.P("@v0",v[0]),Database.P("@v1",v[1]),Database.P("@v2",v[2]),Database.P("@v3",v[3]),Database.P("@v4",v[4]),Database.P("@v5",v[5]),Database.P("@v6",v[6]),Database.P("@v7",v[7]),Database.P("@v8",v[8]),Database.P("@v9",v[9]),Database.P("@v10",v[10]));}
+                else _db.Execute("UPDATE clients SET name=@v0,taxCode=@v1,address=@v2,phone=@v3,email=@v4,registrationNumber=@v5,bankAccount=@v6,paymentMethod=@v7,operation=@v8,contract=@v9,category=@v10 WHERE id=@id",Database.P("@id",id),Database.P("@v0",v[0]),Database.P("@v1",v[1]),Database.P("@v2",v[2]),Database.P("@v3",v[3]),Database.P("@v4",v[4]),Database.P("@v5",v[5]),Database.P("@v6",v[6]),Database.P("@v7",v[7]),Database.P("@v8",v[8]),Database.P("@v9",v[9]),Database.P("@v10",v[10]));}
         }
-
+        private void ShowProducts()
+        {
+            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,code,name,unit,unitPrice,surchargePercent FROM products ORDER BY name");g.Columns["id"].Visible=false;string[] h={"Código","Descripción","UM","Precio","Recargo %"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            Toolbar(g,Button("＋ Nuevo",true,delegate{EditProduct(null);reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){EditProduct(id);reload();}}),Button("Eliminar",false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show("¿Eliminar el producto?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM products WHERE id=@id",Database.P("@id",id));reload();}}),Button("Actualizar",false,reload));reload();
+        }
+        private void EditProduct(string id)
+        {
+            var labels=new[]{"Código","Descripción","Unidad de medida","Precio","Recargo predeterminado (%)"};var old=id==null?null:_db.Query("SELECT * FROM products WHERE id=@id",Database.P("@id",id)).Rows[0];var vals=old==null?new[]{"","","","0","-1"}:new[]{Convert.ToString(old["code"]),Convert.ToString(old["name"]),Convert.ToString(old["unit"]),Convert.ToString(old["unitPrice"]),Convert.ToString(old["surchargePercent"])};
+            using(var d=new TextRecordDialog("Datos del producto",labels,vals)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;var price=BillingRules.Parse(v[3],"Precio");if(price<0||String.IsNullOrWhiteSpace(v[1]))throw new InvalidOperationException("Descripción y precio válido son obligatorios.");if(id==null){id=Guid.NewGuid().ToString();_db.Execute("INSERT INTO products(id,code,name,unit,unitPrice,surchargePercent) VALUES(@id,@c,@n,@u,@p,@s)",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",v[4]));}else _db.Execute("UPDATE products SET code=@c,name=@n,unit=@u,unitPrice=@p,surchargePercent=@s WHERE id=@id",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",v[4]));}
+        }
+        private void ShowDocuments(bool offer)
+        {
+            var table=offer?"offers":"invoices";var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT d.id,d.number,d.issueDate,c.name AS client,d.status,d.total FROM "+table+" d LEFT JOIN clients c ON c.id=d.clientId ORDER BY d.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Fecha","Cliente","Estado","Total"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            Toolbar(g,Button("＋ Nuevo",true,delegate{using(var e=new DocumentEditor(_db,offer,null,null))if(e.ShowDialog(this)==DialogResult.OK)reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,offer,id,null))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Duplicar",false,delegate{var id=Selected(g);if(id!=null){DuplicateDocument(id,offer);reload();}}),Button("Eliminar borrador",false,delegate{var id=Selected(g);if(id!=null){DeleteDraft(id,offer);reload();}}),Button("PDF",false,delegate{var id=Selected(g);if(id!=null)ExportPdf(id,offer);}),offer?Button("Convertir",true,delegate{var id=Selected(g);if(id!=null){ConvertOffer(id);reload();}}):Button("Actualizar",false,reload));reload();
+        }
+        private void DeleteDraft(string id,bool offer)
+        {
+            var table=offer?"offers":"invoices";var type=offer?"OFERTA":"FACTURA";var s=_db.Query(offer?"SELECT status,convertedInvoiceId FROM offers WHERE id=@id":"SELECT status,NULL AS convertedInvoiceId FROM invoices WHERE id=@id",Database.P("@id",id));if(s.Rows.Count==0)return;
+            if(Convert.ToString(s.Rows[0]["status"])!="BORRADOR"||s.Rows[0]["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show("Solo se pueden eliminar borradores no convertidos.");return;}if(MessageBox.Show("¿Eliminar este documento y sus líneas?","Confirmar",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+            _db.Transaction((c,t)=>{using(var q=new SQLiteCommand("DELETE FROM document_lines WHERE documentId=@id AND documentType=@type",c,t)){q.Parameters.AddWithValue("@id",id);q.Parameters.AddWithValue("@type",type);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("DELETE FROM "+table+" WHERE id=@id",c,t)){q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();}return 0;});
+        }
+        private string NextNumber(bool offer)
+        {
+            var t=_db.Query(offer?"SELECT number FROM offers":"SELECT number FROM invoices");long max=0;foreach(DataRow r in t.Rows){var digits=new string(Convert.ToString(r[0]).Reverse().TakeWhile(Char.IsDigit).Reverse().ToArray());long n;if(Int64.TryParse(digits,out n)&&n>max)max=n;}return (offer?"OF-":"FA-")+(max+1).ToString("D6",CultureInfo.InvariantCulture);
+        }
+        private void DuplicateDocument(string id,bool offer)
+        {
+            var table=offer?"offers":"invoices";var type=offer?"OFERTA":"FACTURA";var old=_db.Query("SELECT * FROM "+table+" WHERE id=@id",Database.P("@id",id));if(old.Rows.Count==0)return;var r=old.Rows[0];var newId=Guid.NewGuid().ToString();var number=NextNumber(offer);
+            _db.Transaction((c,t)=>{string sql=offer?
+"INSERT INTO offers(id,number,clientId,issueDate,validUntil,status,total,convertedInvoiceId,notes,paymentTerms,subtotal,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Id) VALUES(@id,@number,@client,@date,@valid,'BORRADOR',@total,NULL,@notes,@terms,@subtotal,@sur,@payment,@operation,@contract,@words,@c3)":
+"INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'BORRADOR',@subtotal,@total,@notes,@due,@terms,@sur,@payment,@operation,@contract,@words,@reference,@c3)";
+                using(var q=new SQLiteCommand(sql,c,t)){q.Parameters.AddWithValue("@id",newId);q.Parameters.AddWithValue("@number",number);q.Parameters.AddWithValue("@client",r["clientId"]);q.Parameters.AddWithValue("@date",r["issueDate"]);q.Parameters.AddWithValue("@total",r["total"]);q.Parameters.AddWithValue("@notes",r["notes"]);q.Parameters.AddWithValue("@terms",r["paymentTerms"]);q.Parameters.AddWithValue("@subtotal",r["subtotal"]);q.Parameters.AddWithValue("@sur",r["surchargeTotal"]);q.Parameters.AddWithValue("@payment",r["paymentMethod"]);q.Parameters.AddWithValue("@operation",r["operation"]);q.Parameters.AddWithValue("@contract",r["contract"]);q.Parameters.AddWithValue("@words",r["totalInWords"]);q.Parameters.AddWithValue("@c3",r["c3Id"]);if(offer)q.Parameters.AddWithValue("@valid",r["validUntil"]);else{q.Parameters.AddWithValue("@due",r["dueDate"]);q.Parameters.AddWithValue("@reference",r["c3Reference"]);}q.ExecuteNonQuery();}
+                using(var q=new SQLiteCommand("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) SELECT lower(hex(randomblob(16))),@new,@type,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse FROM document_lines WHERE documentId=@old AND documentType=@type",c,t)){q.Parameters.AddWithValue("@new",newId);q.Parameters.AddWithValue("@old",id);q.Parameters.AddWithValue("@type",type);q.ExecuteNonQuery();}return 0;});
+        }
+        private void ConvertOffer(string id)
+        {
+            var o=_db.Query("SELECT * FROM offers WHERE id=@id",Database.P("@id",id));if(o.Rows.Count==0)return;var r=o.Rows[0];if(Convert.ToString(r["status"])!="BORRADOR"||r["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show("Esta oferta ya fue convertida o no está en borrador.");return;}
+            var invoiceId=Guid.NewGuid().ToString();var number=NextNumber(false);
+            _db.Transaction((c,t)=>{using(var q=new SQLiteCommand("INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) SELECT @id,@number,clientId,issueDate,'BORRADOR',subtotal,total,notes,'',paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,'',c3Id FROM offers WHERE id=@offer",c,t)){q.Parameters.AddWithValue("@id",invoiceId);q.Parameters.AddWithValue("@number",number);q.Parameters.AddWithValue("@offer",id);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) SELECT lower(hex(randomblob(16))),@new,'FACTURA',productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse FROM document_lines WHERE documentId=@old AND documentType='OFERTA'",c,t)){q.Parameters.AddWithValue("@new",invoiceId);q.Parameters.AddWithValue("@old",id);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("UPDATE offers SET status='CONVERTIDA',convertedInvoiceId=@invoice WHERE id=@id",c,t)){q.Parameters.AddWithValue("@invoice",invoiceId);q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();}return 0;});MessageBox.Show("Oferta convertida en factura "+number+".");
+        }
+        private void ExportPdf(string id,bool offer)
+        {
+            var num=_db.Query(offer?"SELECT number FROM offers WHERE id=@id":"SELECT number FROM invoices WHERE id=@id",Database.P("@id",id));if(num.Rows.Count==0)return;
+            using(var s=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=(offer?"Oferta-":"Factura-")+Convert.ToString(num.Rows[0][0])+".pdf"})if(s.ShowDialog(this)==DialogResult.OK)try{new PdfService(_db).ExportDocument(id,offer,s.FileName);MessageBox.Show("PDF creado correctamente.");}catch(Exception ex){MessageBox.Show(ex.Message,"Error PDF");}
+        }
+        private void ShowC3()
+        {
+            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT b.id,b.number,b.name,b.issueDate,c.name AS client,(SELECT COUNT(*) FROM invoices i WHERE i.c3Id=b.id) AS invoices,(SELECT COUNT(*) FROM offers o WHERE o.c3Id=b.id) AS offers FROM c3_batches b LEFT JOIN clients c ON c.id=b.clientId ORDER BY b.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Nombre","Fecha","Cliente","Facturas","Ofertas"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            Toolbar(g,Button("＋ Nuevo C3",true,delegate{CreateC3();reload();}),Button("Añadir factura",true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Añadir oferta",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Eliminar grupo",false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show("El C3 contiene documentos. Elimina primero sus documentos.");else if(MessageBox.Show("¿Eliminar el grupo C3?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button("Actualizar",false,reload));reload();
+        }
+        private void CreateC3()
+        {
+            var clients=_db.Query("SELECT id,name FROM clients ORDER BY name");if(clients.Rows.Count==0){MessageBox.Show("Registra primero un cliente.");return;}using(var d=new C3Dialog(clients)){if(d.ShowDialog(this)!=DialogResult.OK)return;DateTime dt;if(!DateTime.TryParseExact(d.IssueDate,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out dt)){MessageBox.Show("Fecha no válida.");return;}var nums=_db.Query("SELECT number FROM c3_batches");long max=0;foreach(DataRow r in nums.Rows){long n;if(Int64.TryParse(Convert.ToString(r[0]).Replace("C3-",""),out n)&&n>max)max=n;}_db.Execute("INSERT INTO c3_batches(id,number,clientId,issueDate,name) VALUES(@id,@num,@client,@date,@name)",Database.P("@id",Guid.NewGuid().ToString()),Database.P("@num","C3-"+(max+1).ToString("D6")),Database.P("@client",d.ClientId),Database.P("@date",d.IssueDate),Database.P("@name",d.BatchName));}
+        }
         private void ShowCompany()
         {
-            var current = _database.Query("SELECT * FROM company_profile WHERE id=1");
-            var values = current.Rows.Count == 0 ? new[] { "", "", "MINCIN", "", "", "", "", "", "", "", "", "", "", "", "" } :
-                new[] { "legalName", "address", "ministry", "organism", "companyCode", "unitName", "nit", "phone", "email", "bankPayee", "bankAccount", "bankBranch", "preparedBy", "preparedByRole", "footer" };
-            var defaults = current.Rows.Count == 0 ? values : Array.ConvertAll(values, key => current.Rows[0][key].ToString());
-            using (var form = new RecordDialog("Datos de la empresa", new[] { "Nombre legal", "Dirección", "Ministerio", "Organismo", "Código empresa", "Unidad", "NIT", "Teléfono", "Correo", "Beneficiario bancario", "Cuenta bancaria", "Sucursal bancaria", "Preparado por", "Cargo", "Pie de página" }, defaults))
-            {
-                if (form.ShowDialog(this) != DialogResult.OK) return;
-                var v = form.Values;
-                _database.Execute(@"INSERT OR REPLACE INTO company_profile(id,legalName,address,ministry,organism,companyCode,unitName,nit,phone,email,bankPayee,bankAccount,bankBranch,preparedBy,preparedByRole,footer)
-VALUES(1,@a,@b,@c,@d,@e,@f,@g,@h,@i,@j,@k,@l,@m,@n,@o)", Database.P("@a",v[0]),Database.P("@b",v[1]),Database.P("@c",v[2]),Database.P("@d",v[3]),Database.P("@e",v[4]),Database.P("@f",v[5]),Database.P("@g",v[6]),Database.P("@h",v[7]),Database.P("@i",v[8]),Database.P("@j",v[9]),Database.P("@k",v[10]),Database.P("@l",v[11]),Database.P("@m",v[12]),Database.P("@n",v[13]),Database.P("@o",v[14]));
-                MessageBox.Show("Datos de la empresa guardados.", "Facturas Rápidas", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
+            var old=_db.Query("SELECT * FROM company_profile WHERE id=1");var keys=new[]{"legalName","address","ministry","organism","companyCode","unitName","nit","phone","email","bankPayee","bankAccount","bankBranch","preparedBy","preparedByRole","footer"};var labels=new[]{"Nombre legal","Dirección","Ministerio","Organismo","Código empresa","Unidad","NIT","Teléfono","Correo","Beneficiario bancario","Cuenta bancaria","Sucursal bancaria","Preparado por","Cargo","Pie de página"};var values=old.Rows.Count==0?new string[keys.Length]:keys.Select(k=>Convert.ToString(old.Rows[0][k])).ToArray();
+            using(var d=new TextRecordDialog("Perfil de empresa",labels,values)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;_db.Execute("INSERT OR REPLACE INTO company_profile(id,legalName,address,ministry,organism,companyCode,unitName,nit,phone,email,bankPayee,bankAccount,bankBranch,preparedBy,preparedByRole,footer,logoUri,logoBytes,signatureUri,stampUri) VALUES(1,@0,@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@11,@12,@13,@14,NULL,NULL,NULL,NULL)",Database.P("@0",v[0]),Database.P("@1",v[1]),Database.P("@2",v[2]),Database.P("@3",v[3]),Database.P("@4",v[4]),Database.P("@5",v[5]),Database.P("@6",v[6]),Database.P("@7",v[7]),Database.P("@8",v[8]),Database.P("@9",v[9]),Database.P("@10",v[10]),Database.P("@11",v[11]),Database.P("@12",v[12]),Database.P("@13",v[13]),Database.P("@14",v[14]));}
         }
-
         private void ShowBackups()
         {
-            var panel = new Panel { Dock = DockStyle.Top, Height = 190, BackColor = _surface, Padding = new Padding(24) };
-            var title = new Label { Dock = DockStyle.Top, Height = 34, Text = "Respaldos e intercambio con Android", Font = new Font("Segoe UI", 15F, FontStyle.Bold), ForeColor = _ink };
-            var text = new Label { Dock = DockStyle.Top, Height = 70, Text = "La base de datos local se encuentra en:\r\n" + _database.FilePath + "\r\n\r\nLa importación y exportación FRBK todavía no está habilitada.", ForeColor = _muted };
-            panel.Controls.Add(text); panel.Controls.Add(title); _content.Controls.Add(panel);
-        }
-
-        private void AddAction(FlowLayoutPanel panel, string text, Action action)
-        {
-            var button = MakeButton(text, false); button.Width = 130; button.Click += delegate { action(); }; panel.Controls.Add(button);
-        }
-
-        private Button MakeButton(string text, bool primary)
-        {
-            var button = new Button { Text = text, Size = new Size(112, 36), FlatStyle = FlatStyle.Flat, BackColor = primary ? _cyan : Color.FromArgb(232, 240, 245), ForeColor = primary ? Color.FromArgb(15, 48, 57) : _ink, Font = new Font("Segoe UI", 9F, FontStyle.Bold), Cursor = Cursors.Hand };
-            button.FlatAppearance.BorderSize = 0;
-            return button;
+            var panel=new Panel{Dock=DockStyle.Top,Height=220,BackColor=_surface,Padding=new Padding(22)};panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=56,Text="Respaldo SQLite · Copias de Android",Font=new Font("Segoe UI",14F,FontStyle.Bold),ForeColor=_ink});
+            panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=60,Text="Base local: "+_db.FilePath+"\r\nImporta una copia SQLite Android o exporta la base de Windows. Se valida integridad y tablas antes de sustituir datos.",ForeColor=_muted});
+            var row=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48};row.Controls.Add(Button("Exportar respaldo",true,delegate{using(var s=new SaveFileDialog{Filter="Respaldo SQLite (*.db)|*.db",FileName="facturas-rapidas.db"})if(s.ShowDialog(this)==DialogResult.OK)try{new BackupService(_db).Export(s.FileName);MessageBox.Show("Respaldo exportado.");}catch(Exception ex){MessageBox.Show(ex.Message,"Error de respaldo");}}));
+            row.Controls.Add(Button("Importar respaldo",false,delegate{using(var o=new OpenFileDialog{Filter="Respaldo SQLite (*.db)|*.db|Todos los archivos|*.*"})if(o.ShowDialog(this)==DialogResult.OK&&MessageBox.Show("Se reemplazarán los datos locales. ¿Continuar?","Restaurar respaldo",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)try{new BackupService(_db).Import(o.FileName);MessageBox.Show("Respaldo restaurado. Reinicia la aplicación para recargar los datos.");}catch(Exception ex){MessageBox.Show(ex.Message,"No se pudo restaurar");}}));panel.Controls.Add(row);_content.Controls.Add(panel);
         }
     }
-
-    internal sealed class RecordDialog : Form
+    internal sealed class TextRecordDialog:Form
     {
-        private readonly TextBox[] _fields;
-        public string[] Values { get { var result = new string[_fields.Length]; for (int i = 0; i < _fields.Length; i++) result[i] = _fields[i].Text.Trim(); return result; } }
-
-        public RecordDialog(string title, string[] labels, string[] initial)
+        private readonly TextBox[] _fields;public string[] Values{get{return _fields.Select(x=>x.Text.Trim()).ToArray();}}
+        public TextRecordDialog(string title,string[] labels,string[] initial)
         {
-            Text = title; StartPosition = FormStartPosition.CenterParent; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false; Width = 520; Height = Math.Max(260, 125 + labels.Length * 42); BackColor = Color.FromArgb(247, 250, 252); Font = new Font("Segoe UI", 9F);
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18), ColumnCount = 2, RowCount = labels.Length + 1 };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150)); layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            _fields = new TextBox[labels.Length];
-            for (int i = 0; i < labels.Length; i++)
-            {
-                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-                layout.Controls.Add(new Label { Text = labels[i], TextAlign = ContentAlignment.MiddleLeft, Dock = DockStyle.Fill, ForeColor = Color.FromArgb(66, 82, 98) }, 0, i);
-                _fields[i] = new TextBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, Text = initial != null && i < initial.Length ? initial[i] : "" };
-                layout.Controls.Add(_fields[i], 1, i);
-            }
-            var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill };
-            var save = new Button { Text = "Guardar", DialogResult = DialogResult.OK, Width = 92, Height = 30, BackColor = Color.FromArgb(36, 198, 217), FlatStyle = FlatStyle.Flat };
-            var cancel = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Width = 92, Height = 30 };
-            buttons.Controls.Add(save); buttons.Controls.Add(cancel); layout.Controls.Add(buttons, 0, labels.Length); layout.SetColumnSpan(buttons, 2); Controls.Add(layout); AcceptButton = save; CancelButton = cancel;
+            Text=title;StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=false;ShowInTaskbar=false;Width=600;Height=Math.Max(300,150+labels.Length*38);Font=new Font("Segoe UI",9F);
+            var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=2,RowCount=labels.Length+1};root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,175));root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));_fields=new TextBox[labels.Length];
+            for(int i=0;i<labels.Length;i++){root.RowStyles.Add(new RowStyle(SizeType.Absolute,36));root.Controls.Add(new Label{Text=labels[i],Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft},0,i);_fields[i]=new TextBox{Dock=DockStyle.Fill,Text=initial!=null&&i<initial.Length?initial[i]:""};root.Controls.Add(_fields[i],1,i);}
+            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new Button{Text="Guardar",DialogResult=DialogResult.OK,Width=95};var cancel=new Button{Text="Cancelar",DialogResult=DialogResult.Cancel,Width=95};buttons.Controls.Add(ok);buttons.Controls.Add(cancel);root.Controls.Add(buttons,0,labels.Length);root.SetColumnSpan(buttons,2);Controls.Add(root);AcceptButton=ok;CancelButton=cancel;
         }
+    }
+    internal sealed class C3Dialog:Form
+    {
+        private readonly ComboBox _client=new ComboBox();private readonly TextBox _date=new TextBox();private readonly TextBox _name=new TextBox();
+        public string ClientId{get{return Convert.ToString(_client.SelectedValue);}}public string IssueDate{get{return _date.Text.Trim();}}public string BatchName{get{return _name.Text.Trim();}}
+        public C3Dialog(DataTable clients)
+        {
+            Text="Nuevo comprobante C3";StartPosition=FormStartPosition.CenterParent;Width=470;Height=260;FormBorderStyle=FormBorderStyle.FixedDialog;_client.DataSource=clients;_client.DisplayMember="name";_client.ValueMember="id";_client.Dock=DockStyle.Fill;_date.Text=DateTime.Today.ToString("yyyy-MM-dd");
+            var grid=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(18),ColumnCount=2,RowCount=4};grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,120));grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));Add(grid,"Cliente",_client,0);Add(grid,"Fecha AAAA-MM-DD",_date,1);Add(grid,"Nombre",_name,2);
+            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new Button{Text="Crear C3",DialogResult=DialogResult.OK};var cancel=new Button{Text="Cancelar",DialogResult=DialogResult.Cancel};buttons.Controls.Add(ok);buttons.Controls.Add(cancel);grid.Controls.Add(buttons,0,3);grid.SetColumnSpan(buttons,2);Controls.Add(grid);AcceptButton=ok;CancelButton=cancel;
+        }
+        private static void Add(TableLayoutPanel p,string label,Control c,int row){p.Controls.Add(new Label{Text=label,TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},0,row);c.Dock=DockStyle.Fill;p.Controls.Add(c,1,row);}
     }
 }

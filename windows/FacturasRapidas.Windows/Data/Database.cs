@@ -15,8 +15,8 @@ namespace FacturasRapidas.Windows.Data
         {
             var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FacturasRapidas");
             Directory.CreateDirectory(folder);
-            FilePath = Path.Combine(folder, "facturas-rapidas.sqlite");
-            _connectionString = new SQLiteConnectionStringBuilder { DataSource = FilePath, ForeignKeys = true, JournalMode = SQLiteJournalModeEnum.Wal }.ToString();
+            FilePath = Path.Combine(folder, "facturas-rapidas.db");
+            _connectionString = new SQLiteConnectionStringBuilder { DataSource = FilePath, ForeignKeys = true, JournalMode = SQLiteJournalModeEnum.Delete, Pooling = false }.ToString();
             Initialize();
         }
 
@@ -39,42 +39,32 @@ namespace FacturasRapidas.Windows.Data
             {
                 command.CommandText = @"
 CREATE TABLE IF NOT EXISTS clients (
- id TEXT PRIMARY KEY, name TEXT NOT NULL, taxCode TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '',
- phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', registrationNumber TEXT NOT NULL DEFAULT '',
- bankAccount TEXT NOT NULL DEFAULT '', paymentMethod TEXT NOT NULL DEFAULT 'TRANSFERENCIA',
- operation TEXT NOT NULL DEFAULT 'MAYORISTA', contract TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '');
+ id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, taxCode TEXT NOT NULL, address TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL,
+ registrationNumber TEXT NOT NULL, bankAccount TEXT NOT NULL, paymentMethod TEXT NOT NULL, operation TEXT NOT NULL, contract TEXT NOT NULL, category TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS products (
- id TEXT PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL DEFAULT '',
- unitPrice TEXT NOT NULL DEFAULT '0', surchargePercent TEXT NOT NULL DEFAULT '-1');
-CREATE TABLE IF NOT EXISTS company_profile (
- id INTEGER PRIMARY KEY CHECK(id=1), legalName TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '',
- ministry TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '',
- footer TEXT NOT NULL DEFAULT '', logoUri TEXT, logoBytes BLOB, organism TEXT NOT NULL DEFAULT 'MINCIN',
- companyCode TEXT NOT NULL DEFAULT '', unitName TEXT NOT NULL DEFAULT '', nit TEXT NOT NULL DEFAULT '',
- bankPayee TEXT NOT NULL DEFAULT '', bankAccount TEXT NOT NULL DEFAULT '', bankBranch TEXT NOT NULL DEFAULT '',
- preparedBy TEXT NOT NULL DEFAULT '', preparedByRole TEXT NOT NULL DEFAULT '', signatureUri TEXT, stampUri TEXT);
-CREATE TABLE IF NOT EXISTS c3_batches (
- id TEXT PRIMARY KEY, number TEXT NOT NULL UNIQUE, clientId TEXT NOT NULL, issueDate TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
- FOREIGN KEY(clientId) REFERENCES clients(id));
+ id TEXT NOT NULL PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL, unitPrice TEXT NOT NULL, surchargePercent TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS invoices (
- id TEXT PRIMARY KEY, number TEXT NOT NULL, clientId TEXT, issueDate TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'BORRADOR',
- subtotal TEXT NOT NULL DEFAULT '0', total TEXT NOT NULL DEFAULT '0', notes TEXT NOT NULL DEFAULT '',
- dueDate TEXT NOT NULL DEFAULT '', paymentTerms TEXT NOT NULL DEFAULT '', surchargeTotal TEXT NOT NULL DEFAULT '0',
- paymentMethod TEXT NOT NULL DEFAULT '', operation TEXT NOT NULL DEFAULT '', contract TEXT NOT NULL DEFAULT '',
- totalInWords TEXT NOT NULL DEFAULT '', c3Reference TEXT NOT NULL DEFAULT '', c3Id TEXT);
+ id TEXT NOT NULL PRIMARY KEY, number TEXT NOT NULL, clientId TEXT, issueDate TEXT NOT NULL, status TEXT NOT NULL, subtotal TEXT NOT NULL,
+ total TEXT NOT NULL, notes TEXT NOT NULL, dueDate TEXT NOT NULL, paymentTerms TEXT NOT NULL, surchargeTotal TEXT NOT NULL, paymentMethod TEXT NOT NULL,
+ operation TEXT NOT NULL, contract TEXT NOT NULL, totalInWords TEXT NOT NULL, c3Reference TEXT NOT NULL, c3Id TEXT);
 CREATE TABLE IF NOT EXISTS offers (
- id TEXT PRIMARY KEY, number TEXT NOT NULL, clientId TEXT, issueDate TEXT NOT NULL, validUntil TEXT NOT NULL DEFAULT '',
- status TEXT NOT NULL DEFAULT 'BORRADOR', total TEXT NOT NULL DEFAULT '0', convertedInvoiceId TEXT, notes TEXT NOT NULL DEFAULT '',
- paymentTerms TEXT NOT NULL DEFAULT '', subtotal TEXT NOT NULL DEFAULT '0', surchargeTotal TEXT NOT NULL DEFAULT '0',
- paymentMethod TEXT NOT NULL DEFAULT '', operation TEXT NOT NULL DEFAULT '', contract TEXT NOT NULL DEFAULT '',
- totalInWords TEXT NOT NULL DEFAULT '', c3Id TEXT);
+ id TEXT NOT NULL PRIMARY KEY, number TEXT NOT NULL, clientId TEXT, issueDate TEXT NOT NULL, validUntil TEXT NOT NULL, status TEXT NOT NULL,
+ total TEXT NOT NULL, convertedInvoiceId TEXT, notes TEXT NOT NULL, paymentTerms TEXT NOT NULL, subtotal TEXT NOT NULL, surchargeTotal TEXT NOT NULL,
+ paymentMethod TEXT NOT NULL, operation TEXT NOT NULL, contract TEXT NOT NULL, totalInWords TEXT NOT NULL, c3Id TEXT);
 CREATE TABLE IF NOT EXISTS document_lines (
- id TEXT PRIMARY KEY, documentId TEXT NOT NULL, documentType TEXT NOT NULL, productId TEXT, description TEXT NOT NULL,
- quantity TEXT NOT NULL, unitPrice TEXT NOT NULL, lineTotal TEXT NOT NULL, productCode TEXT NOT NULL DEFAULT '',
- unit TEXT NOT NULL DEFAULT '', surchargePercent TEXT NOT NULL DEFAULT '0', surchargeAmount TEXT NOT NULL DEFAULT '0',
- warehouse TEXT NOT NULL DEFAULT '');
-CREATE INDEX IF NOT EXISTS ix_document_lines_document ON document_lines(documentId, documentType);
-";
+ id TEXT NOT NULL PRIMARY KEY, documentId TEXT NOT NULL, documentType TEXT NOT NULL, productId TEXT, description TEXT NOT NULL,
+ quantity TEXT NOT NULL, unitPrice TEXT NOT NULL, lineTotal TEXT NOT NULL, productCode TEXT NOT NULL, unit TEXT NOT NULL,
+ surchargePercent TEXT NOT NULL, surchargeAmount TEXT NOT NULL, warehouse TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS index_document_lines_documentId_documentType ON document_lines(documentId, documentType);
+CREATE TABLE IF NOT EXISTS company_profile (
+ id INTEGER NOT NULL PRIMARY KEY, legalName TEXT NOT NULL, address TEXT NOT NULL, ministry TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL,
+ footer TEXT NOT NULL, logoUri TEXT, logoBytes BLOB, organism TEXT NOT NULL, companyCode TEXT NOT NULL, unitName TEXT NOT NULL, nit TEXT NOT NULL,
+ bankPayee TEXT NOT NULL, bankAccount TEXT NOT NULL, bankBranch TEXT NOT NULL, preparedBy TEXT NOT NULL, preparedByRole TEXT NOT NULL,
+ signatureUri TEXT, stampUri TEXT);
+CREATE TABLE IF NOT EXISTS c3_batches (
+ id TEXT NOT NULL PRIMARY KEY, number TEXT NOT NULL, clientId TEXT NOT NULL, issueDate TEXT NOT NULL, name TEXT NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS index_c3_batches_number ON c3_batches(number);
+PRAGMA user_version=7;";
                 command.ExecuteNonQuery();
             }
         }
@@ -107,14 +97,28 @@ CREATE INDEX IF NOT EXISTS ix_document_lines_document ON document_lines(document
             }
         }
 
-        public static SQLiteParameter P(string name, object value)
+        public T Transaction<T>(Func<SQLiteConnection, SQLiteTransaction, T> action)
         {
-            return new SQLiteParameter(name, value ?? DBNull.Value);
+            using (var connection = Open())
+            using (var transaction = connection.BeginTransaction())
+            {
+                var result = action(connection, transaction);
+                transaction.Commit();
+                return result;
+            }
         }
 
-        public static string DecimalText(decimal value)
+        public void Checkpoint()
         {
-            return value.ToString(CultureInfo.InvariantCulture);
+            using (var connection = Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+                command.ExecuteNonQuery();
+            }
         }
+
+        public static SQLiteParameter P(string name, object value) { return new SQLiteParameter(name, value ?? DBNull.Value); }
+        public static string DecimalText(decimal value) { return value.ToString(CultureInfo.InvariantCulture); }
     }
 }

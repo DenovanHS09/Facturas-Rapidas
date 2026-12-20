@@ -1,48 +1,46 @@
 name: Validación Windows x86
-
 on:
   push:
     branches: ["feature/windows7-x86-foundation"]
-    paths:
-      - "windows/**"
-      - ".github/workflows/windows-ci.yml"
+    paths: ["windows/**", ".github/workflows/windows-ci.yml"]
   pull_request:
     branches: [main]
-    paths:
-      - "windows/**"
-      - ".github/workflows/windows-ci.yml"
+    paths: ["windows/**", ".github/workflows/windows-ci.yml"]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build-windows-x86:
-    name: Compilar Windows x86 (.NET Framework 4.8)
+    name: Compilar y probar Windows x86 (.NET Framework 4.8)
     runs-on: windows-2022
     steps:
       - name: Descargar código
         uses: actions/checkout@v4
-
       - name: Configurar MSBuild
         uses: microsoft/setup-msbuild@v2
-
       - name: Restaurar paquetes NuGet
         run: nuget restore windows/FacturasRapidas.Windows.sln
-
       - name: Compilar Release x86
         shell: pwsh
+        run: msbuild windows/FacturasRapidas.Windows.sln /m /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
+      - name: Ejecutar pruebas del núcleo y SQLite
+        shell: pwsh
         run: |
-          msbuild windows/FacturasRapidas.Windows.sln /m /p:Configuration=Release /p:Platform=x86 /p:RestorePackages=false /verbosity:minimal
-
+          $exe = "windows/FacturasRapidas.Windows/bin/Release/FacturasRapidas.Windows.exe"
+          if (!(Test-Path $exe)) { throw "No se generó el ejecutable x86." }
+          & $exe --self-test
+          if ($LASTEXITCODE -ne 0) { throw "Fallaron las pruebas automáticas de Windows." }
       - name: Preparar paquete portable x86
         shell: pwsh
         run: |
           $source = "windows/FacturasRapidas.Windows/bin/Release"
-          if (!(Test-Path "$source/FacturasRapidas.Windows.exe")) { throw "No se generó el ejecutable." }
           New-Item -ItemType Directory -Force -Path "artifacts/FacturasRapidas-Windows-x86" | Out-Null
           Copy-Item "$source/*" "artifacts/FacturasRapidas-Windows-x86/" -Recurse -Force
-
+          if (!(Test-Path "artifacts/FacturasRapidas-Windows-x86/SQLite.Interop.dll")) {
+            $native = Get-ChildItem "windows/packages/System.Data.SQLite.Core.1.0.119.0" -Filter "SQLite.Interop.dll" -Recurse | Where-Object { $_.FullName -match "\\x86\\" } | Select-Object -First 1
+            if ($null -eq $native) { throw "No se encontró SQLite.Interop.dll x86." }
+            Copy-Item $native.FullName "artifacts/FacturasRapidas-Windows-x86/SQLite.Interop.dll"
+          }
       - name: Publicar paquete de prueba
         uses: actions/upload-artifact@v4
         with:

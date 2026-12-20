@@ -1,0 +1,129 @@
+using System;
+using System.Data;
+using System.Data.SQLite;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Windows.Forms;
+using FacturasRapidas.Windows.Data;
+
+namespace FacturasRapidas.Windows
+{
+    internal sealed class DocumentEditor : Form
+    {
+        private readonly Database _db;
+        private readonly bool _offer;
+        private readonly string _documentId;
+        private readonly string _c3Id;
+        private readonly ComboBox _client = new ComboBox();
+        private readonly TextBox _number = new TextBox();
+        private readonly TextBox _date = new TextBox();
+        private readonly TextBox _due = new TextBox();
+        private readonly TextBox _notes = new TextBox();
+        private readonly TextBox _terms = new TextBox();
+        private readonly TextBox _payment = new TextBox();
+        private readonly TextBox _operation = new TextBox();
+        private readonly TextBox _contract = new TextBox();
+        private readonly DataGridView _lines = new DataGridView();
+        private readonly Label _totals = new Label();
+
+        public DocumentEditor(Database db, bool offer, string documentId, string c3Id)
+        {
+            _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id;
+            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; Width=1050; Height=720; MinimumSize=new Size(900,620); Font=new Font("Segoe UI",9);
+            Build();
+            LoadData();
+        }
+
+        private void Build()
+        {
+            var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=4,RowCount=5};
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,42)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,74));
+            AddField(root,"Cliente",_client,0,0); AddField(root,"Número",_number,2,0); AddField(root,"Fecha",_date,0,1); AddField(root,_offer?"Válida hasta":"Vence",_due,2,1);
+            _client.DropDownStyle=ComboBoxStyle.DropDownList;
+            _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código"); _lines.Columns.Add("unit","UM");
+            var productCol=new DataGridViewComboBoxColumn{HeaderText="Producto",Name="product",DisplayStyle=DataGridViewComboBoxDisplayStyle.ComboBox};
+            var products=_db.Query("SELECT id,code,name FROM products ORDER BY name");
+            productCol.Items.Add(""); foreach(DataRow p in products.Rows) productCol.Items.Add(Convert.ToString(p["id"])+" · "+Convert.ToString(p["code"])+" · "+Convert.ToString(p["name"]));
+            _lines.Columns.Insert(0,productCol);
+            _lines.CellValueChanged+=delegate{Recalculate();}; _lines.RowsRemoved+=delegate{Recalculate();};
+            root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
+            var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2}; bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,70)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,30));
+            _notes.Multiline=true; _terms.Text=""; bottom.Controls.Add(_notes,0,0); bottom.SetRowSpan(_notes,2);
+            var extra=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown};
+            extra.Controls.Add(_terms); extra.Controls.Add(_payment); extra.Controls.Add(_operation); extra.Controls.Add(_contract); _totals.AutoSize=true; extra.Controls.Add(_totals); bottom.Controls.Add(extra,1,0); bottom.SetRowSpan(extra,2);
+            root.Controls.Add(bottom,0,4); root.SetColumnSpan(bottom,4);
+            var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=42,FlowDirection=FlowDirection.RightToLeft};
+            var save=new Button{Text="Guardar documento",Width=145,Height=34,DialogResult=DialogResult.None}; save.Click+=delegate{try{SaveDocument(); DialogResult=DialogResult.OK; Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
+            var cancel=new Button{Text="Cancelar",Width=95,Height=34}; cancel.Click+=delegate{Close();}; buttons.Controls.Add(save); buttons.Controls.Add(cancel);
+            Controls.Add(buttons); Controls.Add(root);
+            _client.DataSource=_db.Query("SELECT id,name FROM clients ORDER BY name"); _client.DisplayMember="name"; _client.ValueMember="id";
+        }
+
+        private static void AddField(TableLayoutPanel root,string label,Control field,int col,int row)
+        {
+            root.Controls.Add(new Label{Text=label,TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},col,row);
+            field.Dock=DockStyle.Fill; root.Controls.Add(field,col+1,row);
+        }
+
+        private void LoadData()
+        {
+            _date.Text=DateTime.Today.ToString("yyyy-MM-dd");
+            if(_documentId==null){_number.Text=NextNumber(); return;}
+            var h=_db.Query(_offer?"SELECT * FROM offers WHERE id=@id":"SELECT * FROM invoices WHERE id=@id",Database.P("@id",_documentId));
+            if(h.Rows.Count==0)throw new InvalidOperationException("El documento no existe.");
+            var r=h.Rows[0]; _number.Text=Convert.ToString(r["number"]); _date.Text=Convert.ToString(r["issueDate"]); _due.Text=Convert.ToString(r[_offer?"validUntil":"dueDate"]); _notes.Text=Convert.ToString(r["notes"]); _terms.Text=Convert.ToString(r["paymentTerms"]); _payment.Text=Convert.ToString(r["paymentMethod"]); _operation.Text=Convert.ToString(r["operation"]); _contract.Text=Convert.ToString(r["contract"]);
+            if(r["clientId"]!=DBNull.Value)_client.SelectedValue=Convert.ToString(r["clientId"]);
+            var lines=_db.Query("SELECT * FROM document_lines WHERE documentId=@id AND documentType=@type ORDER BY rowid",Database.P("@id",_documentId),Database.P("@type",_offer?"OFERTA":"FACTURA"));
+            foreach(DataRow line in lines.Rows)_lines.Rows.Add("",Convert.ToString(line["description"]),Convert.ToString(line["quantity"]),Convert.ToString(line["unitPrice"]),Convert.ToString(line["surchargePercent"]),Convert.ToString(line["productCode"]),Convert.ToString(line["unit"]));
+            Recalculate();
+        }
+
+        private string NextNumber()
+        {
+            var table=_db.Query(_offer?"SELECT number FROM offers":"SELECT number FROM invoices");
+            var prefix=_offer?"OF-":"FA-"; long max=0;
+            foreach(DataRow row in table.Rows){var n=Convert.ToString(row["number"]); long value; var digits=new string(n.Reverse().TakeWhile(Char.IsDigit).Reverse().ToArray()); if(Int64.TryParse(digits,out value)&&value>max)max=value;}
+            return prefix+(max+1).ToString("D6",CultureInfo.InvariantCulture);
+        }
+
+        private void Recalculate()
+        {
+            decimal subtotal=0m,surcharge=0m;
+            foreach(DataGridViewRow row in _lines.Rows){if(row.IsNewRow)continue; decimal q,p,s; if(Decimal.TryParse(Convert.ToString(row.Cells["quantity"].Value),NumberStyles.Number,CultureInfo.InvariantCulture,out q)&&Decimal.TryParse(Convert.ToString(row.Cells["unitPrice"].Value),NumberStyles.Number,CultureInfo.InvariantCulture,out p)){Decimal.TryParse(Convert.ToString(row.Cells["surcharge"].Value),NumberStyles.Number,CultureInfo.InvariantCulture,out s); var b=Decimal.Round(q*p,2,MidpointRounding.AwayFromZero); subtotal+=b;surcharge+=Decimal.Round(b*s/100m,2,MidpointRounding.AwayFromZero);}}
+            _totals.Text="Subtotal: "+subtotal.ToString("0.00")+"   Recargos: "+surcharge.ToString("0.00")+"   TOTAL: "+(subtotal+surcharge).ToString("0.00");
+        }
+
+        private void SaveDocument()
+        {
+            if(String.IsNullOrWhiteSpace(_number.Text))throw new InvalidOperationException("El número es obligatorio.");
+            DateTime parsed;if(!DateTime.TryParseExact(_date.Text,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))throw new InvalidOperationException("La fecha debe usar AAAA-MM-DD.");
+            var clientId=_client.SelectedValue==null?null:Convert.ToString(_client.SelectedValue);
+            if(String.IsNullOrWhiteSpace(clientId))throw new InvalidOperationException("Selecciona un cliente.");
+            var lines=_lines.Rows.Cast<DataGridViewRow>().Where(r=>!r.IsNewRow).ToList(); if(lines.Count==0)throw new InvalidOperationException("Agrega al menos un concepto.");
+            _db.Transaction((connection,transaction)=>{
+                var id=_documentId??Guid.NewGuid().ToString(); var type=_offer?"OFERTA":"FACTURA";
+                var subtotal=0m;var surTotal=0m;
+                var normalized=new System.Collections.Generic.List<object[]>();
+                foreach(var row in lines)
+                {
+                    var description=Convert.ToString(row.Cells["description"].Value); if(String.IsNullOrWhiteSpace(description))throw new InvalidOperationException("Cada línea necesita una descripción.");
+                    var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),"Cantidad");var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),"Precio");var s=String.IsNullOrWhiteSpace(Convert.ToString(row.Cells["surcharge"].Value))?0m:BillingRules.Parse(Convert.ToString(row.Cells["surcharge"].Value),"Recargo");
+                    var amount=BillingRules.Calculate(q,p,s,true);subtotal+=amount.Subtotal;surTotal+=amount.Surcharge;
+                    normalized.Add(new object[]{Guid.NewGuid().ToString(),id,type,description.Trim(),BillingRules.Store(q),BillingRules.Store(p),BillingRules.Store(amount.Subtotal),Convert.ToString(row.Cells["code"].Value)??"",Convert.ToString(row.Cells["unit"].Value)??"",BillingRules.Store(s),BillingRules.Store(amount.Surcharge)});
+                }
+                using(var cmd=new SQLiteCommand(connection))
+                {
+                    cmd.Transaction=transaction;
+                    if(_offer)cmd.CommandText="INSERT OR REPLACE INTO offers(id,number,clientId,issueDate,validUntil,status,total,convertedInvoiceId,notes,paymentTerms,subtotal,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Id) VALUES(@id,@number,@client,@date,@due,'BORRADOR',@total,NULL,@notes,@terms,@subtotal,@surcharge,@payment,@operation,@contract,'',@c3)";
+                    else cmd.CommandText="INSERT OR REPLACE INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'BORRADOR',@subtotal,@total,@notes,@due,@terms,@surcharge,@payment,@operation,@contract,'','',@c3)";
+                    cmd.Parameters.AddWithValue("@id",id);cmd.Parameters.AddWithValue("@number",_number.Text.Trim());cmd.Parameters.AddWithValue("@client",clientId);cmd.Parameters.AddWithValue("@date",_date.Text);cmd.Parameters.AddWithValue("@due",_due.Text);cmd.Parameters.AddWithValue("@notes",_notes.Text);cmd.Parameters.AddWithValue("@terms",_terms.Text);cmd.Parameters.AddWithValue("@payment",_payment.Text);cmd.Parameters.AddWithValue("@operation",_operation.Text);cmd.Parameters.AddWithValue("@contract",_contract.Text);cmd.Parameters.AddWithValue("@subtotal",BillingRules.Store(subtotal));cmd.Parameters.AddWithValue("@surcharge",BillingRules.Store(surTotal));cmd.Parameters.AddWithValue("@total",BillingRules.Store(subtotal+surTotal));cmd.Parameters.AddWithValue("@c3",_c3Id==null?(object)DBNull.Value:_c3Id);cmd.ExecuteNonQuery();
+                    cmd.Parameters.Clear();cmd.CommandText="DELETE FROM document_lines WHERE documentId=@id AND documentType=@type";cmd.Parameters.AddWithValue("@id",id);cmd.Parameters.AddWithValue("@type",type);cmd.ExecuteNonQuery();
+                    foreach(var line in normalized){cmd.Parameters.Clear();cmd.CommandText="INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) VALUES(@id,@doc,@type,NULL,@description,@quantity,@price,@total,@code,@unit,@percent,@surcharge,'')";cmd.Parameters.AddWithValue("@id",line[0]);cmd.Parameters.AddWithValue("@doc",line[1]);cmd.Parameters.AddWithValue("@type",line[2]);cmd.Parameters.AddWithValue("@description",line[3]);cmd.Parameters.AddWithValue("@quantity",line[4]);cmd.Parameters.AddWithValue("@price",line[5]);cmd.Parameters.AddWithValue("@total",line[6]);cmd.Parameters.AddWithValue("@code",line[7]);cmd.Parameters.AddWithValue("@unit",line[8]);cmd.Parameters.AddWithValue("@percent",line[9]);cmd.Parameters.AddWithValue("@surcharge",line[10]);cmd.ExecuteNonQuery();}
+                }
+                return id;
+            });
+        }
+    }
+}
