@@ -26,7 +26,7 @@ jobs:
       - name: Preparar runtime SQLite x86
         shell: pwsh
         run: |
-          $package = "windows/packages/SourceGear.sqlite3.3.53.4.1"
+          $package = "windows/packages/SourceGear.sqlite3.3.55.0"
           $native = Get-ChildItem $package -Filter "e_sqlite3.dll" -Recurse | Where-Object { $_.FullName -match "win-x86|x86" } | Select-Object -First 1
           if ($null -eq $native) { $native = Get-ChildItem $package -Filter "e_sqlite3.dll" -Recurse | Select-Object -First 1 }
           if ($null -eq $native) { throw "No se encontró e_sqlite3.dll en el paquete SQLite." }
