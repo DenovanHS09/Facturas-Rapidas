@@ -42,7 +42,7 @@ namespace FacturasRapidas.Windows
             root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,42)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,74));
             AddField(root,"Cliente",_client,0,0); AddField(root,"Número",_number,2,0); AddField(root,"Fecha",_date,0,1); AddField(root,_offer?"Válida hasta":"Vence",_due,2,1);
             _client.DropDownStyle=ComboBoxStyle.DropDownList;
-            _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código"); _lines.Columns.Add("unit","UM");
+            _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código"); _lines.Columns.Add("unit","UM"); _lines.Columns.Add("lineTotal","Importe"); _lines.Columns["lineTotal"].ReadOnly=true;
             var productCol=new DataGridViewComboBoxColumn{HeaderText="Producto",Name="product",DisplayStyle=DataGridViewComboBoxDisplayStyle.ComboBox};
             var products=_db.Query("SELECT id,code,name FROM products ORDER BY name");
             productCol.Items.Add(""); foreach(DataRow p in products.Rows) productCol.Items.Add(Convert.ToString(p["id"])+" · "+Convert.ToString(p["code"])+" · "+Convert.ToString(p["name"]));
@@ -104,7 +104,7 @@ namespace FacturasRapidas.Windows
                     var product=_db.Query("SELECT id,code,name FROM products WHERE id=@id",Database.P("@id",Convert.ToString(line["productId"])));
                     if(product.Rows.Count>0)productDisplay=Convert.ToString(product.Rows[0]["id"])+" · "+Convert.ToString(product.Rows[0]["code"])+" · "+Convert.ToString(product.Rows[0]["name"]);
                 }
-                _lines.Rows.Add(productDisplay,Convert.ToString(line["description"]),Convert.ToString(line["quantity"]),Convert.ToString(line["unitPrice"]),Convert.ToString(line["surchargePercent"]),Convert.ToString(line["productCode"]),Convert.ToString(line["unit"]));
+                _lines.Rows.Add(productDisplay,Convert.ToString(line["description"]),Convert.ToString(line["quantity"]),Convert.ToString(line["unitPrice"]),Convert.ToString(line["surchargePercent"]),Convert.ToString(line["productCode"]),Convert.ToString(line["unit"]),Convert.ToString(line["lineTotal"]));
             }
             Recalculate();
         }
@@ -120,7 +120,21 @@ namespace FacturasRapidas.Windows
         private void Recalculate()
         {
             decimal subtotal=0m,surcharge=0m;
-            foreach(DataGridViewRow row in _lines.Rows){if(row.IsNewRow)continue; decimal q,p,s; if(Decimal.TryParse(Convert.ToString(row.Cells["quantity"].Value),NumberStyles.Number,CultureInfo.InvariantCulture,out q)&&Decimal.TryParse(Convert.ToString(row.Cells["unitPrice"].Value),NumberStyles.Number,CultureInfo.InvariantCulture,out p)){Decimal.TryParse(Convert.ToString(row.Cells["surcharge"].Value),NumberStyles.Number,CultureInfo.InvariantCulture,out s); var b=Decimal.Round(q*p,2,MidpointRounding.AwayFromZero); subtotal+=b;surcharge+=Decimal.Round(b*s/100m,2,MidpointRounding.AwayFromZero);}}
+            foreach(DataGridViewRow row in _lines.Rows)
+            {
+                if(row.IsNewRow)continue;
+                try
+                {
+                    var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),"Cantidad");
+                    var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),"Precio");
+                    var raw=Convert.ToString(row.Cells["surcharge"].Value);
+                    var percent=String.IsNullOrWhiteSpace(raw)?0m:BillingRules.Parse(raw,"Recargo");
+                    var amount=BillingRules.Calculate(q,p,percent,true);
+                    subtotal+=amount.Subtotal;surcharge+=amount.Surcharge;
+                    row.Cells["lineTotal"].Value=BillingRules.Money(amount.Total);
+                }
+                catch { row.Cells["lineTotal"].Value=""; }
+            }
             _totals.Text="Subtotal: "+subtotal.ToString("0.00")+"   Recargos: "+surcharge.ToString("0.00")+"   TOTAL: "+(subtotal+surcharge).ToString("0.00");
         }
 
