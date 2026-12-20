@@ -228,7 +228,24 @@ namespace FacturasRapidas.Windows
         {
             Text=title;StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=false;ShowInTaskbar=false;Width=600;Height=Math.Max(300,150+labels.Length*38);Font=new Font("Segoe UI",9F);
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=2,RowCount=labels.Length+1};root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,175));root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));_fields=new TextBox[labels.Length];
-            for(int i=0;i<labels.Length;i++){root.RowStyles.Add(new RowStyle(SizeType.Absolute,36));root.Controls.Add(new Label{Text=labels[i],Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft},0,i);_fields[i]=new TextBox{Dock=DockStyle.Fill,Text=initial!=null&&i<initial.Length?initial[i]:""};root.Controls.Add(_fields[i],1,i);}
+            for(int i=0;i<labels.Length;i++)
+            {
+                root.RowStyles.Add(new RowStyle(SizeType.Absolute,36));
+                root.Controls.Add(new Label{Text=labels[i],Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft},0,i);
+                _fields[i]=new TextBox{Dock=DockStyle.Fill,Text=initial!=null&&i<initial.Length?initial[i]:""};
+                if(labels[i].StartsWith("Ruta ",StringComparison.OrdinalIgnoreCase))
+                {
+                    var holder=new Panel{Dock=DockStyle.Fill};
+                    var browse=new Button{Text="…",Dock=DockStyle.Right,Width=38,FlatStyle=FlatStyle.Flat};
+                    browse.Click+=delegate
+                    {
+                        using(var dialog=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar imagen"})
+                            if(dialog.ShowDialog(this)==DialogResult.OK)_fields[i].Text=dialog.FileName;
+                    };
+                    holder.Controls.Add(_fields[i]);holder.Controls.Add(browse);root.Controls.Add(holder,1,i);
+                }
+                else root.Controls.Add(_fields[i],1,i);
+            }
             var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new Button{Text="Guardar",DialogResult=DialogResult.OK,Width=95};var cancel=new Button{Text="Cancelar",DialogResult=DialogResult.Cancel,Width=95};buttons.Controls.Add(ok);buttons.Controls.Add(cancel);root.Controls.Add(buttons,0,labels.Length);root.SetColumnSpan(buttons,2);Controls.Add(root);AcceptButton=ok;CancelButton=cancel;
         }
     }
