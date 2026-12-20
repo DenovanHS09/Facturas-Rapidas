@@ -9,8 +9,8 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x86'"><PlatformTarget>x86</PlatformTarget><DebugType>pdbonly</DebugType><Optimize>true</Optimize><OutputPath>bin\Release\</OutputPath><DefineConstants>TRACE</DefineConstants><WarningLevel>4</WarningLevel></PropertyGroup>
   <ItemGroup>
     <Reference Include="System" /><Reference Include="System.Core" /><Reference Include="System.Data" /><Reference Include="System.Drawing" /><Reference Include="System.Windows.Forms" /><Reference Include="System.Xml" />
-    <Reference Include="System.Data.SQLite"><HintPath>..\packages\System.Data.SQLite.2.0.5\lib\net461\System.Data.SQLite.dll</HintPath><Private>True</Private></Reference>
-    <Reference Include="PdfSharp"><HintPath>..\packages\PDFsharp-gdi.1.50.5147\lib\net20\PdfSharp.dll</HintPath><Private>True</Private></Reference>
+    <Reference Include="System.Data.SQLite"><HintPath>..\packages\System.Data.SQLite.2.0.5\lib\net471\System.Data.SQLite.dll</HintPath><Private>True</Private></Reference>
+    <Reference Include="PdfSharp-gdi"><HintPath>..\packages\PDFsharp-gdi.1.50.5147\lib\net20\PdfSharp-gdi.dll</HintPath><Private>True</Private></Reference>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Program.cs" /><Compile Include="MainForm.cs" /><Compile Include="BillingRules.cs" /><Compile Include="SelfTest.cs" />
