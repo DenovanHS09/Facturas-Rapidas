@@ -1,0 +1,49 @@
+name: Validación Windows x86
+
+on:
+  push:
+    branches: ["feature/windows7-x86-foundation"]
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-x86:
+    name: Compilar Windows x86 (.NET Framework 4.8)
+    runs-on: windows-2022
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Restaurar paquetes NuGet
+        run: nuget restore windows/FacturasRapidas.Windows.sln
+
+      - name: Compilar Release x86
+        shell: pwsh
+        run: |
+          msbuild windows/FacturasRapidas.Windows.sln /m /p:Configuration=Release /p:Platform=x86 /p:RestorePackages=false /verbosity:minimal
+
+      - name: Preparar paquete portable x86
+        shell: pwsh
+        run: |
+          $source = "windows/FacturasRapidas.Windows/bin/Release"
+          if (!(Test-Path "$source/FacturasRapidas.Windows.exe")) { throw "No se generó el ejecutable." }
+          New-Item -ItemType Directory -Force -Path "artifacts/FacturasRapidas-Windows-x86" | Out-Null
+          Copy-Item "$source/*" "artifacts/FacturasRapidas-Windows-x86/" -Recurse -Force
+
+      - name: Publicar paquete de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: FacturasRapidas-Windows-x86
+          path: artifacts/FacturasRapidas-Windows-x86/
+          if-no-files-found: error
+          retention-days: 14
