@@ -49,7 +49,7 @@ namespace FacturasRapidas.Windows
                     DrawLogo(gfx,profile);
                 }
                 y+=5;gfx.DrawLine(XPens.Gray,35,y,560,y);y+=22;
-                Draw(gfx,type,title,370,y,title,brush,190);
+                Draw(gfx,type,370,y,title,brush,190);
                 Draw(gfx,"Número: "+Value(h,"number"),370,y+21,bold,brush,190);
                 Draw(gfx,"Fecha emisión: "+FormatDate(Value(h,"issueDate"),dateFormat),35,y,bold,brush,300);
                 if(offer&&!String.IsNullOrWhiteSpace(Value(h,"validUntil")))Draw(gfx,"Válida hasta: "+FormatDate(Value(h,"validUntil"),dateFormat),35,y+15,small,brush,300);
@@ -236,7 +236,7 @@ namespace FacturasRapidas.Windows
         {
             amount=Decimal.Round(amount,2,MidpointRounding.AwayFromZero);
             var integer=Decimal.ToInt64(Decimal.Truncate(Decimal.Abs(amount)));
-            var cents=(Decimal.Abs(amount-Decimal.Truncate(amount))*100m).ToInt32();
+            var cents=Decimal.ToInt32(Decimal.Abs(amount-Decimal.Truncate(amount))*100m);
             return (amount<0?"MENOS ":"")+NumberWords(integer)+" PESOS CON "+cents.ToString("D2",CultureInfo.InvariantCulture)+"/100";
         }
         private static string NumberWords(long number)
