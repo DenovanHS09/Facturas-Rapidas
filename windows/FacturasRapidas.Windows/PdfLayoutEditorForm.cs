@@ -8,7 +8,7 @@ namespace FacturasRapidas.Windows
 {
     internal sealed class PdfLayoutEditorForm : Form
     {
-        private const double Scale=420.0/595.0;
+        private const double PageScale=420.0/595.0;
         private readonly Database _db;
         private readonly Panel _page=new Panel();
         private LayoutBox _signature;
@@ -49,8 +49,8 @@ namespace FacturasRapidas.Windows
             return box;
         }
 
-        private static int Px(int points){return (int)Math.Round(points*Scale);}
-        private static int Pt(int pixels){return (int)Math.Round(pixels/Scale);}
+        private static int Px(int points){return (int)Math.Round(points*PageScale);}
+        private static int Pt(int pixels){return (int)Math.Round(pixels/PageScale);}
 
         private void DrawSamplePage(object sender,PaintEventArgs e)
         {
