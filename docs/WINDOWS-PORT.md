@@ -19,7 +19,7 @@ Aplicación de escritorio offline, priorizando Windows 7 SP1 de 32 bits. Stack: 
 ## Datos y compatibilidad Android
 La base de datos de Windows usa el mismo nombre facturas-rapidas.db, versión funcional 7 y columnas de las entidades Android. Los importadores preservan el archivo SQLite completo, incluidas tablas internas que no se reconstruyen.
 
-**Límite de interoperabilidad pendiente de validar:** Android exporta actualmente una copia SQLite directa y Room valida su room_master_table/identity hash al abrir. La importación de un respaldo Android en Windows está contemplada por la validación de tablas e integridad. La exportación desde Windows no debe considerarse todavía restaurable en Android hasta verificar el identity hash de Room y completar una prueba real de ida y vuelta con una copia producida por Android. No se debe sobrescribir la base Android de producción con una copia Windows hasta superar esa prueba.
+Windows y Android intercambian el mismo archivo SQLite .db. Windows escribe la tabla room_master_table con el identity hash del esquema Room v7 de la versión Android y respeta el user_version y los defaults de migración. Android y Windows verifican integrity_check, tablas obligatorias, versión e identity hash antes de restaurar. La prueba física de ida y vuelta sigue siendo obligatoria antes de usar respaldos de producción.
 
 ## Windows 7
 .NET Framework 4.8 requiere Windows 7 SP1 y las actualizaciones de soporte correspondientes. La compilación CI en Windows Server 2022 valida el objetivo x86, pero no sustituye la instalación y ejecución en el equipo Windows 7 SP1 real. Windows 7 está fuera de soporte de seguridad; se recomienda mantener este equipo offline.
