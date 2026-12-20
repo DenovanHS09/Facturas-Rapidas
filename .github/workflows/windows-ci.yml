@@ -24,7 +24,10 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v4
 
-      - name: Configurar MSBuild\n        uses: microsoft/setup-msbuild@v2\n\n      - name: Restaurar paquetes NuGet
+      - name: Configurar MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Restaurar paquetes NuGet
         run: nuget restore windows/FacturasRapidas.Windows.sln
 
       - name: Compilar Release x86
