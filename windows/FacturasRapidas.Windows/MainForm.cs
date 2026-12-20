@@ -169,14 +169,35 @@ namespace FacturasRapidas.Windows
             var keys=new[]{"legalName","address","ministry","organism","companyCode","unitName","nit","phone","email","bankPayee","bankAccount","bankBranch","preparedBy","preparedByRole","footer","logoUri","signatureUri","stampUri"};
             var labels=new[]{"Nombre legal","Dirección","Ministerio","Organismo","Código empresa","Unidad","NIT","Teléfono","Correo","Beneficiario bancario","Cuenta bancaria","Sucursal bancaria","Preparado por","Cargo","Pie de página","Ruta del logotipo","Ruta de la firma","Ruta del cuño"};
             var values=old.Rows.Count==0?new string[keys.Length]:keys.Select(k=>Convert.ToString(old.Rows[0][k])).ToArray();
+            if(old.Rows.Count>0)
+                for(int i=15;i<18;i++)
+                    if(values[i].StartsWith("data:image/",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen incrustada]";
+                    else if(values[i].StartsWith("content://",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen vinculada en Android]";
             using(var d=new TextRecordDialog("Perfil de empresa",labels,values))
             {
                 if(d.ShowDialog(this)!=DialogResult.OK)return;
-                var v=d.Values;var logoBytes=old.Rows.Count==0?(object)DBNull.Value:old.Rows[0]["logoBytes"];
+                var v=d.Values;
+                var logoUri=ResolveCompanyAsset(old,"logoUri",v[15]);
+                var signatureUri=ResolveCompanyAsset(old,"signatureUri",v[16]);
+                var stampUri=ResolveCompanyAsset(old,"stampUri",v[17]);
+                object logoBytes=old.Rows.Count==0?(object)DBNull.Value:old.Rows[0]["logoBytes"];
+                if(String.IsNullOrWhiteSpace(v[15]))logoBytes=DBNull.Value;
+                else if(File.Exists(v[15]))logoBytes=File.ReadAllBytes(v[15]);
                 _db.Execute("INSERT OR REPLACE INTO company_profile(id,legalName,address,ministry,organism,companyCode,unitName,nit,phone,email,bankPayee,bankAccount,bankBranch,preparedBy,preparedByRole,footer,logoUri,logoBytes,signatureUri,stampUri) VALUES(1,@0,@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@11,@12,@13,@14,@15,@bytes,@16,@17)",
-                    Database.P("@0",v[0]),Database.P("@1",v[1]),Database.P("@2",v[2]),Database.P("@3",v[3]),Database.P("@4",v[4]),Database.P("@5",v[5]),Database.P("@6",v[6]),Database.P("@7",v[7]),Database.P("@8",v[8]),Database.P("@9",v[9]),Database.P("@10",v[10]),Database.P("@11",v[11]),Database.P("@12",v[12]),Database.P("@13",v[13]),Database.P("@14",v[14]),Database.P("@15",v[15]),Database.P("@bytes",logoBytes),Database.P("@16",v[16]),Database.P("@17",v[17]));
+                    Database.P("@0",v[0]),Database.P("@1",v[1]),Database.P("@2",v[2]),Database.P("@3",v[3]),Database.P("@4",v[4]),Database.P("@5",v[5]),Database.P("@6",v[6]),Database.P("@7",v[7]),Database.P("@8",v[8]),Database.P("@9",v[9]),Database.P("@10",v[10]),Database.P("@11",v[11]),Database.P("@12",v[12]),Database.P("@13",v[13]),Database.P("@14",v[14]),Database.P("@15",logoUri),Database.P("@bytes",logoBytes),Database.P("@16",signatureUri),Database.P("@17",stampUri));
             }
         }
+        private static string ResolveCompanyAsset(DataTable old,string column,string input)
+        {
+            if(input=="[Imagen incrustada]"||input=="[Imagen vinculada en Android]")
+                return old.Rows.Count==0?"":Convert.ToString(old.Rows[0][column]);
+            if(String.IsNullOrWhiteSpace(input))return "";
+            if(!File.Exists(input))return input;
+            var extension=Path.GetExtension(input).ToLowerInvariant();
+            var mime=extension==".jpg"||extension==".jpeg"?"image/jpeg":extension==".gif"?"image/gif":extension==".bmp"?"image/bmp":"image/png";
+            return "data:"+mime+";base64,"+Convert.ToBase64String(File.ReadAllBytes(input));
+        }
+
         private string GetSetting(string key,string fallback)
         {
             var result=_db.Query("SELECT value FROM desktop_settings WHERE key=@key",Database.P("@key",key));
