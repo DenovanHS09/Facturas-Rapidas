@@ -2,6 +2,7 @@ using System;
 using System.Data;
 using System.IO;
 using FacturasRapidas.Windows.Data;
+using PdfSharp.Pdf.IO;
 
 namespace FacturasRapidas.Windows
 {
@@ -50,6 +51,33 @@ namespace FacturasRapidas.Windows
             {
                 if (File.Exists(backupPath)) File.Delete(backupPath);
                 if (File.Exists(corruptPath)) File.Delete(corruptPath);
+            }
+            var clientId=Guid.NewGuid().ToString();
+            var c3Id=Guid.NewGuid().ToString();
+            var invoiceId=Guid.NewGuid().ToString();
+            var lineId=Guid.NewGuid().ToString();
+            var pdfPath=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".pdf");
+            var c3PdfPath=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".pdf");
+            try
+            {
+                db.Execute("INSERT INTO clients(id,name,taxCode,address,phone,email,registrationNumber,bankAccount,paymentMethod,operation,contract,category) VALUES(@id,'Cliente de prueba','','','','','','','TRANSFERENCIA','MAYORISTA','','')",Database.P("@id",clientId));
+                db.Execute("INSERT INTO c3_batches(id,number,clientId,issueDate,name) VALUES(@id,@number,@client,'2026-12-20','C3 de prueba')",Database.P("@id",c3Id),Database.P("@number","C3-TEST-"+Guid.NewGuid().ToString("N")),Database.P("@client",clientId));
+                db.Execute("INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,'2026-12-20','BORRADOR','25.00','27.00','Prueba PDF','','','2.00','','','','','',@c3)",Database.P("@id",invoiceId),Database.P("@number","FA-TEST-"+Guid.NewGuid().ToString("N")),Database.P("@client",clientId),Database.P("@c3",c3Id));
+                db.Execute("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) VALUES(@id,@doc,'FACTURA',NULL,'Producto de prueba','2','12.50','25.00','P-01','UND','8','2.00','')",Database.P("@id",lineId),Database.P("@doc",invoiceId));
+                var pdf=new PdfService(db);
+                pdf.ExportDocument(invoiceId,false,pdfPath);
+                using(var generated=PdfReader.Open(pdfPath,PdfDocumentOpenMode.ReadOnly))Assert(generated.PageCount>0,"Generación de factura PDF");
+                pdf.ExportC3(c3Id,c3PdfPath);
+                using(var generatedC3=PdfReader.Open(c3PdfPath,PdfDocumentOpenMode.ReadOnly))Assert(generatedC3.PageCount>0,"PDF combinado de C3");
+            }
+            finally
+            {
+                db.Execute("DELETE FROM document_lines WHERE documentId=@id",Database.P("@id",invoiceId));
+                db.Execute("DELETE FROM invoices WHERE id=@id",Database.P("@id",invoiceId));
+                db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",c3Id));
+                db.Execute("DELETE FROM clients WHERE id=@id",Database.P("@id",clientId));
+                if(File.Exists(pdfPath))File.Delete(pdfPath);
+                if(File.Exists(c3PdfPath))File.Delete(c3PdfPath);
             }
             Console.WriteLine("Windows x86 self-tests passed.");
         }
