@@ -236,7 +236,8 @@ namespace FacturasRapidas.Windows
                 if(labels[i].StartsWith("Ruta ",StringComparison.OrdinalIgnoreCase))
                 {
                     var holder=new Panel{Dock=DockStyle.Fill};
-                    var field=_fields[i];\n                    var browse=new Button{Text="…",Dock=DockStyle.Right,Width=38,FlatStyle=FlatStyle.Flat};
+                    var field=_fields[i];
+                    var browse=new Button{Text="…",Dock=DockStyle.Right,Width=38,FlatStyle=FlatStyle.Flat};
                     browse.Click+=delegate
                     {
                         using(var dialog=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar imagen"})
