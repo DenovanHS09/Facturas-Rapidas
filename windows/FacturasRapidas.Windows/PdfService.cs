@@ -79,7 +79,7 @@ namespace FacturasRapidas.Windows
                     if(y+rowHeight>735)
                     {
                         page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=38;
-                        Draw(gfx,type+" "+Value(h,"number")+" (continuación)",bold,35,y,520);y+=22;
+                        Draw(gfx,type+" "+Value(h,"number")+" (continuación)",35,y,bold,brush,520);y+=22;
                         DrawTableHeader(gfx,y,bold,brush);y+=18;
                     }
                     for(int i=0;i<description.Count;i++)Draw(gfx,description[i],90,y+i*11,small,brush,185);
@@ -235,8 +235,8 @@ namespace FacturasRapidas.Windows
         private static string AmountWords(decimal amount)
         {
             amount=Decimal.Round(amount,2,MidpointRounding.AwayFromZero);
-            var integer=Decimal.ToInt64(Decimal.Truncate(Decimal.Abs(amount)));
-            var cents=Decimal.ToInt32(Decimal.Abs(amount-Decimal.Truncate(amount))*100m);
+            var integer=Decimal.ToInt64(Decimal.Truncate(Math.Abs(amount)));
+            var cents=Decimal.ToInt32(Math.Abs(amount-Decimal.Truncate(amount))*100m);
             return (amount<0?"MENOS ":"")+NumberWords(integer)+" PESOS CON "+cents.ToString("D2",CultureInfo.InvariantCulture)+"/100";
         }
         private static string NumberWords(long number)
