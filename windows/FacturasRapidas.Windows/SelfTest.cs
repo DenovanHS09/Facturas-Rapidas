@@ -78,7 +78,8 @@ namespace FacturasRapidas.Windows
                 db.Execute("DELETE FROM document_lines WHERE documentId=@id",Database.P("@id",invoiceId));
                 db.Execute("DELETE FROM invoices WHERE id=@id",Database.P("@id",invoiceId));
                 db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",c3Id));
-                db.Execute("DELETE FROM clients WHERE id=@id",Database.P("@id",clientId));\n                db.Execute("DELETE FROM company_profile WHERE id=1");
+                db.Execute("DELETE FROM clients WHERE id=@id",Database.P("@id",clientId));
+                db.Execute("DELETE FROM company_profile WHERE id=1");
                 if(File.Exists(pdfPath))File.Delete(pdfPath);
                 if(File.Exists(c3PdfPath))File.Delete(c3PdfPath);
             }
