@@ -8,6 +8,7 @@ namespace FacturasRapidas.Windows.Data
 {
     public sealed class Database
     {
+        public const string RoomIdentityHash = "ae518b76f7f6b586c3c3b733135521be";
         private readonly string _connectionString;
         public string FilePath { get; private set; }
 
@@ -40,30 +41,37 @@ namespace FacturasRapidas.Windows.Data
                 command.CommandText = @"
 CREATE TABLE IF NOT EXISTS clients (
  id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, taxCode TEXT NOT NULL, address TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL,
- registrationNumber TEXT NOT NULL, bankAccount TEXT NOT NULL, paymentMethod TEXT NOT NULL, operation TEXT NOT NULL, contract TEXT NOT NULL, category TEXT NOT NULL);
+ registrationNumber TEXT NOT NULL DEFAULT '', bankAccount TEXT NOT NULL DEFAULT '', paymentMethod TEXT NOT NULL DEFAULT 'TRANSFERENCIA',
+ operation TEXT NOT NULL DEFAULT 'MAYORISTA', contract TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS products (
- id TEXT NOT NULL PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL, unitPrice TEXT NOT NULL, surchargePercent TEXT NOT NULL);
+ id TEXT NOT NULL PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL, unitPrice TEXT NOT NULL, surchargePercent TEXT NOT NULL DEFAULT '-1');
 CREATE TABLE IF NOT EXISTS invoices (
  id TEXT NOT NULL PRIMARY KEY, number TEXT NOT NULL, clientId TEXT, issueDate TEXT NOT NULL, status TEXT NOT NULL, subtotal TEXT NOT NULL,
- total TEXT NOT NULL, notes TEXT NOT NULL, dueDate TEXT NOT NULL, paymentTerms TEXT NOT NULL, surchargeTotal TEXT NOT NULL, paymentMethod TEXT NOT NULL,
- operation TEXT NOT NULL, contract TEXT NOT NULL, totalInWords TEXT NOT NULL, c3Reference TEXT NOT NULL, c3Id TEXT);
+ total TEXT NOT NULL, notes TEXT NOT NULL, dueDate TEXT NOT NULL DEFAULT '', paymentTerms TEXT NOT NULL DEFAULT '',
+ surchargeTotal TEXT NOT NULL DEFAULT '0', paymentMethod TEXT NOT NULL DEFAULT '', operation TEXT NOT NULL DEFAULT '',
+ contract TEXT NOT NULL DEFAULT '', totalInWords TEXT NOT NULL DEFAULT '', c3Reference TEXT NOT NULL DEFAULT '', c3Id TEXT);
 CREATE TABLE IF NOT EXISTS offers (
  id TEXT NOT NULL PRIMARY KEY, number TEXT NOT NULL, clientId TEXT, issueDate TEXT NOT NULL, validUntil TEXT NOT NULL, status TEXT NOT NULL,
- total TEXT NOT NULL, convertedInvoiceId TEXT, notes TEXT NOT NULL, paymentTerms TEXT NOT NULL, subtotal TEXT NOT NULL, surchargeTotal TEXT NOT NULL,
- paymentMethod TEXT NOT NULL, operation TEXT NOT NULL, contract TEXT NOT NULL, totalInWords TEXT NOT NULL, c3Id TEXT);
+ total TEXT NOT NULL, convertedInvoiceId TEXT, notes TEXT NOT NULL DEFAULT '', paymentTerms TEXT NOT NULL DEFAULT '',
+ subtotal TEXT NOT NULL DEFAULT '0', surchargeTotal TEXT NOT NULL DEFAULT '0', paymentMethod TEXT NOT NULL DEFAULT '',
+ operation TEXT NOT NULL DEFAULT '', contract TEXT NOT NULL DEFAULT '', totalInWords TEXT NOT NULL DEFAULT '', c3Id TEXT);
 CREATE TABLE IF NOT EXISTS document_lines (
  id TEXT NOT NULL PRIMARY KEY, documentId TEXT NOT NULL, documentType TEXT NOT NULL, productId TEXT, description TEXT NOT NULL,
- quantity TEXT NOT NULL, unitPrice TEXT NOT NULL, lineTotal TEXT NOT NULL, productCode TEXT NOT NULL, unit TEXT NOT NULL,
- surchargePercent TEXT NOT NULL, surchargeAmount TEXT NOT NULL, warehouse TEXT NOT NULL);
+ quantity TEXT NOT NULL, unitPrice TEXT NOT NULL, lineTotal TEXT NOT NULL, productCode TEXT NOT NULL DEFAULT '',
+ unit TEXT NOT NULL DEFAULT '', surchargePercent TEXT NOT NULL DEFAULT '0', surchargeAmount TEXT NOT NULL DEFAULT '0',
+ warehouse TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS index_document_lines_documentId_documentType ON document_lines(documentId, documentType);
 CREATE TABLE IF NOT EXISTS company_profile (
  id INTEGER NOT NULL PRIMARY KEY, legalName TEXT NOT NULL, address TEXT NOT NULL, ministry TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL,
- footer TEXT NOT NULL, logoUri TEXT, logoBytes BLOB, organism TEXT NOT NULL, companyCode TEXT NOT NULL, unitName TEXT NOT NULL, nit TEXT NOT NULL,
- bankPayee TEXT NOT NULL, bankAccount TEXT NOT NULL, bankBranch TEXT NOT NULL, preparedBy TEXT NOT NULL, preparedByRole TEXT NOT NULL,
+ footer TEXT NOT NULL, logoUri TEXT, logoBytes BLOB, organism TEXT NOT NULL DEFAULT 'MINCIN', companyCode TEXT NOT NULL DEFAULT '',
+ unitName TEXT NOT NULL DEFAULT '', nit TEXT NOT NULL DEFAULT '', bankPayee TEXT NOT NULL DEFAULT '', bankAccount TEXT NOT NULL DEFAULT '',
+ bankBranch TEXT NOT NULL DEFAULT '', preparedBy TEXT NOT NULL DEFAULT '', preparedByRole TEXT NOT NULL DEFAULT '',
  signatureUri TEXT, stampUri TEXT);
 CREATE TABLE IF NOT EXISTS c3_batches (
- id TEXT NOT NULL PRIMARY KEY, number TEXT NOT NULL, clientId TEXT NOT NULL, issueDate TEXT NOT NULL, name TEXT NOT NULL);
+ id TEXT NOT NULL PRIMARY KEY, number TEXT NOT NULL, clientId TEXT NOT NULL, issueDate TEXT NOT NULL, name TEXT NOT NULL DEFAULT '');
 CREATE UNIQUE INDEX IF NOT EXISTS index_c3_batches_number ON c3_batches(number);
+CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT);
+INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42,'ae518b76f7f6b586c3c3b733135521be');
 PRAGMA user_version=7;";
                 command.ExecuteNonQuery();
             }
