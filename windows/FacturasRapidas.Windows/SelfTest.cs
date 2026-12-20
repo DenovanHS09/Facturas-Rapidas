@@ -64,6 +64,9 @@ namespace FacturasRapidas.Windows
                 db.Execute("INSERT INTO c3_batches(id,number,clientId,issueDate,name) VALUES(@id,@number,@client,'2026-12-20','C3 de prueba')",Database.P("@id",c3Id),Database.P("@number","C3-TEST-"+Guid.NewGuid().ToString("N")),Database.P("@client",clientId));
                 db.Execute("INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,'2026-12-20','BORRADOR','25.00','27.00','Prueba PDF','','','2.00','','','','','',@c3)",Database.P("@id",invoiceId),Database.P("@number","FA-TEST-"+Guid.NewGuid().ToString("N")),Database.P("@client",clientId),Database.P("@c3",c3Id));
                 db.Execute("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) VALUES(@id,@doc,'FACTURA',NULL,'Producto de prueba','2','12.50','25.00','P-01','UND','8','2.00','')",Database.P("@id",lineId),Database.P("@doc",invoiceId));
+                var imageBytes=Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC");
+                var imageUri="data:image/png;base64,"+Convert.ToBase64String(imageBytes);
+                db.Execute("INSERT OR REPLACE INTO company_profile(id,legalName,address,ministry,phone,email,footer,logoUri,logoBytes,organism,companyCode,unitName,nit,bankPayee,bankAccount,bankBranch,preparedBy,preparedByRole,signatureUri,stampUri) VALUES(1,'Empresa de prueba','','MINCIN','','','Pie de prueba',@uri,@bytes,'MINCIN','','','','','','','Usuario de prueba','Cargo',@uri,@uri)",Database.P("@uri",imageUri),Database.P("@bytes",imageBytes));
                 var pdf=new PdfService(db);
                 pdf.ExportDocument(invoiceId,false,pdfPath);
                 using(var generated=PdfReader.Open(pdfPath,PdfDocumentOpenMode.ReadOnly))Assert(generated.PageCount>0,"Generación de factura PDF");
@@ -75,7 +78,7 @@ namespace FacturasRapidas.Windows
                 db.Execute("DELETE FROM document_lines WHERE documentId=@id",Database.P("@id",invoiceId));
                 db.Execute("DELETE FROM invoices WHERE id=@id",Database.P("@id",invoiceId));
                 db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",c3Id));
-                db.Execute("DELETE FROM clients WHERE id=@id",Database.P("@id",clientId));
+                db.Execute("DELETE FROM clients WHERE id=@id",Database.P("@id",clientId));\n                db.Execute("DELETE FROM company_profile WHERE id=1");
                 if(File.Exists(pdfPath))File.Delete(pdfPath);
                 if(File.Exists(c3PdfPath))File.Delete(c3PdfPath);
             }
