@@ -35,7 +35,16 @@ namespace FacturasRapidas.Windows
                     var c = company.Rows[0];
                     gfx.DrawString(Convert.ToString(c["ministry"]) + " · " + Convert.ToString(c["legalName"]), bold, XBrushes.Black, new XRect(35, y, 500, 16)); y += 15;
                     gfx.DrawString(Convert.ToString(c["unitName"]), normal, XBrushes.Black, new XRect(35, y, 500, 14)); y += 13;
-                    gfx.DrawString(Convert.ToString(c["address"]), normal, XBrushes.Black, new XRect(35, y, 500, 14)); y += 18;
+                    gfx.DrawString(Convert.ToString(c["address"]), normal, XBrushes.Black, new XRect(35, y, 420, 14)); y += 18;
+                    var logoPath=Convert.ToString(c["logoUri"]);
+                    if(!String.IsNullOrWhiteSpace(logoPath) && File.Exists(logoPath))
+                    {
+                        using(var logo=XImage.FromFile(logoPath)) gfx.DrawImage(logo,475,24,78,58);
+                    }
+                    else if(c["logoBytes"]!=DBNull.Value)
+                    {
+                        using(var stream=new MemoryStream((byte[])c["logoBytes"])) using(var logo=XImage.FromStream(stream)) gfx.DrawImage(logo,475,24,78,58);
+                    }
                 }
                 gfx.DrawLine(XPens.Gray, 35, y, 560, y); y += 22;
                 gfx.DrawString(offer ? "OFERTA" : "FACTURA", title, XBrushes.Black, new XRect(370, y, 190, 22));
@@ -74,7 +83,15 @@ namespace FacturasRapidas.Windows
                 gfx.DrawString("TOTAL: "+(subtotal+surcharge).ToString("0.00"),bold,XBrushes.Black,new XRect(370,y,185,17)); y+=25;
                 var notes=Convert.ToString(h["notes"]);
                 if(!String.IsNullOrWhiteSpace(notes)) { gfx.DrawString("Observaciones: "+notes,normal,XBrushes.Black,new XRect(35,y,520,55)); y+=55; }
-                if(company.Rows.Count>0) gfx.DrawString(Convert.ToString(company.Rows[0]["footer"]),normal,XBrushes.Black,new XRect(35,790,520,18));
+                if(company.Rows.Count>0)
+                {
+                    var profile=company.Rows[0];
+                    var signature=Convert.ToString(profile["signatureUri"]);
+                    var stamp=Convert.ToString(profile["stampUri"]);
+                    if(!String.IsNullOrWhiteSpace(signature) && File.Exists(signature)) using(var image=XImage.FromFile(signature)) gfx.DrawImage(image,45,718,112,46);
+                    if(!String.IsNullOrWhiteSpace(stamp) && File.Exists(stamp)) using(var image=XImage.FromFile(stamp)) gfx.DrawImage(image,170,705,76,76);
+                    gfx.DrawString(Convert.ToString(profile["footer"]),normal,XBrushes.Black,new XRect(35,790,520,18));
+                }
                 document.Save(destination);
             }
         }

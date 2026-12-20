@@ -47,7 +47,7 @@ namespace FacturasRapidas.Windows
             var products=_db.Query("SELECT id,code,name FROM products ORDER BY name");
             productCol.Items.Add(""); foreach(DataRow p in products.Rows) productCol.Items.Add(Convert.ToString(p["id"])+" · "+Convert.ToString(p["code"])+" · "+Convert.ToString(p["name"]));
             _lines.Columns.Insert(0,productCol);
-            _lines.CellValueChanged+=delegate{Recalculate();}; _lines.RowsRemoved+=delegate{Recalculate();};
+            _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
             root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
             var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2}; bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,70)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,30));
             _notes.Multiline=true; _terms.Text=""; bottom.Controls.Add(_notes,0,0); bottom.SetRowSpan(_notes,2);
@@ -61,6 +61,26 @@ namespace FacturasRapidas.Windows
             _client.DataSource=_db.Query("SELECT id,name FROM clients ORDER BY name"); _client.DisplayMember="name"; _client.ValueMember="id";
         }
 
+        private void OnLineChanged(object sender,DataGridViewCellEventArgs e)
+        {
+            if(e.RowIndex>=0 && e.ColumnIndex>=0 && _lines.Columns[e.ColumnIndex].Name=="product")
+            {
+                var selected=Convert.ToString(_lines.Rows[e.RowIndex].Cells["product"].Value);
+                var productId=selected.Split(new[]{" · "},StringSplitOptions.None)[0];
+                var product=_db.Query("SELECT * FROM products WHERE id=@id",Database.P("@id",productId));
+                if(product.Rows.Count>0)
+                {
+                    var p=product.Rows[0];var row=_lines.Rows[e.RowIndex];
+                    row.Cells["description"].Value=p["name"];
+                    if(String.IsNullOrWhiteSpace(Convert.ToString(row.Cells["quantity"].Value)))row.Cells["quantity"].Value="1";
+                    row.Cells["unitPrice"].Value=p["unitPrice"];
+                    row.Cells["surcharge"].Value=Convert.ToString(p["surchargePercent"])=="-1"?"0":Convert.ToString(p["surchargePercent"]);
+                    row.Cells["code"].Value=p["code"];row.Cells["unit"].Value=p["unit"];
+                }
+            }
+            Recalculate();
+        }
+
         private static void AddField(TableLayoutPanel root,string label,Control field,int col,int row)
         {
             root.Controls.Add(new Label{Text=label,TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},col,row);
@@ -70,7 +90,7 @@ namespace FacturasRapidas.Windows
         private void LoadData()
         {
             _date.Text=DateTime.Today.ToString("yyyy-MM-dd");
-            if(_documentId==null){_number.Text=NextNumber(); return;}
+            if(_documentId==null){_number.Text=NextNumber(); if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException("El C3 ya no existe.");_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=Convert.ToString(batch.Rows[0]["issueDate"]);_date.ReadOnly=true;} return;}
             var h=_db.Query(_offer?"SELECT * FROM offers WHERE id=@id":"SELECT * FROM invoices WHERE id=@id",Database.P("@id",_documentId));
             if(h.Rows.Count==0)throw new InvalidOperationException("El documento no existe.");
             var r=h.Rows[0]; _number.Text=Convert.ToString(r["number"]); _date.Text=Convert.ToString(r["issueDate"]); _due.Text=Convert.ToString(r[_offer?"validUntil":"dueDate"]); _notes.Text=Convert.ToString(r["notes"]); _terms.Text=Convert.ToString(r["paymentTerms"]); _payment.Text=Convert.ToString(r["paymentMethod"]); _operation.Text=Convert.ToString(r["operation"]); _contract.Text=Convert.ToString(r["contract"]);

@@ -23,6 +23,14 @@ jobs:
       - name: Compilar Release x86
         shell: pwsh
         run: msbuild windows/FacturasRapidas.Windows.sln /m /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
+      - name: Preparar runtime SQLite x86
+        shell: pwsh
+        run: |
+          $package = "windows/packages/SourceGear.sqlite3.3.53.4.1"
+          $native = Get-ChildItem $package -Filter "e_sqlite3.dll" -Recurse | Where-Object { $_.FullName -match "win-x86|x86" } | Select-Object -First 1
+          if ($null -eq $native) { $native = Get-ChildItem $package -Filter "e_sqlite3.dll" -Recurse | Select-Object -First 1 }
+          if ($null -eq $native) { throw "No se encontró e_sqlite3.dll en el paquete SQLite." }
+          Copy-Item $native.FullName "windows/FacturasRapidas.Windows/bin/Release/e_sqlite3.dll" -Force
       - name: Ejecutar pruebas del núcleo y SQLite
         shell: pwsh
         run: |
@@ -36,11 +44,6 @@ jobs:
           $source = "windows/FacturasRapidas.Windows/bin/Release"
           New-Item -ItemType Directory -Force -Path "artifacts/FacturasRapidas-Windows-x86" | Out-Null
           Copy-Item "$source/*" "artifacts/FacturasRapidas-Windows-x86/" -Recurse -Force
-          if (!(Test-Path "artifacts/FacturasRapidas-Windows-x86/SQLite.Interop.dll")) {
-            $native = Get-ChildItem "windows/packages/System.Data.SQLite.Core.1.0.119.0" -Filter "SQLite.Interop.dll" -Recurse | Where-Object { $_.FullName -match "\\x86\\" } | Select-Object -First 1
-            if ($null -eq $native) { throw "No se encontró SQLite.Interop.dll x86." }
-            Copy-Item $native.FullName "artifacts/FacturasRapidas-Windows-x86/SQLite.Interop.dll"
-          }
       - name: Publicar paquete de prueba
         uses: actions/upload-artifact@v4
         with:

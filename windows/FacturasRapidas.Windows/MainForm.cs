@@ -1,6 +1,6 @@
 using System;
 using System.Data;
-using System.Data.SQLite;
+using System.Data.SQLite;\nusing System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -119,7 +119,7 @@ namespace FacturasRapidas.Windows
         private void ExportPdf(string id,bool offer)
         {
             var num=_db.Query(offer?"SELECT number FROM offers WHERE id=@id":"SELECT number FROM invoices WHERE id=@id",Database.P("@id",id));if(num.Rows.Count==0)return;
-            using(var s=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=(offer?"Oferta-":"Factura-")+Convert.ToString(num.Rows[0][0])+".pdf"})if(s.ShowDialog(this)==DialogResult.OK)try{new PdfService(_db).ExportDocument(id,offer,s.FileName);MessageBox.Show("PDF creado correctamente.");}catch(Exception ex){MessageBox.Show(ex.Message,"Error PDF");}
+            using(var s=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=(offer?"Oferta-":"Factura-")+Convert.ToString(num.Rows[0][0])+".pdf"})if(s.ShowDialog(this)==DialogResult.OK)try{new PdfService(_db).ExportDocument(id,offer,s.FileName);MessageBox.Show("PDF creado correctamente.");Process.Start(s.FileName);}catch(Exception ex){MessageBox.Show(ex.Message,"Error PDF");}
         }
         private void ShowC3()
         {
@@ -132,8 +132,17 @@ namespace FacturasRapidas.Windows
         }
         private void ShowCompany()
         {
-            var old=_db.Query("SELECT * FROM company_profile WHERE id=1");var keys=new[]{"legalName","address","ministry","organism","companyCode","unitName","nit","phone","email","bankPayee","bankAccount","bankBranch","preparedBy","preparedByRole","footer"};var labels=new[]{"Nombre legal","Dirección","Ministerio","Organismo","Código empresa","Unidad","NIT","Teléfono","Correo","Beneficiario bancario","Cuenta bancaria","Sucursal bancaria","Preparado por","Cargo","Pie de página"};var values=old.Rows.Count==0?new string[keys.Length]:keys.Select(k=>Convert.ToString(old.Rows[0][k])).ToArray();
-            using(var d=new TextRecordDialog("Perfil de empresa",labels,values)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;_db.Execute("INSERT OR REPLACE INTO company_profile(id,legalName,address,ministry,organism,companyCode,unitName,nit,phone,email,bankPayee,bankAccount,bankBranch,preparedBy,preparedByRole,footer,logoUri,logoBytes,signatureUri,stampUri) VALUES(1,@0,@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@11,@12,@13,@14,NULL,NULL,NULL,NULL)",Database.P("@0",v[0]),Database.P("@1",v[1]),Database.P("@2",v[2]),Database.P("@3",v[3]),Database.P("@4",v[4]),Database.P("@5",v[5]),Database.P("@6",v[6]),Database.P("@7",v[7]),Database.P("@8",v[8]),Database.P("@9",v[9]),Database.P("@10",v[10]),Database.P("@11",v[11]),Database.P("@12",v[12]),Database.P("@13",v[13]),Database.P("@14",v[14]));}
+            var old=_db.Query("SELECT * FROM company_profile WHERE id=1");
+            var keys=new[]{"legalName","address","ministry","organism","companyCode","unitName","nit","phone","email","bankPayee","bankAccount","bankBranch","preparedBy","preparedByRole","footer","logoUri","signatureUri","stampUri"};
+            var labels=new[]{"Nombre legal","Dirección","Ministerio","Organismo","Código empresa","Unidad","NIT","Teléfono","Correo","Beneficiario bancario","Cuenta bancaria","Sucursal bancaria","Preparado por","Cargo","Pie de página","Ruta del logotipo","Ruta de la firma","Ruta del cuño"};
+            var values=old.Rows.Count==0?new string[keys.Length]:keys.Select(k=>Convert.ToString(old.Rows[0][k])).ToArray();
+            using(var d=new TextRecordDialog("Perfil de empresa",labels,values))
+            {
+                if(d.ShowDialog(this)!=DialogResult.OK)return;
+                var v=d.Values;var logoBytes=old.Rows.Count==0?(object)DBNull.Value:old.Rows[0]["logoBytes"];
+                _db.Execute("INSERT OR REPLACE INTO company_profile(id,legalName,address,ministry,organism,companyCode,unitName,nit,phone,email,bankPayee,bankAccount,bankBranch,preparedBy,preparedByRole,footer,logoUri,logoBytes,signatureUri,stampUri) VALUES(1,@0,@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@11,@12,@13,@14,@15,@bytes,@16,@17)",
+                    Database.P("@0",v[0]),Database.P("@1",v[1]),Database.P("@2",v[2]),Database.P("@3",v[3]),Database.P("@4",v[4]),Database.P("@5",v[5]),Database.P("@6",v[6]),Database.P("@7",v[7]),Database.P("@8",v[8]),Database.P("@9",v[9]),Database.P("@10",v[10]),Database.P("@11",v[11]),Database.P("@12",v[12]),Database.P("@13",v[13]),Database.P("@14",v[14]),Database.P("@15",v[15]),Database.P("@bytes",logoBytes),Database.P("@16",v[16]),Database.P("@17",v[17]));
+            }
         }
         private void ShowBackups()
         {
