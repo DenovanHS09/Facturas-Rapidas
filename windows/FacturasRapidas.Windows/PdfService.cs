@@ -36,9 +36,9 @@ namespace FacturasRapidas.Windows
                 if (company.Rows.Count > 0)
                 {
                     var c = company.Rows[0];
-                    gfx.DrawString(Convert.ToString(c["ministry"]) + " · " + Convert.ToString(c["legalName"]), bold, textBrush, new XRect(35, y, 500, 16)); y += 15;
-                    gfx.DrawString(Convert.ToString(c["unitName"]), normal, XBrushes.Black, new XRect(35, y, 500, 14)); y += 13;
-                    gfx.DrawString(Convert.ToString(c["address"]), normal, XBrushes.Black, new XRect(35, y, 420, 14)); y += 18;
+                    gfx.DrawString(Convert.ToString(c["ministry"]) + " · " + Convert.ToString(c["legalName"]), bold, textBrush, new XRect(35, y, 500, 16),XStringFormats.TopLeft); y += 15;
+                    gfx.DrawString(Convert.ToString(c["unitName"]), normal, textBrush, new XRect(35, y, 500, 14),XStringFormats.TopLeft); y += 13;
+                    gfx.DrawString(Convert.ToString(c["address"]), normal, textBrush, new XRect(35, y, 420, 14),XStringFormats.TopLeft); y += 18;
                     var logoPath=Convert.ToString(c["logoUri"]);
                     if(!String.IsNullOrWhiteSpace(logoPath) && File.Exists(logoPath))
                     {
@@ -50,42 +50,42 @@ namespace FacturasRapidas.Windows
                     }
                 }
                 gfx.DrawLine(XPens.Gray, 35, y, 560, y); y += 22;
-                gfx.DrawString(offer ? "OFERTA" : "FACTURA", title, XBrushes.Black, new XRect(370, y, 190, 22));
-                gfx.DrawString("Número: " + h["number"], bold, XBrushes.Black, new XRect(370, y + 22, 190, 15));
-                gfx.DrawString("Fecha: " + FormatDate(Convert.ToString(h["issueDate"]),dateFormat), bold, XBrushes.Black, new XRect(35, y, 280, 16)); y += 35;
-                if (client.Rows.Count > 0) gfx.DrawString("Cliente: " + client.Rows[0]["name"] + "   NIT: " + client.Rows[0]["taxCode"], normal, XBrushes.Black, new XRect(35, y, 520, 16));
+                gfx.DrawString(offer ? "OFERTA" : "FACTURA", title, textBrush, new XRect(370, y, 190, 22),XStringFormats.TopLeft);
+                gfx.DrawString("Número: " + h["number"], bold, textBrush, new XRect(370, y + 22, 190, 15),XStringFormats.TopLeft);
+                gfx.DrawString("Fecha: " + FormatDate(Convert.ToString(h["issueDate"]),dateFormat), bold, textBrush, new XRect(35, y, 280, 16),XStringFormats.TopLeft); y += 35;
+                if (client.Rows.Count > 0) gfx.DrawString("Cliente: " + client.Rows[0]["name"] + "   NIT: " + client.Rows[0]["taxCode"], normal, textBrush, new XRect(35, y, 520, 16),XStringFormats.TopLeft);
                 y += 25;
                 gfx.DrawLine(XPens.Black, 35, y, 560, y); y += 14;
-                gfx.DrawString("Código", bold, XBrushes.Black, new XRect(35,y,55,14));
-                gfx.DrawString("Descripción", bold, XBrushes.Black, new XRect(90,y,190,14));
-                gfx.DrawString("UM", bold, XBrushes.Black, new XRect(282,y,28,14));
-                gfx.DrawString("Cant.", bold, XBrushes.Black, new XRect(312,y,45,14));
-                gfx.DrawString("Precio", bold, XBrushes.Black, new XRect(360,y,55,14));
-                gfx.DrawString("Rec.%", bold, XBrushes.Black, new XRect(416,y,35,14));
-                gfx.DrawString("Recargo", bold, XBrushes.Black, new XRect(452,y,50,14));
-                gfx.DrawString("Total", bold, XBrushes.Black, new XRect(505,y,55,14)); y += 17;
+                gfx.DrawString("Código", bold, textBrush, new XRect(35,y,55,14),XStringFormats.TopLeft);
+                gfx.DrawString("Descripción", bold, textBrush, new XRect(90,y,190,14),XStringFormats.TopLeft);
+                gfx.DrawString("UM", bold, textBrush, new XRect(282,y,28,14),XStringFormats.TopLeft);
+                gfx.DrawString("Cant.", bold, textBrush, new XRect(312,y,45,14),XStringFormats.TopLeft);
+                gfx.DrawString("Precio", bold, textBrush, new XRect(360,y,55,14),XStringFormats.TopLeft);
+                gfx.DrawString("Rec.%", bold, textBrush, new XRect(416,y,35,14),XStringFormats.TopLeft);
+                gfx.DrawString("Recargo", bold, textBrush, new XRect(452,y,50,14),XStringFormats.TopLeft);
+                gfx.DrawString("Total", bold, textBrush, new XRect(505,y,55,14),XStringFormats.TopLeft); y += 17;
                 decimal subtotal=0m, surcharge=0m;
                 foreach (DataRow line in lines.Rows)
                 {
-                    if (y > 735) { gfx.DrawString("Continúa en página siguiente.", normal, XBrushes.Black, new XRect(35,y,400,14)); page = document.AddPage(); page.Size=PdfSharp.PageSize.A4; gfx=XGraphics.FromPdfPage(page); y=35; }
+                    if (y > 735) { gfx.DrawString("Continúa en página siguiente.", normal, textBrush, new XRect(35,y,400,14),XStringFormats.TopLeft); page = document.AddPage(); page.Size=PdfSharp.PageSize.A4; gfx=XGraphics.FromPdfPage(page); y=35; }
                     var baseAmount=Decimal.Parse(Convert.ToString(line["lineTotal"]),CultureInfo.InvariantCulture);
                     var sur=Decimal.Parse(Convert.ToString(line["surchargeAmount"]),CultureInfo.InvariantCulture);
                     subtotal+=baseAmount; surcharge+=sur;
-                    gfx.DrawString(Convert.ToString(line["productCode"]),normal,XBrushes.Black,new XRect(35,y,55,14));
-                    gfx.DrawString(Convert.ToString(line["description"]),normal,XBrushes.Black,new XRect(90,y,190,14));
-                    gfx.DrawString(Convert.ToString(line["unit"]),normal,XBrushes.Black,new XRect(282,y,28,14));
-                    gfx.DrawString(Convert.ToString(line["quantity"]),normal,XBrushes.Black,new XRect(312,y,45,14));
-                    gfx.DrawString(Convert.ToString(line["unitPrice"]),normal,XBrushes.Black,new XRect(360,y,55,14));
-                    gfx.DrawString(Convert.ToString(line["surchargePercent"]),normal,XBrushes.Black,new XRect(416,y,35,14));
-                    gfx.DrawString(sur.ToString("0.00"),normal,XBrushes.Black,new XRect(452,y,50,14));
-                    gfx.DrawString((baseAmount+sur).ToString("0.00"),normal,XBrushes.Black,new XRect(505,y,55,14)); y+=17;
+                    gfx.DrawString(Convert.ToString(line["productCode"]),normal,textBrush,new XRect(35,y,55,14),XStringFormats.TopLeft);
+                    gfx.DrawString(Convert.ToString(line["description"]),normal,textBrush,new XRect(90,y,190,14),XStringFormats.TopLeft);
+                    gfx.DrawString(Convert.ToString(line["unit"]),normal,textBrush,new XRect(282,y,28,14),XStringFormats.TopLeft);
+                    gfx.DrawString(Convert.ToString(line["quantity"]),normal,textBrush,new XRect(312,y,45,14),XStringFormats.TopLeft);
+                    gfx.DrawString(Convert.ToString(line["unitPrice"]),normal,textBrush,new XRect(360,y,55,14),XStringFormats.TopLeft);
+                    gfx.DrawString(Convert.ToString(line["surchargePercent"]),normal,textBrush,new XRect(416,y,35,14),XStringFormats.TopLeft);
+                    gfx.DrawString(sur.ToString("0.00"),normal,textBrush,new XRect(452,y,50,14),XStringFormats.TopLeft);
+                    gfx.DrawString((baseAmount+sur).ToString("0.00"),normal,textBrush,new XRect(505,y,55,14),XStringFormats.TopLeft); y+=17;
                 }
                 y+=12; gfx.DrawLine(XPens.Gray,35,y,560,y); y+=20;
-                gfx.DrawString("Subtotal: "+subtotal.ToString("0.00"),bold,XBrushes.Black,new XRect(370,y,185,15)); y+=17;
-                gfx.DrawString("Recargos: "+surcharge.ToString("0.00"),normal,XBrushes.Black,new XRect(370,y,185,15)); y+=17;
-                gfx.DrawString("TOTAL: "+(subtotal+surcharge).ToString("0.00"),bold,XBrushes.Black,new XRect(370,y,185,17)); y+=25;
+                gfx.DrawString("Subtotal: "+subtotal.ToString("0.00"),bold,textBrush,new XRect(370,y,185,15),XStringFormats.TopLeft); y+=17;
+                gfx.DrawString("Recargos: "+surcharge.ToString("0.00"),normal,textBrush,new XRect(370,y,185,15),XStringFormats.TopLeft); y+=17;
+                gfx.DrawString("TOTAL: "+(subtotal+surcharge).ToString("0.00"),bold,textBrush,new XRect(370,y,185,17),XStringFormats.TopLeft); y+=25;
                 var notes=Convert.ToString(h["notes"]);
-                if(!String.IsNullOrWhiteSpace(notes)) { gfx.DrawString("Observaciones: "+notes,normal,XBrushes.Black,new XRect(35,y,520,55)); y+=55; }
+                if(!String.IsNullOrWhiteSpace(notes)) { gfx.DrawString("Observaciones: "+notes,normal,textBrush,new XRect(35,y,520,55),XStringFormats.TopLeft); y+=55; }
                 if(company.Rows.Count>0)
                 {
                     var profile=company.Rows[0];
@@ -93,7 +93,7 @@ namespace FacturasRapidas.Windows
                     var stamp=Convert.ToString(profile["stampUri"]);
                     if(!String.IsNullOrWhiteSpace(signature) && File.Exists(signature)) using(var image=XImage.FromFile(signature)) gfx.DrawImage(image,SettingInt("signature_x",45),SettingInt("signature_y",735),SettingInt("signature_width",110),SettingInt("signature_height",45));
                     if(!String.IsNullOrWhiteSpace(stamp) && File.Exists(stamp)) using(var image=XImage.FromFile(stamp)) gfx.DrawImage(image,SettingInt("stamp_x",170),SettingInt("stamp_y",720),SettingInt("stamp_width",75),SettingInt("stamp_height",75));
-                    gfx.DrawString(Convert.ToString(profile["footer"]),normal,XBrushes.Black,new XRect(35,790,520,18));
+                    gfx.DrawString(Convert.ToString(profile["footer"]),normal,textBrush,new XRect(35,790,520,18),XStringFormats.TopLeft);
                 }
                 document.Save(destination);
             }
