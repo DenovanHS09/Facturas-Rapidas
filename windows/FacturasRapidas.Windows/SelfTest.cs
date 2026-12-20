@@ -1,5 +1,6 @@
 using System;
-using System.Data;\nusing System.IO;
+using System.Data;
+using System.IO;
 using FacturasRapidas.Windows.Data;
 
 namespace FacturasRapidas.Windows
