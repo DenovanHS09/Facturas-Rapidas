@@ -80,6 +80,11 @@ namespace FacturasRapidas.Windows
                         var required = new[] { "clients", "products", "invoices", "offers", "document_lines", "company_profile", "c3_batches" };
                         foreach (var table in required) if (!names.Contains(table)) throw new InvalidDataException("El respaldo no contiene la tabla requerida: " + table);
                     }
+                    command.CommandText = "PRAGMA user_version;";
+                    if (Convert.ToInt32(command.ExecuteScalar()) != 7) throw new InvalidDataException("El respaldo no usa el esquema Android v7.");
+                    command.CommandText = "SELECT identity_hash FROM room_master_table WHERE id=42 LIMIT 1;";
+                    if (!String.Equals(Convert.ToString(command.ExecuteScalar()), Database.RoomIdentityHash, StringComparison.Ordinal))
+                        throw new InvalidDataException("El respaldo pertenece a otra versión del esquema de Facturas Rápidas.");
                 }
             }
         }
