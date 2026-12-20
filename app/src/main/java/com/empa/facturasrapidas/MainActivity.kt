@@ -372,13 +372,13 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         ) {
                             val destinations = listOf(
                                 Triple("Inicio", Icons.Default.Home, section == "Inicio"),
-                                Triple("Docs", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
+                                Triple("Documentos", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
                                 Triple("Ajustes", Icons.Default.Settings, section == "Configuración")
                             )
                             destinations.forEachIndexed { index, destination ->
                                 val active = destination.third
                                 BoxWithConstraints(
-                                    modifier = Modifier.weight(1f).height(52.dp),
+                                    modifier = (if (active) Modifier.weight(1f) else Modifier.width(64.dp)).height(52.dp),
                                     contentAlignment = androidx.compose.ui.Alignment.Center
                                 ) {
                                     val pillWidth by androidx.compose.animation.core.animateDpAsState(
