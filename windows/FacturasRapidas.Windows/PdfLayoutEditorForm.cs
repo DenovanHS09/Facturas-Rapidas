@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+using FacturasRapidas.Windows.Data;
+
+namespace FacturasRapidas.Windows
+{
+    internal sealed class PdfLayoutEditorForm : Form
+    {
+        private const double Scale=420.0/595.0;
+        private readonly Database _db;
+        private readonly Panel _page=new Panel();
+        private LayoutBox _signature;
+        private LayoutBox _stamp;
+        private LayoutBox _active;
+        private Point _offset;
+        private bool _resizing;
+        private readonly Label _coordinates=new Label();
+
+        public PdfLayoutEditorForm(Database db)
+        {
+            _db=db;Text="Ubicación y tamaño de firma y cuño";StartPosition=FormStartPosition.CenterParent;Width=590;Height=760;MinimumSize=new Size(570,720);Font=new Font("Segoe UI",9F);BackColor=Color.FromArgb(242,246,249);
+            var instructions=new Label{Dock=DockStyle.Top,Height=48,Text="Arrastra los elementos para moverlos. Arrastra la esquina inferior derecha para cambiar su tamaño.",Padding=new Padding(12,10,12,0),ForeColor=Color.FromArgb(75,90,105)};
+            _page.Size=new Size(420,594);_page.BackColor=Color.White;_page.BorderStyle=BorderStyle.FixedSingle;_page.Location=new Point((ClientSize.Width-420)/2,62);_page.Anchor=AnchorStyles.Top;
+            _page.Paint+=DrawSamplePage;
+            _signature=CreateBox("FIRMA",Color.FromArgb(100,103,80,190),"signature",GetInt("signature_x",45),GetInt("signature_y",735),GetInt("signature_width",110),GetInt("signature_height",45));
+            _stamp=CreateBox("CUÑO",Color.FromArgb(105,190,145,45),"stamp",GetInt("stamp_x",170),GetInt("stamp_y",720),GetInt("stamp_width",75),GetInt("stamp_height",75));
+            _page.Controls.Add(_signature);_page.Controls.Add(_stamp);
+            _coordinates.Dock=DockStyle.Bottom;_coordinates.Height=28;_coordinates.TextAlign=ContentAlignment.MiddleCenter;_coordinates.ForeColor=Color.DimGray;
+            var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=48,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8)};
+            var save=new Button{Text="Guardar posición",DialogResult=DialogResult.OK,Width=130};var cancel=new Button{Text="Cancelar",DialogResult=DialogResult.Cancel,Width=95};buttons.Controls.Add(save);buttons.Controls.Add(cancel);
+            Controls.Add(_page);Controls.Add(_coordinates);Controls.Add(buttons);Controls.Add(instructions);AcceptButton=save;CancelButton=cancel;
+            _page.Resize+=delegate{UpdateCoordinates();};UpdateCoordinates();
+        }
+
+        private LayoutBox CreateBox(string title,Color color,string prefix,int x,int y,int width,int height)
+        {
+            var box=new LayoutBox(title,color){Size=new Size(Px(width),Px(height)),Location=new Point(Px(x),Px(y)),Cursor=Cursors.SizeAll,MinimumSize=new Size(38,24)};
+            box.MouseDown+=delegate(object sender,MouseEventArgs e){_active=box;_offset=e.Location;_resizing=e.X>=box.Width-14&&e.Y>=box.Height-14;};
+            box.MouseMove+=delegate(object sender,MouseEventArgs e)
+            {
+                if(_active!=box||e.Button!=MouseButtons.Left)return;
+                if(_resizing){box.Width=Math.Max(38,e.X);box.Height=Math.Max(24,e.Y);}
+                else{box.Left=Math.Max(0,Math.Min(_page.ClientSize.Width-box.Width,box.Left+e.X-_offset.X));box.Top=Math.Max(0,Math.Min(_page.ClientSize.Height-box.Height,box.Top+e.Y-_offset.Y));}
+                UpdateCoordinates();
+            };
+            box.MouseUp+=delegate{_active=null;_resizing=false;};
+            return box;
+        }
+
+        private static int Px(int points){return (int)Math.Round(points*Scale);}
+        private static int Pt(int pixels){return (int)Math.Round(pixels/Scale);}
+
+        private void DrawSamplePage(object sender,PaintEventArgs e)
+        {
+            using(var pen=new Pen(Color.FromArgb(225,230,235)))
+            using(var brush=new SolidBrush(Color.FromArgb(65,80,95)))
+            using(var font=new Font("Segoe UI",9F,FontStyle.Bold))
+            {
+                e.Graphics.DrawString("FACTURAS RÁPIDAS · EMPRESA DE EJEMPLO",font,brush,22,22);
+                e.Graphics.DrawString("FACTURA  FA-000001",font,brush,22,68);
+                for(int i=0;i<10;i++)e.Graphics.DrawLine(pen,22,120+i*28,398,120+i*28);
+                e.Graphics.DrawLine(pen,22,470,398,470);
+                e.Graphics.DrawString("TOTAL: 1 250.00",font,brush,270,485);
+            }
+        }
+
+        private void UpdateCoordinates()
+        {
+            _coordinates.Text=String.Format("Firma: X {0} · Y {1} · {2}×{3} pt     Cuño: X {4} · Y {5} · {6}×{7} pt",
+                Pt(_signature.Left),Pt(_signature.Top),Pt(_signature.Width),Pt(_signature.Height),
+                Pt(_stamp.Left),Pt(_stamp.Top),Pt(_stamp.Width),Pt(_stamp.Height));
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if(DialogResult==DialogResult.OK)
+            {
+                Save("signature_x",Pt(_signature.Left));Save("signature_y",Pt(_signature.Top));Save("signature_width",Pt(_signature.Width));Save("signature_height",Pt(_signature.Height));
+                Save("stamp_x",Pt(_stamp.Left));Save("stamp_y",Pt(_stamp.Top));Save("stamp_width",Pt(_stamp.Width));Save("stamp_height",Pt(_stamp.Height));
+            }
+            base.OnFormClosing(e);
+        }
+
+        private int GetInt(string key,int fallback)
+        {
+            var result=_db.Query("SELECT value FROM desktop_settings WHERE key=@key",Database.P("@key",key));int value;return result.Rows.Count>0&&Int32.TryParse(Convert.ToString(result.Rows[0][0]),out value)?value:fallback;
+        }
+
+        private void Save(string key,int value)
+        {
+            _db.Execute("INSERT OR REPLACE INTO desktop_settings(key,value) VALUES(@key,@value)",Database.P("@key",key),Database.P("@value",value.ToString()));
+        }
+    }
+
+    internal sealed class LayoutBox:Panel
+    {
+        private readonly string _title;
+        public LayoutBox(string title,Color color){_title=title;BackColor=color;BorderStyle=BorderStyle.FixedSingle;}
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using(var font=new Font("Segoe UI",8F,FontStyle.Bold))using(var brush=new SolidBrush(Color.FromArgb(35,45,55)))
+            using(var pen=new Pen(Color.FromArgb(65,55,55),1.5F))
+            {
+                var size=e.Graphics.MeasureString(_title,font);e.Graphics.DrawString(_title,font,brush,(Width-size.Width)/2,(Height-size.Height)/2);
+                e.Graphics.DrawRectangle(pen,Width-10,Height-10,7,7);
+            }
+        }
+    }
+}

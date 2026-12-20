@@ -7,14 +7,17 @@ Aplicación de escritorio offline, priorizando Windows 7 SP1 de 32 bits. Stack: 
 - Panel de inicio y navegación Material You Desktop.
 - Almacenamiento SQLite local con las siete tablas funcionales del esquema Android Room v7.
 - Gestión de clientes y productos (alta, edición y eliminación).
-- Perfil de empresa.
+- Perfil de empresa con logotipo, firma y cuño mediante rutas de imagen y logotipo incrustado.
+- Configuración de tema adaptativo/claro/oscuro, precisión de precios, color y formato de fecha PDF.
+- Editor visual para arrastrar y redimensionar firma y cuño sobre una factura de ejemplo.
 - Facturas y ofertas con líneas múltiples, cantidades, precios decimales, recargo por línea, observaciones y numeración independiente.
 - Edición de borradores, duplicación y eliminación controlada.
 - Conversión de oferta a factura conservando líneas y condiciones.
 - Creación de grupos C3 y creación de facturas/ofertas asociadas.
-- Generación de PDF local.
+- Generación, vista previa mediante visor PDF e impresión desde el visor predeterminado.
+- PDF combinado de facturas C3.
 - Importación/exportación de respaldos SQLite con comprobación de integridad, tablas requeridas y copia de recuperación.
-- Pruebas automáticas de reglas monetarias y esquema SQLite en CI.
+- Pruebas automáticas de reglas monetarias, Room identity hash, integridad, restauración válida y rechazo de respaldos corruptos en CI.
 
 ## Datos y compatibilidad Android
 La base de datos de Windows usa el mismo nombre facturas-rapidas.db, versión funcional 7 y columnas de las entidades Android. Los importadores preservan el archivo SQLite completo, incluidas tablas internas que no se reconstruyen.

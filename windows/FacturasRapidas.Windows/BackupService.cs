@@ -48,6 +48,7 @@ namespace FacturasRapidas.Windows
                     using (var command = check.CreateCommand()) { command.CommandText = "PRAGMA integrity_check;"; if (!String.Equals(Convert.ToString(command.ExecuteScalar()), "ok", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("El respaldo está dañado."); }
                 }
                 File.Copy(temporary, _database.FilePath, true);
+                _database.EnsureDesktopSettings();
                 using (var reopened = _database.Open())
                 using (var command = reopened.CreateCommand()) { command.CommandText = "PRAGMA integrity_check;"; if (!String.Equals(Convert.ToString(command.ExecuteScalar()), "ok", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("La base restaurada no superó la comprobación."); }
                 if (File.Exists(rollback)) File.Delete(rollback);

@@ -15,6 +15,7 @@ namespace FacturasRapidas.Windows
         private readonly bool _offer;
         private readonly string _documentId;
         private readonly string _c3Id;
+        private readonly bool _roundPrices;
         private readonly ComboBox _client = new ComboBox();
         private readonly TextBox _number = new TextBox();
         private readonly TextBox _date = new TextBox();
@@ -27,9 +28,9 @@ namespace FacturasRapidas.Windows
         private readonly DataGridView _lines = new DataGridView();
         private readonly Label _totals = new Label();
 
-        public DocumentEditor(Database db, bool offer, string documentId, string c3Id)
+        public DocumentEditor(Database db, bool offer, string documentId, string c3Id, bool roundPrices)
         {
-            _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id;
+            _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;
             Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; Width=1050; Height=720; MinimumSize=new Size(900,620); Font=new Font("Segoe UI",9);
             Build();
             LoadData();
@@ -129,7 +130,7 @@ namespace FacturasRapidas.Windows
                     var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),"Precio");
                     var raw=Convert.ToString(row.Cells["surcharge"].Value);
                     var percent=String.IsNullOrWhiteSpace(raw)?0m:BillingRules.Parse(raw,"Recargo");
-                    var amount=BillingRules.Calculate(q,p,percent,true);
+                    var amount=BillingRules.Calculate(q,p,percent,_roundPrices);
                     subtotal+=amount.Subtotal;surcharge+=amount.Surcharge;
                     row.Cells["lineTotal"].Value=BillingRules.Money(amount.Total);
                 }
@@ -153,7 +154,7 @@ namespace FacturasRapidas.Windows
                 {
                     var description=Convert.ToString(row.Cells["description"].Value); if(String.IsNullOrWhiteSpace(description))throw new InvalidOperationException("Cada línea necesita una descripción.");
                     var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),"Cantidad");var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),"Precio");var s=String.IsNullOrWhiteSpace(Convert.ToString(row.Cells["surcharge"].Value))?0m:BillingRules.Parse(Convert.ToString(row.Cells["surcharge"].Value),"Recargo");
-                    var amount=BillingRules.Calculate(q,p,s,true);subtotal+=amount.Subtotal;surTotal+=amount.Surcharge;
+                    var amount=BillingRules.Calculate(q,p,s,_roundPrices);subtotal+=amount.Subtotal;surTotal+=amount.Surcharge;
                     var selected=Convert.ToString(row.Cells["product"].Value);
                     var productId=String.IsNullOrWhiteSpace(selected)?null:selected.Split(new[]{" · "},StringSplitOptions.None)[0];
                     normalized.Add(new object[]{Guid.NewGuid().ToString(),id,type,productId,description.Trim(),BillingRules.Store(q),BillingRules.Store(p),BillingRules.Store(amount.Subtotal),Convert.ToString(row.Cells["code"].Value)??"",Convert.ToString(row.Cells["unit"].Value)??"",BillingRules.Store(s),BillingRules.Store(amount.Surcharge)});

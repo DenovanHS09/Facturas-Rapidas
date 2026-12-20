@@ -77,6 +77,16 @@ PRAGMA user_version=7;";
             }
         }
 
+        public void EnsureDesktopSettings()
+        {
+            using(var connection=Open())
+            using(var command=connection.CreateCommand())
+            {
+                command.CommandText="CREATE TABLE IF NOT EXISTS desktop_settings (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL);";
+                command.ExecuteNonQuery();
+            }
+        }
+
         public DataTable Query(string sql, params SQLiteParameter[] parameters)
         {
             using (var connection = Open())

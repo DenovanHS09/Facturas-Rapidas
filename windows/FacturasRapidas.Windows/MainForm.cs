@@ -17,7 +17,9 @@ namespace FacturasRapidas.Windows
         private readonly Panel _content = new Panel();
         private readonly Label _title = new Label();
         private readonly Label _subtitle = new Label();
-        private readonly Color _ink=Color.FromArgb(31,42,54), _muted=Color.FromArgb(111,126,140), _cyan=Color.FromArgb(36,198,217), _surface=Color.White;
+        private Color _ink=Color.FromArgb(31,42,54), _muted=Color.FromArgb(111,126,140), _cyan=Color.FromArgb(36,198,217), _surface=Color.White, _background=Color.FromArgb(242,246,249), _navBackground=Color.FromArgb(24,34,46);
+        private bool _roundToTwoDecimals;
+        private string _themeMode="adaptivo";
         public MainForm()
         {
             Text="Facturas Rápidas"; StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(1024,680); Size=new Size(1280,820);
@@ -25,7 +27,7 @@ namespace FacturasRapidas.Windows
             var nav=new Panel{Dock=DockStyle.Left,Width=220,BackColor=Color.FromArgb(24,34,46),Padding=new Padding(12,16,12,12)};
             var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
             var menu=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,BackColor=nav.BackColor,Padding=new Padding(0,12,0,0)};
-            foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Respaldos"})
+            foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos"})
             {
                 var b=new Button{Text="   "+item,Tag=item,Width=192,Height=42,FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(225,234,242),BackColor=nav.BackColor,Font=new Font("Segoe UI",9.5F),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
                 b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=Color.FromArgb(43,59,75);b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};menu.Controls.Add(b);
@@ -41,7 +43,7 @@ namespace FacturasRapidas.Windows
         private void Navigate(string page)
         {
             _title.Text=page;_subtitle.Text=page=="Inicio"?"Resumen de actividad y documentos":"Administración local · Sin conexión";_content.Controls.Clear();
-            if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
+            if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="Configuración")ShowSettings();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
         }
         private void Dashboard()
         {
@@ -90,7 +92,7 @@ namespace FacturasRapidas.Windows
         private void ShowDocuments(bool offer)
         {
             var table=offer?"offers":"invoices";var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT d.id,d.number,d.issueDate,c.name AS client,d.status,d.total FROM "+table+" d LEFT JOIN clients c ON c.id=d.clientId ORDER BY d.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Fecha","Cliente","Estado","Total"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
-            Toolbar(g,Button("＋ Nuevo",true,delegate{using(var e=new DocumentEditor(_db,offer,null,null))if(e.ShowDialog(this)==DialogResult.OK)reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,offer,id,null))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Duplicar",false,delegate{var id=Selected(g);if(id!=null){DuplicateDocument(id,offer);reload();}}),Button("Eliminar borrador",false,delegate{var id=Selected(g);if(id!=null){DeleteDraft(id,offer);reload();}}),Button("PDF",false,delegate{var id=Selected(g);if(id!=null)ExportPdf(id,offer);}),offer?Button("Convertir",true,delegate{var id=Selected(g);if(id!=null){ConvertOffer(id);reload();}}):Button("Actualizar",false,reload));reload();
+            Toolbar(g,Button("＋ Nuevo",true,delegate{using(var e=new DocumentEditor(_db,offer,null,null,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,offer,id,null,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Duplicar",false,delegate{var id=Selected(g);if(id!=null){DuplicateDocument(id,offer);reload();}}),Button("Eliminar borrador",false,delegate{var id=Selected(g);if(id!=null){DeleteDraft(id,offer);reload();}}),Button("PDF",false,delegate{var id=Selected(g);if(id!=null)ExportPdf(id,offer);}),offer?Button("Convertir",true,delegate{var id=Selected(g);if(id!=null){ConvertOffer(id);reload();}}):Button("Actualizar",false,reload));reload();
         }
         private void DeleteDraft(string id,bool offer)
         {
@@ -132,7 +134,7 @@ namespace FacturasRapidas.Windows
         private void ShowC3()
         {
             var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT b.id,b.number,b.name,b.issueDate,c.name AS client,(SELECT COUNT(*) FROM invoices i WHERE i.c3Id=b.id) AS invoices,(SELECT COUNT(*) FROM offers o WHERE o.c3Id=b.id) AS offers FROM c3_batches b LEFT JOIN clients c ON c.id=b.clientId ORDER BY b.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Nombre","Fecha","Cliente","Facturas","Ofertas"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
-            Toolbar(g,Button("＋ Nuevo C3",true,delegate{CreateC3();reload();}),Button("Editar C3",false,delegate{var id=Selected(g);if(id!=null){EditC3(id);reload();}}),Button("Añadir factura",true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Añadir oferta",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Eliminar grupo",false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show("El C3 contiene documentos. Elimina primero sus documentos.");else if(MessageBox.Show("¿Eliminar el grupo C3?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button("Actualizar",false,reload));reload();
+            Toolbar(g,Button("＋ Nuevo C3",true,delegate{CreateC3();reload();}),Button("Editar C3",false,delegate{var id=Selected(g);if(id!=null){EditC3(id);reload();}}),Button("Añadir factura",true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Añadir oferta",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("PDF C3",false,delegate{var id=Selected(g);if(id!=null)ExportC3(id);}),Button("Eliminar grupo",false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show("El C3 contiene documentos. Elimina primero sus documentos.");else if(MessageBox.Show("¿Eliminar el grupo C3?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button("Actualizar",false,reload));reload();
         }
         private void EditC3(string id)
         {
@@ -175,6 +177,42 @@ namespace FacturasRapidas.Windows
                     Database.P("@0",v[0]),Database.P("@1",v[1]),Database.P("@2",v[2]),Database.P("@3",v[3]),Database.P("@4",v[4]),Database.P("@5",v[5]),Database.P("@6",v[6]),Database.P("@7",v[7]),Database.P("@8",v[8]),Database.P("@9",v[9]),Database.P("@10",v[10]),Database.P("@11",v[11]),Database.P("@12",v[12]),Database.P("@13",v[13]),Database.P("@14",v[14]),Database.P("@15",v[15]),Database.P("@bytes",logoBytes),Database.P("@16",v[16]),Database.P("@17",v[17]));
             }
         }
+        private string GetSetting(string key,string fallback)
+        {
+            var result=_db.Query("SELECT value FROM desktop_settings WHERE key=@key",Database.P("@key",key));
+            return result.Rows.Count==0?fallback:Convert.ToString(result.Rows[0][0]);
+        }
+        private void SaveSetting(string key,string value)
+        {
+            _db.Execute("INSERT OR REPLACE INTO desktop_settings(key,value) VALUES(@key,@value)",Database.P("@key",key),Database.P("@value",value));
+        }
+        private void ApplyPalette()
+        {
+            var dark=_themeMode=="oscuro"||(_themeMode=="adaptivo"&&SystemColors.Window.GetBrightness()<0.48F);
+            if(dark){_ink=Color.FromArgb(232,239,246);_muted=Color.FromArgb(163,178,192);_cyan=Color.FromArgb(36,198,217);_surface=Color.FromArgb(42,55,69);_background=Color.FromArgb(27,38,50);_navBackground=Color.FromArgb(17,27,39);}
+            else{_ink=Color.FromArgb(31,42,54);_muted=Color.FromArgb(111,126,140);_cyan=Color.FromArgb(36,198,217);_surface=Color.White;_background=Color.FromArgb(242,246,249);_navBackground=Color.FromArgb(24,34,46);}
+        }
+        private void ShowSettings()
+        {
+            using(var form=new SettingsForm(_db,_roundToTwoDecimals,_themeMode,GetSetting("pdf_font_color","negro"),GetSetting("pdf_date_format","dd/MM/yyyy")))
+            {
+                if(form.ShowDialog(this)!=DialogResult.OK)return;
+                _roundToTwoDecimals=form.RoundPrices;_themeMode=form.ThemeMode;
+                SaveSetting("round_prices_to_two_decimals",_roundToTwoDecimals?"true":"false");
+                SaveSetting("theme_mode",_themeMode);
+                SaveSetting("pdf_font_color",form.FontColor);
+                SaveSetting("pdf_date_format",form.DateFormat);
+                ApplyPalette();
+                MessageBox.Show("Preferencias guardadas. El tema visual se aplicará completamente al reiniciar Facturas Rápidas.");
+            }
+        }
+        private void ExportC3(string id)
+        {
+            var batch=_db.Query("SELECT number FROM c3_batches WHERE id=@id",Database.P("@id",id));if(batch.Rows.Count==0)return;
+            using(var save=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=Convert.ToString(batch.Rows[0][0])+".pdf"})
+                if(save.ShowDialog(this)==DialogResult.OK)try{new PdfService(_db).ExportC3(id,save.FileName);Process.Start(save.FileName);}catch(Exception ex){MessageBox.Show(ex.Message,"No se pudo generar el PDF del C3");}
+        }
+
         private void ShowBackups()
         {
             var panel=new Panel{Dock=DockStyle.Top,Height=220,BackColor=_surface,Padding=new Padding(22)};panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=56,Text="Respaldo SQLite · Copias de Android",Font=new Font("Segoe UI",14F,FontStyle.Bold),ForeColor=_ink});
