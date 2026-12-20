@@ -113,8 +113,15 @@ namespace FacturasRapidas.Windows
         private void ConvertOffer(string id)
         {
             var o=_db.Query("SELECT * FROM offers WHERE id=@id",Database.P("@id",id));if(o.Rows.Count==0)return;var r=o.Rows[0];if(Convert.ToString(r["status"])!="BORRADOR"||r["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show("Esta oferta ya fue convertida o no está en borrador.");return;}
-            var invoiceId=Guid.NewGuid().ToString();var number=NextNumber(false);
-            _db.Transaction((c,t)=>{using(var q=new SQLiteCommand("INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) SELECT @id,@number,clientId,issueDate,'BORRADOR',subtotal,total,notes,'',paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,'',c3Id FROM offers WHERE id=@offer",c,t)){q.Parameters.AddWithValue("@id",invoiceId);q.Parameters.AddWithValue("@number",number);q.Parameters.AddWithValue("@offer",id);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) SELECT lower(hex(randomblob(16))),@new,'FACTURA',productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse FROM document_lines WHERE documentId=@old AND documentType='OFERTA'",c,t)){q.Parameters.AddWithValue("@new",invoiceId);q.Parameters.AddWithValue("@old",id);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("UPDATE offers SET status='CONVERTIDA',convertedInvoiceId=@invoice WHERE id=@id",c,t)){q.Parameters.AddWithValue("@invoice",invoiceId);q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();}return 0;});MessageBox.Show("Oferta convertida en factura "+number+".");
+            var invoiceId=Guid.NewGuid().ToString();var suggested=NextNumber(false);string number,invoiceDate;
+            using(var dialog=new TextRecordDialog("Convertir oferta en factura",new[]{"Fecha de factura (AAAA-MM-DD)","Número de factura"},new[]{DateTime.Today.ToString("yyyy-MM-dd"),suggested}))
+            {
+                if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+                DateTime parsed;if(!DateTime.TryParseExact(dialog.Values[0],"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed)){MessageBox.Show("La fecha no es válida.");return;}
+                number=dialog.Values[1].Trim();invoiceDate=dialog.Values[0].Trim();
+                if(String.IsNullOrWhiteSpace(number)||Convert.ToInt32(_db.Query("SELECT COUNT(*) FROM invoices WHERE number=@n",Database.P("@n",number)).Rows[0][0])>0){MessageBox.Show("El número de factura está vacío o ya existe.");return;}
+            }
+            _db.Transaction((c,t)=>{using(var q=new SQLiteCommand("INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) SELECT @id,@number,clientId,@date,'BORRADOR',subtotal,total,notes,'',paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,'',c3Id FROM offers WHERE id=@offer",c,t)){q.Parameters.AddWithValue("@id",invoiceId);q.Parameters.AddWithValue("@number",number);q.Parameters.AddWithValue("@date",invoiceDate);q.Parameters.AddWithValue("@offer",id);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) SELECT lower(hex(randomblob(16))),@new,'FACTURA',productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse FROM document_lines WHERE documentId=@old AND documentType='OFERTA'",c,t)){q.Parameters.AddWithValue("@new",invoiceId);q.Parameters.AddWithValue("@old",id);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("UPDATE offers SET status='CONVERTIDA',convertedInvoiceId=@invoice WHERE id=@id",c,t)){q.Parameters.AddWithValue("@invoice",invoiceId);q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();}return 0;});MessageBox.Show("Oferta convertida en factura "+number+".");
         }
         private void ExportPdf(string id,bool offer)
         {
@@ -124,8 +131,31 @@ namespace FacturasRapidas.Windows
         private void ShowC3()
         {
             var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT b.id,b.number,b.name,b.issueDate,c.name AS client,(SELECT COUNT(*) FROM invoices i WHERE i.c3Id=b.id) AS invoices,(SELECT COUNT(*) FROM offers o WHERE o.c3Id=b.id) AS offers FROM c3_batches b LEFT JOIN clients c ON c.id=b.clientId ORDER BY b.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Nombre","Fecha","Cliente","Facturas","Ofertas"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
-            Toolbar(g,Button("＋ Nuevo C3",true,delegate{CreateC3();reload();}),Button("Añadir factura",true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Añadir oferta",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Eliminar grupo",false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show("El C3 contiene documentos. Elimina primero sus documentos.");else if(MessageBox.Show("¿Eliminar el grupo C3?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button("Actualizar",false,reload));reload();
+            Toolbar(g,Button("＋ Nuevo C3",true,delegate{CreateC3();reload();}),Button("Editar C3",false,delegate{var id=Selected(g);if(id!=null){EditC3(id);reload();}}),Button("Añadir factura",true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Añadir oferta",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Eliminar grupo",false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show("El C3 contiene documentos. Elimina primero sus documentos.");else if(MessageBox.Show("¿Eliminar el grupo C3?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button("Actualizar",false,reload));reload();
         }
+        private void EditC3(string id)
+        {
+            var batch=_db.Query("SELECT * FROM c3_batches WHERE id=@id",Database.P("@id",id));
+            if(batch.Rows.Count==0)return;
+            var clients=_db.Query("SELECT id,name FROM clients ORDER BY name");
+            using(var dialog=new C3Dialog(clients,batch.Rows[0]))
+            {
+                if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+                DateTime parsed;
+                if(!DateTime.TryParseExact(dialog.IssueDate,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))
+                {MessageBox.Show("Fecha no válida.");return;}
+                _db.Transaction((connection,transaction)=>{
+                    using(var command=new SQLiteCommand("UPDATE c3_batches SET clientId=@client,issueDate=@date,name=@name WHERE id=@id",connection,transaction))
+                    {command.Parameters.AddWithValue("@client",dialog.ClientId);command.Parameters.AddWithValue("@date",dialog.IssueDate);command.Parameters.AddWithValue("@name",dialog.BatchName);command.Parameters.AddWithValue("@id",id);command.ExecuteNonQuery();}
+                    using(var command=new SQLiteCommand("UPDATE invoices SET clientId=@client,issueDate=@date WHERE c3Id=@id",connection,transaction))
+                    {command.Parameters.AddWithValue("@client",dialog.ClientId);command.Parameters.AddWithValue("@date",dialog.IssueDate);command.Parameters.AddWithValue("@id",id);command.ExecuteNonQuery();}
+                    using(var command=new SQLiteCommand("UPDATE offers SET clientId=@client,issueDate=@date WHERE c3Id=@id",connection,transaction))
+                    {command.Parameters.AddWithValue("@client",dialog.ClientId);command.Parameters.AddWithValue("@date",dialog.IssueDate);command.Parameters.AddWithValue("@id",id);command.ExecuteNonQuery();}
+                    return 0;
+                });
+            }
+        }
+
         private void CreateC3()
         {
             var clients=_db.Query("SELECT id,name FROM clients ORDER BY name");if(clients.Rows.Count==0){MessageBox.Show("Registra primero un cliente.");return;}using(var d=new C3Dialog(clients)){if(d.ShowDialog(this)!=DialogResult.OK)return;DateTime dt;if(!DateTime.TryParseExact(d.IssueDate,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out dt)){MessageBox.Show("Fecha no válida.");return;}var nums=_db.Query("SELECT number FROM c3_batches");long max=0;foreach(DataRow r in nums.Rows){long n;if(Int64.TryParse(Convert.ToString(r[0]).Replace("C3-",""),out n)&&n>max)max=n;}_db.Execute("INSERT INTO c3_batches(id,number,clientId,issueDate,name) VALUES(@id,@num,@client,@date,@name)",Database.P("@id",Guid.NewGuid().ToString()),Database.P("@num","C3-"+(max+1).ToString("D6")),Database.P("@client",d.ClientId),Database.P("@date",d.IssueDate),Database.P("@name",d.BatchName));}
@@ -172,6 +202,13 @@ namespace FacturasRapidas.Windows
             Text="Nuevo comprobante C3";StartPosition=FormStartPosition.CenterParent;Width=470;Height=260;FormBorderStyle=FormBorderStyle.FixedDialog;_client.DataSource=clients;_client.DisplayMember="name";_client.ValueMember="id";_client.Dock=DockStyle.Fill;_date.Text=DateTime.Today.ToString("yyyy-MM-dd");
             var grid=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(18),ColumnCount=2,RowCount=4};grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,120));grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));Add(grid,"Cliente",_client,0);Add(grid,"Fecha AAAA-MM-DD",_date,1);Add(grid,"Nombre",_name,2);
             var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new Button{Text="Crear C3",DialogResult=DialogResult.OK};var cancel=new Button{Text="Cancelar",DialogResult=DialogResult.Cancel};buttons.Controls.Add(ok);buttons.Controls.Add(cancel);grid.Controls.Add(buttons,0,3);grid.SetColumnSpan(buttons,2);Controls.Add(grid);AcceptButton=ok;CancelButton=cancel;
+        }
+        public C3Dialog(DataTable clients,DataRow existing):this(clients)
+        {
+            Text="Editar comprobante C3";
+            _client.SelectedValue=Convert.ToString(existing["clientId"]);
+            _date.Text=Convert.ToString(existing["issueDate"]);
+            _name.Text=Convert.ToString(existing["name"]);
         }
         private static void Add(TableLayoutPanel p,string label,Control c,int row){p.Controls.Add(new Label{Text=label,TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},0,row);c.Dock=DockStyle.Fill;p.Controls.Add(c,1,row);}
     }

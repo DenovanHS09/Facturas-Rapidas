@@ -96,7 +96,16 @@ namespace FacturasRapidas.Windows
             var r=h.Rows[0]; _number.Text=Convert.ToString(r["number"]); _date.Text=Convert.ToString(r["issueDate"]); _due.Text=Convert.ToString(r[_offer?"validUntil":"dueDate"]); _notes.Text=Convert.ToString(r["notes"]); _terms.Text=Convert.ToString(r["paymentTerms"]); _payment.Text=Convert.ToString(r["paymentMethod"]); _operation.Text=Convert.ToString(r["operation"]); _contract.Text=Convert.ToString(r["contract"]);
             if(r["clientId"]!=DBNull.Value)_client.SelectedValue=Convert.ToString(r["clientId"]);
             var lines=_db.Query("SELECT * FROM document_lines WHERE documentId=@id AND documentType=@type ORDER BY rowid",Database.P("@id",_documentId),Database.P("@type",_offer?"OFERTA":"FACTURA"));
-            foreach(DataRow line in lines.Rows)_lines.Rows.Add("",Convert.ToString(line["description"]),Convert.ToString(line["quantity"]),Convert.ToString(line["unitPrice"]),Convert.ToString(line["surchargePercent"]),Convert.ToString(line["productCode"]),Convert.ToString(line["unit"]));
+            foreach(DataRow line in lines.Rows)
+            {
+                var productDisplay="";
+                if(line["productId"]!=DBNull.Value)
+                {
+                    var product=_db.Query("SELECT id,code,name FROM products WHERE id=@id",Database.P("@id",Convert.ToString(line["productId"])));
+                    if(product.Rows.Count>0)productDisplay=Convert.ToString(product.Rows[0]["id"])+" · "+Convert.ToString(product.Rows[0]["code"])+" · "+Convert.ToString(product.Rows[0]["name"]);
+                }
+                _lines.Rows.Add(productDisplay,Convert.ToString(line["description"]),Convert.ToString(line["quantity"]),Convert.ToString(line["unitPrice"]),Convert.ToString(line["surchargePercent"]),Convert.ToString(line["productCode"]),Convert.ToString(line["unit"]));
+            }
             Recalculate();
         }
 
@@ -131,7 +140,14 @@ namespace FacturasRapidas.Windows
                     var description=Convert.ToString(row.Cells["description"].Value); if(String.IsNullOrWhiteSpace(description))throw new InvalidOperationException("Cada línea necesita una descripción.");
                     var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),"Cantidad");var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),"Precio");var s=String.IsNullOrWhiteSpace(Convert.ToString(row.Cells["surcharge"].Value))?0m:BillingRules.Parse(Convert.ToString(row.Cells["surcharge"].Value),"Recargo");
                     var amount=BillingRules.Calculate(q,p,s,true);subtotal+=amount.Subtotal;surTotal+=amount.Surcharge;
-                    normalized.Add(new object[]{Guid.NewGuid().ToString(),id,type,description.Trim(),BillingRules.Store(q),BillingRules.Store(p),BillingRules.Store(amount.Subtotal),Convert.ToString(row.Cells["code"].Value)??"",Convert.ToString(row.Cells["unit"].Value)??"",BillingRules.Store(s),BillingRules.Store(amount.Surcharge)});
+                    var selected=Convert.ToString(row.Cells["product"].Value);
+                    var productId=String.IsNullOrWhiteSpace(selected)?null:selected.Split(new[]{" · "},StringSplitOptions.None)[0];
+                    normalized.Add(new object[]{Guid.NewGuid().ToString(),id,type,productId,description.Trim(),BillingRules.Store(q),BillingRules.Store(p),BillingRules.Store(amount.Subtotal),Convert.ToString(row.Cells["code"].Value)??"",Convert.ToString(row.Cells["unit"].Value)??"",BillingRules.Store(s),BillingRules.Store(amount.Surcharge)});
+                }
+                using(var unique=new SQLiteCommand("SELECT (SELECT COUNT(*) FROM invoices WHERE number=@number AND id<>@id)+(SELECT COUNT(*) FROM offers WHERE number=@number AND id<>@id)",connection,transaction))
+                {
+                    unique.Parameters.AddWithValue("@number",_number.Text.Trim());unique.Parameters.AddWithValue("@id",id);
+                    if(Convert.ToInt32(unique.ExecuteScalar())>0)throw new InvalidOperationException("Ese número ya está utilizado por otro documento.");
                 }
                 using(var cmd=new SQLiteCommand(connection))
                 {
@@ -140,7 +156,7 @@ namespace FacturasRapidas.Windows
                     else cmd.CommandText="INSERT OR REPLACE INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'BORRADOR',@subtotal,@total,@notes,@due,@terms,@surcharge,@payment,@operation,@contract,'','',@c3)";
                     cmd.Parameters.AddWithValue("@id",id);cmd.Parameters.AddWithValue("@number",_number.Text.Trim());cmd.Parameters.AddWithValue("@client",clientId);cmd.Parameters.AddWithValue("@date",_date.Text);cmd.Parameters.AddWithValue("@due",_due.Text);cmd.Parameters.AddWithValue("@notes",_notes.Text);cmd.Parameters.AddWithValue("@terms",_terms.Text);cmd.Parameters.AddWithValue("@payment",_payment.Text);cmd.Parameters.AddWithValue("@operation",_operation.Text);cmd.Parameters.AddWithValue("@contract",_contract.Text);cmd.Parameters.AddWithValue("@subtotal",BillingRules.Store(subtotal));cmd.Parameters.AddWithValue("@surcharge",BillingRules.Store(surTotal));cmd.Parameters.AddWithValue("@total",BillingRules.Store(subtotal+surTotal));cmd.Parameters.AddWithValue("@c3",_c3Id==null?(object)DBNull.Value:_c3Id);cmd.ExecuteNonQuery();
                     cmd.Parameters.Clear();cmd.CommandText="DELETE FROM document_lines WHERE documentId=@id AND documentType=@type";cmd.Parameters.AddWithValue("@id",id);cmd.Parameters.AddWithValue("@type",type);cmd.ExecuteNonQuery();
-                    foreach(var line in normalized){cmd.Parameters.Clear();cmd.CommandText="INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) VALUES(@id,@doc,@type,NULL,@description,@quantity,@price,@total,@code,@unit,@percent,@surcharge,'')";cmd.Parameters.AddWithValue("@id",line[0]);cmd.Parameters.AddWithValue("@doc",line[1]);cmd.Parameters.AddWithValue("@type",line[2]);cmd.Parameters.AddWithValue("@description",line[3]);cmd.Parameters.AddWithValue("@quantity",line[4]);cmd.Parameters.AddWithValue("@price",line[5]);cmd.Parameters.AddWithValue("@total",line[6]);cmd.Parameters.AddWithValue("@code",line[7]);cmd.Parameters.AddWithValue("@unit",line[8]);cmd.Parameters.AddWithValue("@percent",line[9]);cmd.Parameters.AddWithValue("@surcharge",line[10]);cmd.ExecuteNonQuery();}
+                    foreach(var line in normalized){cmd.Parameters.Clear();cmd.CommandText="INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) VALUES(@id,@doc,@type,@product,@description,@quantity,@price,@total,@code,@unit,@percent,@surcharge,'')";cmd.Parameters.AddWithValue("@id",line[0]);cmd.Parameters.AddWithValue("@doc",line[1]);cmd.Parameters.AddWithValue("@type",line[2]);cmd.Parameters.AddWithValue("@product",line[3]??(object)DBNull.Value);cmd.Parameters.AddWithValue("@description",line[4]);cmd.Parameters.AddWithValue("@quantity",line[5]);cmd.Parameters.AddWithValue("@price",line[6]);cmd.Parameters.AddWithValue("@total",line[7]);cmd.Parameters.AddWithValue("@code",line[8]);cmd.Parameters.AddWithValue("@unit",line[9]);cmd.Parameters.AddWithValue("@percent",line[10]);cmd.Parameters.AddWithValue("@surcharge",line[11]);cmd.ExecuteNonQuery();}
                 }
                 return id;
             });
