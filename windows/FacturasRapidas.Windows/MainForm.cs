@@ -236,11 +236,11 @@ namespace FacturasRapidas.Windows
                 if(labels[i].StartsWith("Ruta ",StringComparison.OrdinalIgnoreCase))
                 {
                     var holder=new Panel{Dock=DockStyle.Fill};
-                    var browse=new Button{Text="…",Dock=DockStyle.Right,Width=38,FlatStyle=FlatStyle.Flat};
+                    var field=_fields[i];\n                    var browse=new Button{Text="…",Dock=DockStyle.Right,Width=38,FlatStyle=FlatStyle.Flat};
                     browse.Click+=delegate
                     {
                         using(var dialog=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar imagen"})
-                            if(dialog.ShowDialog(this)==DialogResult.OK)_fields[i].Text=dialog.FileName;
+                            if(dialog.ShowDialog(this)==DialogResult.OK)field.Text=dialog.FileName;
                     };
                     holder.Controls.Add(_fields[i]);holder.Controls.Add(browse);root.Controls.Add(holder,1,i);
                 }
