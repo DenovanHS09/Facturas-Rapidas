@@ -36,8 +36,8 @@ jobs:
         run: |
           $exe = "windows/FacturasRapidas.Windows/bin/Release/FacturasRapidas.Windows.exe"
           if (!(Test-Path $exe)) { throw "No se generó el ejecutable x86." }
-          & $exe --self-test
-          if ($LASTEXITCODE -ne 0) { throw "Fallaron las pruebas automáticas de Windows." }
+          $test = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru -NoNewWindow
+          if ($test.ExitCode -ne 0) { throw "Fallaron las pruebas automáticas de Windows. Código: $($test.ExitCode)" }
       - name: Preparar paquete portable x86
         shell: pwsh
         run: |
