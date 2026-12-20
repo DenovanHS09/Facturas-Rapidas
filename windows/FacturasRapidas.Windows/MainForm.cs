@@ -1,6 +1,7 @@
 using System;
 using System.Data;
-using System.Data.SQLite;\nusing System.Diagnostics;
+using System.Data.SQLite;
+using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
