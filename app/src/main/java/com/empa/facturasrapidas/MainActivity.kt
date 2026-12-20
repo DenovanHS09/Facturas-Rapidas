@@ -362,7 +362,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 320.dp),
                         shape = RoundedCornerShape(32.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
-                        shadowElevation = 6.dp,
+                        shadowElevation = 0.dp,
+                        tonalElevation = 0.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Row(
@@ -377,7 +378,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             destinations.forEachIndexed { index, destination ->
                                 val active = destination.third
                                 BoxWithConstraints(
-                                    modifier = Modifier.weight(1f).height(52.dp),
+                                    modifier = (if (active) Modifier.weight(1f) else Modifier.width(64.dp)).height(52.dp),
                                     contentAlignment = androidx.compose.ui.Alignment.Center
                                 ) {
                                     val pillWidth by androidx.compose.animation.core.animateDpAsState(
@@ -1498,7 +1499,7 @@ private fun DocumentDetailDialog(
                 }
                 if (canConvert || canEdit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (canConvert) TextButton(onClick = onConvert, modifier = Modifier.weight(1f)) { Text("Convertir a factura", maxLines = 1) }
+                        if (canConvert) TextButton(onClick = onConvert, modifier = Modifier.weight(1f)) { Text("Convertir", maxLines = 1) }
                         if (canEdit) TextButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Editar", maxLines = 1) }
                     }
                 }
