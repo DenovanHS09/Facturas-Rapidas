@@ -51,7 +51,7 @@ namespace FacturasRapidas.Windows
             _title.AutoSize=true;_title.Font=new Font("Segoe UI",22F,FontStyle.Bold);_title.ForeColor=_ink;_title.Location=new Point(0,0);
             _subtitle.AutoSize=true;_subtitle.Font=new Font("Segoe UI",9.5F);_subtitle.ForeColor=_muted;_subtitle.Location=new Point(2,42);
             header.Controls.Add(_title);header.Controls.Add(_subtitle);_content.Dock=DockStyle.Fill;_content.BackColor=Color.Transparent;_content.Padding=new Padding(0,10,0,0);
-            main.Controls.Add(_content);main.Controls.Add(header);Controls.Add(main);Controls.Add(nav); Resize+=delegate{bool compact=ClientSize.Width<760;nav.Width=compact?116:184;main.Padding=ClientSize.Width<620?new Padding(8):new Padding(14);foreach(Control c in menu.Controls)if(c is Button)((Button)c).Width=Math.Max(92,nav.ClientSize.Width-16);brand.Font=new Font("Segoe UI",compact?12F:16F,FontStyle.Bold);}; Navigate("Inicio");
+            main.Controls.Add(_content);main.Controls.Add(header);Controls.Add(main);Controls.Add(nav); Resize+=delegate{bool compact=ClientSize.Width<760;nav.Width=compact?144:184;main.Padding=ClientSize.Width<620?new Padding(8):new Padding(14);foreach(Control c in menu.Controls)if(c is Button)((Button)c).Width=Math.Max(92,nav.ClientSize.Width-16);brand.Font=new Font("Segoe UI",compact?12F:16F,FontStyle.Bold);}; Navigate("Inicio");
         }
         private void Navigate(string page)
         {
