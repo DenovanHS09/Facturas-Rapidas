@@ -28,6 +28,21 @@ namespace FacturasRapidas.Windows
             Assert(PdfService.ResolveStoredAmount("125.40", 125.39m) == 125.40m, "PDF respeta el subtotal almacenado del documento");
             Assert(PdfService.ResolveStoredAmount("2.15", 2.14m) == 2.15m, "PDF respeta el recargo almacenado del documento");
             Assert(PdfService.ResolveStoredAmount("", 127.55m) == 127.55m, "PDF calcula el total cuando el encabezado no lo contiene");
+            using (var samplePdf = new PdfSharp.Pdf.PdfDocument())
+            {
+                var samplePage = samplePdf.AddPage();
+                using (var graphics = PdfSharp.Drawing.XGraphics.FromPdfPage(samplePage))
+                {
+                    var sampleFont = new PdfSharp.Drawing.XFont("Arial", 8);
+                    var longWord = "PalabraExtremadamenteLargaSinEspacios";
+                    var wrapped = PdfService.WrapText(graphics, longWord, sampleFont, 24);
+                    Assert(String.Concat(wrapped) == longWord, "PDF conserva palabras largas al ajustar texto");
+                    Assert(wrapped.Count > 1, "PDF divide palabras que exceden el ancho disponible");
+                    Assert(wrapped.TrueForAll(part => graphics.MeasureString(part, sampleFont).Width <= 24.5), "PDF respeta el ancho máximo de línea");
+                    var paragraphs = PdfService.WrapText(graphics, "Primera línea\\n\\nTercera línea", sampleFont, 100);
+                    Assert(paragraphs.Count >= 3 && paragraphs[1] == "", "PDF conserva párrafos vacíos en observaciones");
+                }
+            }
             var rejected = false;
             try { BillingRules.Calculate(0m, 1m, 0m, true); } catch (ArgumentOutOfRangeException) { rejected = true; }
             Assert(rejected, "Rechazo de cantidad cero");
