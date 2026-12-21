@@ -29,6 +29,14 @@ namespace FacturasRapidas.Windows
             Application.Idle += RefreshOpenForms;
         }
 
+        public static void SetMode(string mode)
+        {
+            _mode = String.IsNullOrWhiteSpace(mode) ? "adaptivo" : mode.Trim().ToLowerInvariant();
+            _dark = _mode == "oscuro" || (_mode == "adaptivo" && SystemColors.Window.GetBrightness() < 0.48F);
+            foreach (Form form in Application.OpenForms)
+                if (form != null && !form.IsDisposed) Apply(form);
+        }
+
         private static void RefreshOpenForms(object sender, EventArgs e)
         {
             foreach (Form form in Application.OpenForms)
