@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Data.SQLite;
 using System.Diagnostics;
@@ -38,14 +39,20 @@ namespace FacturasRapidas.Windows
             catch { }
             ApplyPalette();
             MaterialYouTheme.SetAccent(_accentMode);
-            Text="Facturas Rápidas"; try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { } StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(340,250); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
+            Text="Facturas Rápidas"; try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { } StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(560,360); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
             Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
-            var nav=new Panel{Dock=DockStyle.Left,Width=184,MinimumSize=new Size(112,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(8,12,8,8)};
+            var nav=new Panel{Dock=DockStyle.Left,Width=184,MinimumSize=new Size(76,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(8,12,8,8)};
             var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
             var menu=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,BackColor=nav.BackColor,Padding=new Padding(0,12,0,0)};
+            var navigationToolTip=new ToolTip();
+            var shortNames=new System.Collections.Generic.Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)
+            {
+                {"Inicio","IN"},{"Facturas","FAC"},{"Ofertas","OFE"},{"C3","C3"},{"Clientes","CLI"},{"Productos","PRO"},{"Empresa","EMP"},{"Configuración","CONF"},{"Respaldos","RESP"}
+            };
             foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos"})
             {
-                var b=new Button{Text="   "+item,Tag=item,Width=160,Height=42,FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(225,234,242),BackColor=nav.BackColor,Font=new Font("Segoe UI",9.5F),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
+                var b=new Button{Text="   "+item,Tag=item,AccessibleName=item,Width=160,Height=42,FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(225,234,242),BackColor=nav.BackColor,Font=new Font("Segoe UI",9.5F),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
+                navigationToolTip.SetToolTip(b,item);
                 b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=Color.FromArgb(52,70,88);b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};_navigationButtons.Add(b);menu.Controls.Add(b);
             }
             nav.Controls.Add(menu);nav.Controls.Add(brand);
@@ -54,7 +61,35 @@ namespace FacturasRapidas.Windows
             _title.AutoSize=true;_title.Font=new Font("Segoe UI",22F,FontStyle.Bold);_title.ForeColor=_ink;_title.Location=new Point(0,0);
             _subtitle.AutoSize=true;_subtitle.Font=new Font("Segoe UI",9.5F);_subtitle.ForeColor=_muted;_subtitle.Location=new Point(2,42);
             header.Controls.Add(_title);header.Controls.Add(_subtitle);_content.Dock=DockStyle.Fill;_content.BackColor=Color.Transparent;_content.Padding=new Padding(0,10,0,0);
-            main.Controls.Add(_content);main.Controls.Add(header);Controls.Add(main);Controls.Add(nav); Resize+=delegate{bool compact=ClientSize.Width<760;nav.Width=compact?144:184;main.Padding=ClientSize.Width<620?new Padding(8):new Padding(14);foreach(Control c in menu.Controls)if(c is Button)((Button)c).Width=Math.Max(92,nav.ClientSize.Width-16);brand.Font=new Font("Segoe UI",compact?12F:16F,FontStyle.Bold);}; Navigate("Inicio");
+            main.Controls.Add(_content);main.Controls.Add(header);Controls.Add(main);Controls.Add(nav);
+            Action applyResponsiveLayout=delegate
+            {
+                int width=ClientSize.Width;
+                bool collapsed=width<760;
+                nav.Width=DesktopLayoutMetrics.NavigationWidth(width);
+                main.Padding=new Padding(DesktopLayoutMetrics.ContentPadding(width));
+                brand.Text=collapsed?"FR":"FACTURAS\r\nRÁPIDAS";
+                brand.TextAlign=collapsed?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
+                brand.Padding=collapsed?new Padding(0):new Padding(10,5,0,0);
+                float brandSize=collapsed?16F:(width<1000?12F:16F);
+                if(Math.Abs(brand.Font.Size-brandSize)>0.01F)brand.Font=new Font("Segoe UI",brandSize,FontStyle.Bold);
+                float titleSize=width<760?17F:22F;
+                if(Math.Abs(_title.Font.Size-titleSize)>0.01F)_title.Font=new Font("Segoe UI",titleSize,FontStyle.Bold);
+                foreach(Control control in menu.Controls)
+                {
+                    var button=control as Button;
+                    if(button==null)continue;
+                    string item=Convert.ToString(button.Tag);
+                    button.Width=Math.Max(54,nav.ClientSize.Width-16);
+                    button.Text=collapsed?shortNames[item]:"   "+item;
+                    button.TextAlign=collapsed?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
+                    button.Padding=collapsed?new Padding(0):new Padding(3,0,0,0);
+                    navigationToolTip.SetToolTip(button,item);
+                }
+            };
+            Resize+=delegate{applyResponsiveLayout();};
+            Shown+=delegate{applyResponsiveLayout();};
+            Navigate("Inicio");
         }
         private void Navigate(string page)
         {
@@ -65,12 +100,68 @@ namespace FacturasRapidas.Windows
         private void Dashboard()
         {
             var counts=_db.Query("SELECT (SELECT COUNT(*) FROM invoices) invoices,(SELECT COUNT(*) FROM offers) offers,(SELECT COUNT(*) FROM clients) clients,(SELECT COUNT(*) FROM products) products,(SELECT COUNT(*) FROM c3_batches) c3");
-            var r=counts.Rows[0];var cards=new FlowLayoutPanel{Dock=DockStyle.Top,Height=140,WrapContents=true};
+            var r=counts.Rows[0];var cards=new FlowLayoutPanel{Dock=DockStyle.Top,Height=140,WrapContents=true,AutoScroll=false};
             foreach(var pair in new[]{new[]{"Facturas",r["invoices"].ToString()},new[]{"Ofertas",r["offers"].ToString()},new[]{"C3",r["c3"].ToString()},new[]{"Clientes",r["clients"].ToString()},new[]{"Productos",r["products"].ToString()}})
             {var card=new Panel{Width=190,Height=108,BackColor=_surface,Margin=new Padding(0,0,12,12),Padding=new Padding(16)};card.Controls.Add(new Label{Dock=DockStyle.Fill,Text=pair[1],Font=new Font("Segoe UI",25F,FontStyle.Bold),ForeColor=_ink});card.Controls.Add(new Label{Dock=DockStyle.Top,Height=22,Text=pair[0],ForeColor=_muted});cards.Controls.Add(card);}
+            Action resizeCards=delegate{int cardWidth=DesktopLayoutMetrics.DashboardCardWidth(cards.ClientSize.Width);foreach(Control card in cards.Controls)card.Width=cardWidth;};
+            cards.Resize+=delegate{resizeCards();};
+            resizeCards();
             var recent=Grid();recent.DataSource=_db.Query("SELECT number AS Número,issueDate AS Fecha,status AS Estado,total AS Total FROM invoices ORDER BY rowid DESC LIMIT 12");
-            _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text="Facturas recientes",Font=new Font("Segoe UI",13F,FontStyle.Bold),ForeColor=_ink});_content.Controls.Add(cards);
+            var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48,WrapContents=false,AutoScroll=true,BackColor=Color.Transparent,Padding=new Padding(0,3,0,3)};
+            actions.Controls.Add(Button("Importar C3 XLSX",true,ImportC3Xlsx));
+            _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text="Facturas recientes",Font=new Font("Segoe UI",13F,FontStyle.Bold),ForeColor=_ink});_content.Controls.Add(actions);_content.Controls.Add(cards);
         }
+
+        private void ImportC3Xlsx()
+        {
+            using(var picker=new OpenFileDialog{Title="Importar comprobantes C3",Filter="Libro Excel C3 (*.xlsx)|*.xlsx",CheckFileExists=true,Multiselect=false})
+            {
+                if(picker.ShowDialog(this)!=DialogResult.OK)return;
+                List<ImportedC3Invoice> imported;
+                try { imported=C3XlsxImporter.Read(picker.FileName); }
+                catch(Exception ex) { MessageBox.Show(ex.Message,"No se pudo leer el C3",MessageBoxButtons.OK,MessageBoxIcon.Error);return; }
+                int created=0,skipped=0,unmatched=0;
+                foreach(var item in imported)
+                {
+                    try
+                    {
+                        string reference=("C3 "+item.C3Number+" · "+item.Warehouse+" · "+item.ProductCode).Trim();
+                        if(Convert.ToInt32(_db.Query("SELECT COUNT(*) FROM invoices WHERE c3Reference=@reference",Database.P("@reference",reference)).Rows[0][0])>0){skipped++;continue;}
+                        var client=_db.Query("SELECT id FROM clients WHERE (@name<>'' AND lower(trim(name))=lower(trim(@name))) OR (@account<>'' AND trim(taxCode)=trim(@account)) ORDER BY CASE WHEN @name<>'' AND lower(trim(name))=lower(trim(@name)) THEN 0 ELSE 1 END LIMIT 1",Database.P("@name",item.ClientName),Database.P("@account",item.AccountCode));
+                        if(client.Rows.Count==0){unmatched++;continue;}
+                        var product=_db.Query("SELECT id,code,unit FROM products WHERE (@code<>'' AND lower(trim(code))=lower(trim(@code))) OR lower(trim(name))=lower(trim(@product)) ORDER BY CASE WHEN @code<>'' AND lower(trim(code))=lower(trim(@code)) THEN 0 ELSE 1 END LIMIT 1",Database.P("@code",item.ProductCode),Database.P("@product",item.ProductName));
+                        decimal quantity=BillingRules.Parse(item.Quantity,"Cantidad");
+                        decimal price=BillingRules.Parse(item.UnitPrice,"Precio unitario");
+                        decimal percent=BillingRules.Parse(item.SurchargePercent,"Recargo");
+                        var amounts=BillingRules.Calculate(quantity,price,percent,_roundToTwoDecimals);
+                        decimal storedPrice=_roundToTwoDecimals?Decimal.Round(price,2,MidpointRounding.AwayFromZero):price;
+                        string notes=String.Join(Environment.NewLine,new[]{item.Comment,String.IsNullOrWhiteSpace(item.AccountCode)?"":"Cuenta C3: "+item.AccountCode}.Where(x=>!String.IsNullOrWhiteSpace(x)));
+                        string invoiceId=Guid.NewGuid().ToString();
+                        string invoiceNumber=NextNumber(false);
+                        string productId=product.Rows.Count==0?null:Convert.ToString(product.Rows[0]["id"]);
+                        string productCode=String.IsNullOrWhiteSpace(item.ProductCode)&&product.Rows.Count>0?Convert.ToString(product.Rows[0]["code"]):item.ProductCode;
+                        string unit=String.IsNullOrWhiteSpace(item.Unit)&&product.Rows.Count>0?Convert.ToString(product.Rows[0]["unit"]):item.Unit;
+                        _db.Transaction((connection,transaction)=>
+                        {
+                            using(var command=new SQLiteCommand("INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'BORRADOR',@subtotal,@total,@notes,'','','','','','','',@reference,NULL)",connection,transaction))
+                            {
+                                command.Parameters.AddWithValue("@id",invoiceId);command.Parameters.AddWithValue("@number",invoiceNumber);command.Parameters.AddWithValue("@client",Convert.ToString(client.Rows[0]["id"]));command.Parameters.AddWithValue("@date",item.IssueDate);command.Parameters.AddWithValue("@subtotal",BillingRules.Store(amounts.Subtotal));command.Parameters.AddWithValue("@total",BillingRules.Store(amounts.Total));command.Parameters.AddWithValue("@notes",notes);command.Parameters.AddWithValue("@reference",reference);command.ExecuteNonQuery();
+                            }
+                            using(var command=new SQLiteCommand("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) VALUES(@id,@doc,'FACTURA',@product,@description,@quantity,@price,@total,@code,@unit,@percent,@surcharge,@warehouse)",connection,transaction))
+                            {
+                                command.Parameters.AddWithValue("@id",Guid.NewGuid().ToString());command.Parameters.AddWithValue("@doc",invoiceId);command.Parameters.AddWithValue("@product",productId??(object)DBNull.Value);command.Parameters.AddWithValue("@description",item.ProductName);command.Parameters.AddWithValue("@quantity",BillingRules.Store(quantity));command.Parameters.AddWithValue("@price",BillingRules.Store(storedPrice));command.Parameters.AddWithValue("@total",BillingRules.Store(amounts.Subtotal));command.Parameters.AddWithValue("@code",productCode??"");command.Parameters.AddWithValue("@unit",unit??"");command.Parameters.AddWithValue("@percent",BillingRules.Store(percent));command.Parameters.AddWithValue("@surcharge",BillingRules.Store(amounts.Surcharge));command.Parameters.AddWithValue("@warehouse",item.Warehouse??"");command.ExecuteNonQuery();
+                            }
+                            return 0;
+                        });
+                        created++;
+                    }
+                    catch { skipped++; }
+                }
+                MessageBox.Show("Importación C3 terminada. Facturas creadas: "+created+". Ya existentes o con datos no válidos: "+skipped+". Sin cliente coincidente: "+unmatched+".","Importación C3",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                Navigate("Inicio");
+            }
+        }
+
         private DataGridView Grid()
         {
             var g=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=_surface,BorderStyle=BorderStyle.None,RowHeadersVisible=false,EnableHeadersVisualStyles=false,ColumnHeadersHeight=40,RowTemplate={Height=34}};
@@ -152,7 +243,7 @@ namespace FacturasRapidas.Windows
         {
             var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT b.id,b.number,b.name,b.issueDate,c.name AS client,(SELECT COUNT(*) FROM invoices i WHERE i.c3Id=b.id) AS invoices,(SELECT COUNT(*) FROM offers o WHERE o.c3Id=b.id) AS offers FROM c3_batches b LEFT JOIN clients c ON c.id=b.clientId ORDER BY b.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Nombre","Fecha","Cliente","Facturas","Ofertas"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
             g.CellDoubleClick+=delegate(object sender,DataGridViewCellEventArgs e){if(e.RowIndex>=0){var id=Selected(g);if(id!=null)OpenC3Detail(id);}};
-            Toolbar(g,Button("＋ Nuevo C3",true,delegate{CreateC3();reload();}),Button("Abrir grupo",true,delegate{var id=Selected(g);if(id!=null)OpenC3Detail(id);}),Button("Editar C3",false,delegate{var id=Selected(g);if(id!=null){EditC3(id);reload();}}),Button("Añadir factura",true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Añadir oferta",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("PDF C3",false,delegate{var id=Selected(g);if(id!=null)ExportC3(id);}),Button("Eliminar grupo",false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show("El C3 contiene documentos. Elimina primero sus documentos.");else if(MessageBox.Show("¿Eliminar el grupo C3?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button("Actualizar",false,reload));reload();
+            Toolbar(g,Button("＋ Nuevo C3",true,delegate{CreateC3();reload();}),Button("Abrir grupo",true,delegate{var id=Selected(g);if(id!=null)OpenC3Detail(id);}),Button("Editar C3",false,delegate{var id=Selected(g);if(id!=null){EditC3(id);reload();}}),Button("Añadir factura",true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Añadir oferta",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("PDF C3",false,delegate{var id=Selected(g);if(id!=null)ExportC3(id);}),Button("Importar XLSX",true,ImportC3Xlsx),Button("Eliminar grupo",false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show("El C3 contiene documentos. Elimina primero sus documentos.");else if(MessageBox.Show("¿Eliminar el grupo C3?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button("Actualizar",false,reload));reload();
         }
         private void OpenC3Detail(string id)
         {

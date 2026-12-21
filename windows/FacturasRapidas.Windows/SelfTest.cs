@@ -1,6 +1,8 @@
 using System;
 using System.Data;
 using System.IO;
+using System.IO.Compression;
+using System.Text;
 using FacturasRapidas.Windows.Data;
 using PdfSharp.Pdf.IO;
 
@@ -10,6 +12,12 @@ namespace FacturasRapidas.Windows
     {
         public static void Run()
         {
+            Assert(DesktopLayoutMetrics.NavigationWidth(600) == 76, "Navegación compacta");
+            Assert(DesktopLayoutMetrics.NavigationWidth(820) == 144, "Navegación intermedia");
+            Assert(DesktopLayoutMetrics.NavigationWidth(1100) == 184, "Navegación amplia");
+            Assert(DesktopLayoutMetrics.ContentPadding(600) == 8, "Margen compacto");
+            Assert(DesktopLayoutMetrics.ContentPadding(900) == 14, "Margen normal");
+            Assert(DesktopLayoutMetrics.DashboardCardWidth(520) >= 148 && DesktopLayoutMetrics.DashboardCardWidth(520) <= 220, "Ancho adaptable de tarjetas");
             var rounded = BillingRules.Calculate(3m, 1.235m, 8m, true);
             Assert(rounded.Subtotal == 3.72m, "Redondeo de precio a dos decimales");
             Assert(rounded.Surcharge == 0.30m, "Recargo porcentual por línea");
@@ -20,6 +28,7 @@ namespace FacturasRapidas.Windows
             var rejected = false;
             try { BillingRules.Calculate(0m, 1m, 0m, true); } catch (ArgumentOutOfRangeException) { rejected = true; }
             Assert(rejected, "Rechazo de cantidad cero");
+            TestC3XlsxImport();
 
             var db = new Database();
             var schema = db.Query("SELECT name FROM sqlite_master WHERE type='table'");
@@ -38,9 +47,13 @@ namespace FacturasRapidas.Windows
             try
             {
                 var backups = new BackupService(db);
+                var backupSentinel = Guid.NewGuid().ToString();
                 backups.Export(backupPath);
+                db.Execute("INSERT INTO clients(id,name,taxCode,address,phone,email) VALUES(@id,'Registro posterior al respaldo','','','','')", Database.P("@id", backupSentinel));
                 backups.Import(backupPath);
+                Assert(Convert.ToInt32(db.Query("SELECT COUNT(*) FROM clients WHERE id=@id", Database.P("@id", backupSentinel)).Rows[0][0]) == 0, "Restauración recupera exactamente el estado respaldado");
                 Assert(Convert.ToString(db.Query("PRAGMA integrity_check").Rows[0][0]) == "ok", "Restauración de respaldo SQLite");
+                Assert(db.Query("PRAGMA foreign_key_check").Rows.Count == 0, "Integridad de relaciones tras restaurar");
                 File.WriteAllText(corruptPath, "not a sqlite database");
                 var rejectedBackup = false;
                 try { backups.Import(corruptPath); } catch (InvalidDataException) { rejectedBackup = true; }
@@ -84,6 +97,47 @@ namespace FacturasRapidas.Windows
                 if(File.Exists(c3PdfPath))File.Delete(c3PdfPath);
             }
             Console.WriteLine("Windows x86 self-tests passed.");
+        }
+
+        private static void TestC3XlsxImport()
+        {
+            string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".xlsx");
+            string[] fields={"C3","FECHA","CLIENTE","CUENTA","PRODUCTO","CODIGO","CANTIDAD (UND)","PRECIO UNITARIO","BODEGA","COMENTARIO","RECARGO 8%"};
+            string[] values={"C3-000123","20/12/2026","Cliente de prueba","12345","Producto de prueba","P-01","2","12.50","7","Prueba de importación","8"};
+            try
+            {
+                var shared=new StringBuilder("<sst xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'>");
+                for(int i=0;i<fields.Length;i++){shared.Append("<si><t>").Append(fields[i]).Append("</t></si><si><t>").Append(values[i]).Append("</t></si>");}
+                shared.Append("</sst>");
+                var sheet=new StringBuilder("<worksheet xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'><sheetData>");
+                for(int i=0;i<fields.Length;i++)
+                {
+                    int row=i+1;
+                    sheet.Append("<row r='").Append(row).Append("'><c r='A").Append(row).Append("' t='s'><v>").Append(i*2).Append("</v></c><c r='B").Append(row).Append("' t='s'><v>").Append(i*2+1).Append("</v></c></row>");
+                }
+                sheet.Append("</sheetData></worksheet>");
+                using(var stream=File.Create(path))
+                using(var archive=new ZipArchive(stream,ZipArchiveMode.Create))
+                {
+                    WriteZipEntry(archive,"xl/sharedStrings.xml",shared.ToString());
+                    WriteZipEntry(archive,"xl/worksheets/sheet1.xml",sheet.ToString());
+                }
+                var imported=C3XlsxImporter.Read(path);
+                Assert(imported.Count==1,"Lectura de una hoja C3 XLSX");
+                Assert(imported[0].C3Number=="C3-000123","Número C3 importado");
+                Assert(imported[0].IssueDate=="2026-12-20","Normalización de fecha C3");
+                Assert(imported[0].ClientName=="Cliente de prueba","Cliente C3 importado");
+                Assert(imported[0].ProductCode=="P-01"&&imported[0].Quantity=="2","Datos de producto C3 importados");
+                Assert(imported[0].Warehouse=="7"&&imported[0].SurchargePercent=="8","Bodega y recargo C3 importados");
+            }
+            finally { if(File.Exists(path))File.Delete(path); }
+        }
+
+        private static void WriteZipEntry(ZipArchive archive,string path,string content)
+        {
+            var entry=archive.CreateEntry(path);
+            using(var stream=entry.Open())
+            using(var writer=new StreamWriter(stream,new UTF8Encoding(false)))writer.Write(content);
         }
 
         private static void Assert(bool condition, string name)

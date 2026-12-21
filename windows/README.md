@@ -4,6 +4,13 @@
 
 La edición de escritorio mantiene WinForms sobre .NET Framework 4.8 y x86 para conservar compatibilidad con Windows 7 SP1. El tema propio `MaterialYouTheme` centraliza las superficies, colores semánticos, tipografía Segoe UI, estados de controles, selección de tablas, botones de acción y aplicación a controles dinámicos. La interfaz toma patrones de Material 3 / Material You (superficies tonales, jerarquía, estados y esquinas suaves); no pretende ser una implementación oficial de Android Material Components. El color de acento puede elegirse entre cian, violeta, azul, verde, naranja y rosa; la selección se previsualiza al instante, se conserva entre sesiones y se revierte al cancelar.
 
+## Adaptación de la interfaz y flujo C3
+
+- La navegación lateral se contrae automáticamente a una barra compacta en ventanas estrechas; cada acceso conserva su nombre accesible y muestra una ayuda emergente.
+- El ancho de las tarjetas del inicio se recalcula al redimensionar la ventana para aprovechar el espacio disponible.
+- La importación de C3 desde libros XLSX de Versat está disponible tanto en Inicio como en el módulo C3. Cada hoja con datos de producto genera una factura independiente, conserva fecha, producto, código, unidad, cantidad, precio, bodega, comentario y recargo; intenta asociar el cliente y producto con los registros locales y evita duplicar referencias C3 ya importadas.
+- Los registros sin cliente coincidente se informan por separado para que puedan corregirse en Clientes antes de repetir la importación. Los documentos importados quedan como borradores editables.
+
 ## Comportamiento de ventanas
 
 - La ventana principal y los editores admiten minimizar, maximizar y redimensionar.
