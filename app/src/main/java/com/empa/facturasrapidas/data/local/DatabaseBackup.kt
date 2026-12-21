@@ -33,6 +33,7 @@ object DatabaseBackup {
     }
 
     fun restore(context: Context, database: AppDatabase, sourceUri: Uri) {
+        var preserveRollback = false
         val temporary = File(context.cacheDir, "restore-facturas-rapidas.tmp")
         val rollback = File(context.cacheDir, "restore-facturas-rapidas-previous.db")
         context.contentResolver.openInputStream(sourceUri)?.use { input ->
@@ -60,6 +61,7 @@ object DatabaseBackup {
                     deleteSidecars(target)
                     validateDatabase(target)
                 } catch (rollbackError: Exception) {
+                    preserveRollback = true
                     throw IllegalStateException(
                         "Falló la restauración y no se pudo verificar la recuperación automática. Conserva la copia anterior para recuperarla.",
                         rollbackError
@@ -72,7 +74,7 @@ object DatabaseBackup {
             }
         } finally {
             temporary.delete()
-            rollback.delete()
+            if (!preserveRollback) rollback.delete()
         }
     }
 
