@@ -232,7 +232,9 @@ namespace FacturasRapidas.Windows
             g.ForeColor = Ink;
             g.RowHeadersVisible = false;
             g.ColumnHeadersHeight = Math.Max(g.ColumnHeadersHeight, 38);
-            g.RowTemplate.Height = Math.Max(g.RowTemplate.Height, 32);
+            g.RowTemplate.Height = Math.Max(g.RowTemplate.Height, 34);
+            foreach (DataGridViewRow row in g.Rows) if (!row.IsNewRow) row.Height = Math.Max(row.Height, 34);
+            g.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
             g.BorderStyle = BorderStyle.None;
             g.EnableHeadersVisualStyles = false;
             g.ColumnHeadersDefaultCellStyle.BackColor = SurfaceAlt;
