@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class DocumentRow(val id: String, val number: String, val total: String, val clientId: String?, val date: String, val status: String)
+private data class DocumentRow(val id: String, val number: String, val total: String, val clientId: String?, val date: String)
 
 private data class LineForm(
     val id: String = UUID.randomUUID().toString(),
@@ -469,7 +469,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         when (targetSection) {
             "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }, onBackup = { backupSavePicker.launch("Facturas-Rapidas-Respaldo.frbk") }, onRestore = { backupOpenPicker.launch(arrayOf("application/octet-stream", "application/x-sqlite3", "*/*")) }) { section = it }
             "Facturas" -> DocumentList(
-                Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
+                Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate) },
                 clients, false, dateFormat, onOpen = { openDetails(it, false) },
                 onEdit = { editDocument(it, false) }, onDuplicate = { duplicateDocument(it, false) },
                 onDelete = { pendingDelete = it }
@@ -1212,13 +1212,12 @@ private fun DocumentList(
                     }
                 }
             }
-
         }
         if (documents.isEmpty()) {
             Text(if (isOffer) "Todavía no hay ofertas. Pulsa + para crear la primera." else "Todavía no hay facturas. Pulsa + para crear la primera.", style = MaterialTheme.typography.bodyMedium)
         } else if (filteredDocuments.isEmpty()) {
             Text("No hay documentos que coincidan con esos filtros.", style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { searchText = ""; selectedClientId = null;  }) { Text("Limpiar filtros") }
+            TextButton(onClick = { searchText = ""; selectedClientId = null }) { Text("Limpiar filtros") }
         } else {
             Text("${filteredDocuments.size} resultado(s)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
