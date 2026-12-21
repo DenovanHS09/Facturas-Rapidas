@@ -104,8 +104,61 @@ namespace FacturasRapidas.Windows
             cards.Resize+=delegate{resizeCards();};
             resizeCards();
             var recent=Grid();recent.DataSource=_db.Query("SELECT number AS Número,issueDate AS Fecha,status AS Estado,total AS Total FROM invoices ORDER BY rowid DESC LIMIT 12");
-            _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text="Facturas recientes",Font=new Font("Segoe UI",13F,FontStyle.Bold),ForeColor=_ink});_content.Controls.Add(cards);
+            var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48,WrapContents=false,AutoScroll=true,BackColor=Color.Transparent,Padding=new Padding(0,3,0,3)};
+            actions.Controls.Add(Button("Importar C3 XLSX",true,ImportC3Xlsx));
+            _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text="Facturas recientes",Font=new Font("Segoe UI",13F,FontStyle.Bold),ForeColor=_ink});_content.Controls.Add(actions);_content.Controls.Add(cards);
         }
+
+        private void ImportC3Xlsx()
+        {
+            using(var picker=new OpenFileDialog{Title="Importar comprobantes C3",Filter="Libro Excel C3 (*.xlsx)|*.xlsx",CheckFileExists=true,Multiselect=false})
+            {
+                if(picker.ShowDialog(this)!=DialogResult.OK)return;
+                List<ImportedC3Invoice> imported;
+                try { imported=C3XlsxImporter.Read(picker.FileName); }
+                catch(Exception ex) { MessageBox.Show(ex.Message,"No se pudo leer el C3",MessageBoxButtons.OK,MessageBoxIcon.Error);return; }
+                int created=0,skipped=0,unmatched=0;
+                foreach(var item in imported)
+                {
+                    try
+                    {
+                        string reference=("C3 "+item.C3Number+" · "+item.Warehouse+" · "+item.ProductCode).Trim();
+                        if(Convert.ToInt32(_db.Query("SELECT COUNT(*) FROM invoices WHERE c3Reference=@reference",Database.P("@reference",reference)).Rows[0][0])>0){skipped++;continue;}
+                        var client=_db.Query("SELECT id FROM clients WHERE (@name<>'' AND lower(trim(name))=lower(trim(@name))) OR (@account<>'' AND trim(taxCode)=trim(@account)) ORDER BY CASE WHEN @name<>'' AND lower(trim(name))=lower(trim(@name)) THEN 0 ELSE 1 END LIMIT 1",Database.P("@name",item.ClientName),Database.P("@account",item.AccountCode));
+                        if(client.Rows.Count==0){unmatched++;continue;}
+                        var product=_db.Query("SELECT id,code,unit FROM products WHERE (@code<>'' AND lower(trim(code))=lower(trim(@code))) OR lower(trim(name))=lower(trim(@product)) ORDER BY CASE WHEN @code<>'' AND lower(trim(code))=lower(trim(@code)) THEN 0 ELSE 1 END LIMIT 1",Database.P("@code",item.ProductCode),Database.P("@product",item.ProductName));
+                        decimal quantity=BillingRules.Parse(item.Quantity,"Cantidad");
+                        decimal price=BillingRules.Parse(item.UnitPrice,"Precio unitario");
+                        decimal percent=BillingRules.Parse(item.SurchargePercent,"Recargo");
+                        var amounts=BillingRules.Calculate(quantity,price,percent,_roundToTwoDecimals);
+                        decimal storedPrice=_roundToTwoDecimals?Decimal.Round(price,2,MidpointRounding.AwayFromZero):price;
+                        string notes=String.Join(Environment.NewLine,new[]{item.Comment,String.IsNullOrWhiteSpace(item.AccountCode)?"":"Cuenta C3: "+item.AccountCode}.Where(x=>!String.IsNullOrWhiteSpace(x)));
+                        string invoiceId=Guid.NewGuid().ToString();
+                        string invoiceNumber=NextNumber(false);
+                        string productId=product.Rows.Count==0?null:Convert.ToString(product.Rows[0]["id"]);
+                        string productCode=String.IsNullOrWhiteSpace(item.ProductCode)&&product.Rows.Count>0?Convert.ToString(product.Rows[0]["code"]):item.ProductCode;
+                        string unit=String.IsNullOrWhiteSpace(item.Unit)&&product.Rows.Count>0?Convert.ToString(product.Rows[0]["unit"]):item.Unit;
+                        _db.Transaction((connection,transaction)=>
+                        {
+                            using(var command=new SQLiteCommand("INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'BORRADOR',@subtotal,@total,@notes,'','','','','','','',@reference,NULL)",connection,transaction))
+                            {
+                                command.Parameters.AddWithValue("@id",invoiceId);command.Parameters.AddWithValue("@number",invoiceNumber);command.Parameters.AddWithValue("@client",Convert.ToString(client.Rows[0]["id"]));command.Parameters.AddWithValue("@date",item.IssueDate);command.Parameters.AddWithValue("@subtotal",BillingRules.Store(amounts.Subtotal));command.Parameters.AddWithValue("@total",BillingRules.Store(amounts.Total));command.Parameters.AddWithValue("@notes",notes);command.Parameters.AddWithValue("@reference",reference);command.ExecuteNonQuery();
+                            }
+                            using(var command=new SQLiteCommand("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) VALUES(@id,@doc,'FACTURA',@product,@description,@quantity,@price,@total,@code,@unit,@percent,@surcharge,@warehouse)",connection,transaction))
+                            {
+                                command.Parameters.AddWithValue("@id",Guid.NewGuid().ToString());command.Parameters.AddWithValue("@doc",invoiceId);command.Parameters.AddWithValue("@product",productId??(object)DBNull.Value);command.Parameters.AddWithValue("@description",item.ProductName);command.Parameters.AddWithValue("@quantity",BillingRules.Store(quantity));command.Parameters.AddWithValue("@price",BillingRules.Store(storedPrice));command.Parameters.AddWithValue("@total",BillingRules.Store(amounts.Subtotal));command.Parameters.AddWithValue("@code",productCode??"");command.Parameters.AddWithValue("@unit",unit??"");command.Parameters.AddWithValue("@percent",BillingRules.Store(percent));command.Parameters.AddWithValue("@surcharge",BillingRules.Store(amounts.Surcharge));command.Parameters.AddWithValue("@warehouse",item.Warehouse??"");command.ExecuteNonQuery();
+                            }
+                            return 0;
+                        });
+                        created++;
+                    }
+                    catch { skipped++; }
+                }
+                MessageBox.Show("Importación C3 terminada. Facturas creadas: "+created+". Ya existentes o con datos no válidos: "+skipped+". Sin cliente coincidente: "+unmatched+".","Importación C3",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                Navigate("Inicio");
+            }
+        }
+
         private DataGridView Grid()
         {
             var g=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=_surface,BorderStyle=BorderStyle.None,RowHeadersVisible=false,EnableHeadersVisualStyles=false,ColumnHeadersHeight=40,RowTemplate={Height=34}};
@@ -187,7 +240,7 @@ namespace FacturasRapidas.Windows
         {
             var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT b.id,b.number,b.name,b.issueDate,c.name AS client,(SELECT COUNT(*) FROM invoices i WHERE i.c3Id=b.id) AS invoices,(SELECT COUNT(*) FROM offers o WHERE o.c3Id=b.id) AS offers FROM c3_batches b LEFT JOIN clients c ON c.id=b.clientId ORDER BY b.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Nombre","Fecha","Cliente","Facturas","Ofertas"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
             g.CellDoubleClick+=delegate(object sender,DataGridViewCellEventArgs e){if(e.RowIndex>=0){var id=Selected(g);if(id!=null)OpenC3Detail(id);}};
-            Toolbar(g,Button("＋ Nuevo C3",true,delegate{CreateC3();reload();}),Button("Abrir grupo",true,delegate{var id=Selected(g);if(id!=null)OpenC3Detail(id);}),Button("Editar C3",false,delegate{var id=Selected(g);if(id!=null){EditC3(id);reload();}}),Button("Añadir factura",true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Añadir oferta",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("PDF C3",false,delegate{var id=Selected(g);if(id!=null)ExportC3(id);}),Button("Eliminar grupo",false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show("El C3 contiene documentos. Elimina primero sus documentos.");else if(MessageBox.Show("¿Eliminar el grupo C3?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button("Actualizar",false,reload));reload();
+            Toolbar(g,Button("＋ Nuevo C3",true,delegate{CreateC3();reload();}),Button("Abrir grupo",true,delegate{var id=Selected(g);if(id!=null)OpenC3Detail(id);}),Button("Editar C3",false,delegate{var id=Selected(g);if(id!=null){EditC3(id);reload();}}),Button("Añadir factura",true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Añadir oferta",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("PDF C3",false,delegate{var id=Selected(g);if(id!=null)ExportC3(id);}),Button("Importar XLSX",true,ImportC3Xlsx),Button("Eliminar grupo",false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show("El C3 contiene documentos. Elimina primero sus documentos.");else if(MessageBox.Show("¿Eliminar el grupo C3?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button("Actualizar",false,reload));reload();
         }
         private void OpenC3Detail(string id)
         {
