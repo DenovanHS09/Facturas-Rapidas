@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao interface C3BatchDao {
  @Query("SELECT * FROM c3_batches ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<C3BatchEntity>>
  @Query("SELECT * FROM c3_batches WHERE id = :id LIMIT 1") suspend fun findById(id: String): C3BatchEntity?
+ @Query("SELECT * FROM c3_batches WHERE name = :name AND clientId = :clientId AND issueDate = :issueDate ORDER BY rowid LIMIT 1") suspend fun findImported(name: String, clientId: String, issueDate: String): C3BatchEntity?
  @Query("SELECT COUNT(*) FROM c3_batches") suspend fun count(): Int
  @Query("SELECT number FROM c3_batches") suspend fun allNumbers(): List<String>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(batch: C3BatchEntity)
