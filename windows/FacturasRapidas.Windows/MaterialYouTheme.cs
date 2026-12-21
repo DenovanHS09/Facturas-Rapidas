@@ -14,9 +14,24 @@ namespace FacturasRapidas.Windows
         private static readonly HashSet<Control> Rounded = new HashSet<Control>();
         private static readonly HashSet<Control> Hooked = new HashSet<Control>();
         private static readonly HashSet<DataGridView> StyledGrids = new HashSet<DataGridView>();
+        // Reuse GDI font instances instead of allocating a new Font on every theme refresh.
+        // Cached fonts live for the process lifetime and are intentionally not disposed while controls use them.
+        private static readonly Dictionary<string, Font> FontCache = new Dictionary<string, Font>();
         private static string _mode = "adaptivo";
         private static bool _dark;
         private static string _accentName = "cian";
+
+        private static Font ThemeFont(float size, FontStyle style)
+        {
+            string key = size.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + (int)style;
+            Font font;
+            if (!FontCache.TryGetValue(key, out font))
+            {
+                font = new Font("Segoe UI", size, style, GraphicsUnit.Point);
+                FontCache.Add(key, font);
+            }
+            return font;
+        }
 
         private static Color Background { get { return _dark ? Color.FromArgb(24, 31, 42) : Color.FromArgb(246, 247, 251); } }
         private static Color Surface { get { return _dark ? Color.FromArgb(35, 44, 58) : Color.FromArgb(255, 255, 255); } }
@@ -96,7 +111,7 @@ namespace FacturasRapidas.Windows
             form.BackColor = Background;
             form.ForeColor = Ink;
             if (form.Font == null || form.Font.Name != "Segoe UI")
-                form.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+                form.Font = ThemeFont(9F, FontStyle.Regular);
             ApplyChildren(form);
         }
 
@@ -130,13 +145,13 @@ namespace FacturasRapidas.Windows
                     b.ForeColor = wasActive ? Color.FromArgb(12, 45, 53) : Color.FromArgb(226, 234, 243);
                     b.FlatAppearance.BorderSize = 0;
                     b.FlatAppearance.MouseOverBackColor = _dark ? Color.FromArgb(55, 69, 86) : Color.FromArgb(52, 70, 88);
-                    b.Font = new Font("Segoe UI", 9.5F, wasActive ? FontStyle.Bold : FontStyle.Regular);
+                    b.Font = ThemeFont(9.5F, wasActive ? FontStyle.Bold : FontStyle.Regular);
                 }
                 else if (b.DialogResult == DialogResult.OK || IsPrimaryText(b.Text))
                 {
                     b.BackColor = Accent; b.ForeColor = Color.FromArgb(12, 45, 53);
                     b.FlatAppearance.BorderSize = 0;
-                    b.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+                    b.Font = ThemeFont(9F, FontStyle.Bold);
                 }
                 else
                 {
@@ -163,13 +178,13 @@ namespace FacturasRapidas.Windows
                 option.FlatAppearance.BorderColor = option.Checked ? Accent : Border;
                 option.BackColor = option.Checked ? AccentSoft : SurfaceAlt;
                 option.ForeColor = Ink;
-                option.Font = new Font("Segoe UI", 9F, option.Checked ? FontStyle.Bold : FontStyle.Regular);
+                option.Font = ThemeFont(9F, option.Checked ? FontStyle.Bold : FontStyle.Regular);
                 ApplyRounded(option, 14);
             }
             else if (c is CheckBox || c is RadioButton)
             {
                 c.ForeColor = Ink; c.BackColor = Color.Transparent;
-                c.Font = new Font("Segoe UI", 9F, c.Font.Bold ? FontStyle.Bold : FontStyle.Regular);
+                c.Font = ThemeFont(9F, c.Font.Bold ? FontStyle.Bold : FontStyle.Regular);
             }
             else if (c is DateTimePicker || c is NumericUpDown || c is ListBox || c is CheckedListBox)
             {
