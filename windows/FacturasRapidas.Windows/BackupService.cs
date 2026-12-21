@@ -43,6 +43,7 @@ namespace FacturasRapidas.Windows
             var temporary = _database.FilePath + "." + Guid.NewGuid().ToString("N") + ".restore.tmp";
             var rollback = _database.FilePath + "." + Guid.NewGuid().ToString("N") + ".previous";
             var rollbackCreated = false;
+            var preserveRollback = false;
             try
             {
                 File.Copy(sourcePath, temporary, false);
@@ -72,6 +73,7 @@ namespace FacturasRapidas.Windows
                         }
                         catch (Exception rollbackError)
                         {
+                            preserveRollback = rollbackCreated;
                             throw new InvalidOperationException("Falló la restauración y también la recuperación automática de la copia anterior. Conserva el archivo .previous para recuperarlo manualmente.", new AggregateException(restoreError, rollbackError));
                         }
                     }
@@ -81,7 +83,7 @@ namespace FacturasRapidas.Windows
             finally
             {
                 if (File.Exists(temporary)) File.Delete(temporary);
-                if (File.Exists(rollback)) File.Delete(rollback);
+                if (!preserveRollback && File.Exists(rollback)) File.Delete(rollback);
             }
         }
 
