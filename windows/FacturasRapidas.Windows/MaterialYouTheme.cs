@@ -12,6 +12,7 @@ namespace FacturasRapidas.Windows
     {
         private static readonly HashSet<Form> Attached = new HashSet<Form>();
         private static readonly HashSet<Control> Rounded = new HashSet<Control>();
+        private static readonly HashSet<Control> Outlined = new HashSet<Control>();
         private static readonly HashSet<Control> Hooked = new HashSet<Control>();
         private static readonly HashSet<DataGridView> StyledGrids = new HashSet<DataGridView>();
         // Reuse GDI font instances instead of allocating a new Font on every theme refresh.
@@ -102,6 +103,7 @@ namespace FacturasRapidas.Windows
             foreach (Control child in control.Controls) DetachTree(child);
             Hooked.Remove(control);
             Rounded.Remove(control);
+            Outlined.Remove(control);
             if (control is DataGridView) StyledGrids.Remove((DataGridView)control);
         }
 
@@ -235,8 +237,30 @@ namespace FacturasRapidas.Windows
             {
                 c.ForeColor = Ink;
             }
-            if (c is Panel && c.Dock != DockStyle.Fill && c.Dock != DockStyle.Left) ApplyRounded(c, 16);
+            if (c is Panel && c.Dock != DockStyle.Fill && c.Dock != DockStyle.Left) { ApplyRounded(c, 16); ApplyOutline(c); }
             ApplyChildren(c);
+        }
+
+        private static void ApplyOutline(Control control)
+        {
+            if (!Outlined.Add(control)) return;
+            control.Paint += delegate(object sender, PaintEventArgs e)
+            {
+                if (control.Width < 5 || control.Height < 5) return;
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                int radius = Math.Min(16, Math.Min(control.Width, control.Height) / 3);
+                int diameter = radius * 2;
+                using (var path = new GraphicsPath())
+                using (var pen = new Pen(Border, 1F))
+                {
+                    path.AddArc(0, 0, diameter, diameter, 180, 90);
+                    path.AddArc(control.Width - diameter - 1, 0, diameter, diameter, 270, 90);
+                    path.AddArc(control.Width - diameter - 1, control.Height - diameter - 1, diameter, diameter, 0, 90);
+                    path.AddArc(0, control.Height - diameter - 1, diameter, diameter, 90, 90);
+                    path.CloseFigure();
+                    e.Graphics.DrawPath(pen, path);
+                }
+            };
         }
 
         private static void ApplyRounded(Control control, int radius)
