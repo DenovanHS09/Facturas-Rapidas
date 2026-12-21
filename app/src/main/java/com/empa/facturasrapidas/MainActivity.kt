@@ -133,6 +133,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         DatabaseBackup.recoverInterruptedRestore(applicationContext)
+        DatabaseBackup.sanitizeStoredProfileImages(applicationContext)
         val database = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "facturas-rapidas.db")
             .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .build()
@@ -1676,12 +1677,7 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
     fun persistImage(uri: android.net.Uri?): String? {
         if (uri == null) return null
         runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw IllegalStateException("No se pudo leer la imagen seleccionada. Elige un archivo local accesible.")
-        require(bytes.isNotEmpty()) { "La imagen seleccionada está vacía." }
-        val mime = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: "image/png"
-        val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-        return "data:$mime;base64,$encoded"
+        return DatabaseBackup.persistProfileImage(context, uri)
     }
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
