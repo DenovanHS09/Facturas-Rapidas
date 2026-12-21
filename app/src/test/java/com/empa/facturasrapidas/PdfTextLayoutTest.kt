@@ -8,7 +8,7 @@ class PdfTextLayoutTest {
     @Test
     fun wrapsByMeasuredWidthWithoutDroppingText() {
         val input = "Observaciones extensas para una factura de prueba"
-        val lines = wrapPdfText(input, 12f) { it.length.toFloat() }
+        val lines = wrapPdfText(input, 14f) { it.length.toFloat() }
         assertTrue(lines.all { it.length <= 12 })
         assertEquals(input, lines.joinToString(" "))
     }
