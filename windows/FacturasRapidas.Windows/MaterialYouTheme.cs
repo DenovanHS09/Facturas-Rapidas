@@ -12,6 +12,7 @@ namespace FacturasRapidas.Windows
     {
         private static readonly HashSet<Form> Attached = new HashSet<Form>();
         private static readonly HashSet<Control> Rounded = new HashSet<Control>();
+        private static readonly HashSet<Control> Hooked = new HashSet<Control>();
         private static string _mode = "adaptivo";
         private static bool _dark;
 
@@ -69,13 +70,14 @@ namespace FacturasRapidas.Windows
 
         private static void ApplyChildren(Control parent)
         {
-            foreach (Control child in parent.Controls)
-                ApplyControl(child);
+            if (Hooked.Add(parent)) parent.ControlAdded += OnControlAdded;
+            foreach (Control child in parent.Controls) ApplyControl(child);
         }
 
         private static void ApplyControl(Control c)
         {
             if (c == null) return;
+            if (Hooked.Add(c)) c.ControlAdded += OnControlAdded;
             if (c is DataGridView)
             {
                 StyleGrid((DataGridView)c);
@@ -114,6 +116,7 @@ namespace FacturasRapidas.Windows
             else if (c is TextBox)
             {
                 c.BackColor = Surface; c.ForeColor = Ink;
+                ((TextBox)c).BorderStyle = BorderStyle.FixedSingle;
             }
             else if (c is ComboBox)
             {
@@ -123,6 +126,27 @@ namespace FacturasRapidas.Windows
             else if (c is CheckBox || c is RadioButton)
             {
                 c.ForeColor = Ink; c.BackColor = Color.Transparent;
+                c.Font = new Font("Segoe UI", 9F, c.Font.Bold ? FontStyle.Bold : FontStyle.Regular);
+            }
+            else if (c is DateTimePicker || c is NumericUpDown || c is ListBox || c is CheckedListBox)
+            {
+                c.BackColor = Surface; c.ForeColor = Ink;
+                if (c is ListBox) ((ListBox)c).BorderStyle = BorderStyle.FixedSingle;
+            }
+            else if (c is LinkLabel)
+            {
+                c.BackColor = Color.Transparent; c.ForeColor = Accent;
+                ((LinkLabel)c).ActiveLinkColor = Accent; ((LinkLabel)c).LinkColor = Accent; ((LinkLabel)c).VisitedLinkColor = Accent;
+            }
+            else if (c is GroupBox)
+            {
+                c.BackColor = Surface; c.ForeColor = Ink;
+                c.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            }
+            else if (c is SplitContainer)
+            {
+                c.BackColor = Background; c.ForeColor = Ink;
+                ((SplitContainer)c).Panel1.BackColor = Surface; ((SplitContainer)c).Panel2.BackColor = Surface;
             }
             else if (c is TabControl)
             {
@@ -185,6 +209,10 @@ namespace FacturasRapidas.Windows
         {
             g.BackgroundColor = Surface;
             g.GridColor = Border;
+            g.ForeColor = Ink;
+            g.RowHeadersVisible = false;
+            g.ColumnHeadersHeight = Math.Max(g.ColumnHeadersHeight, 38);
+            g.RowTemplate.Height = Math.Max(g.RowTemplate.Height, 32);
             g.BorderStyle = BorderStyle.None;
             g.EnableHeadersVisualStyles = false;
             g.ColumnHeadersDefaultCellStyle.BackColor = SurfaceAlt;
@@ -196,6 +224,9 @@ namespace FacturasRapidas.Windows
             g.DefaultCellStyle.ForeColor = Ink;
             g.DefaultCellStyle.SelectionBackColor = AccentSoft;
             g.DefaultCellStyle.SelectionForeColor = Ink;
+            g.DefaultCellStyle.Padding = new Padding(5, 2, 5, 2);
+            g.DefaultCellStyle.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+            g.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 3, 6, 3);
             g.AlternatingRowsDefaultCellStyle.BackColor = _dark ? Color.FromArgb(39, 49, 64) : Color.FromArgb(248, 250, 253);
             g.AlternatingRowsDefaultCellStyle.ForeColor = Ink;
             g.RowHeadersDefaultCellStyle.BackColor = SurfaceAlt;
