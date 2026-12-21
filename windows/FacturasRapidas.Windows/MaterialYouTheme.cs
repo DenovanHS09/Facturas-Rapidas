@@ -170,7 +170,7 @@ namespace FacturasRapidas.Windows
             }
             else if (c is Panel || c is GroupBox || c is TableLayoutPanel || c is FlowLayoutPanel)
             {
-                bool navigation = c is Panel && c.Dock == DockStyle.Left && c.Width >= 170 && c.Width <= 260;
+                bool navigation = c is Panel && c.Dock == DockStyle.Left && c.Width >= 88 && c.Width <= 260;
                 bool navigationMenu = c is FlowLayoutPanel && c.Parent is Panel && c.Parent.Dock == DockStyle.Left;
                 if (c.BackColor != Color.Transparent && c.BackColor != Color.Empty)
                     c.BackColor = (navigation || navigationMenu) ? (_dark ? Color.FromArgb(17, 27, 39) : Color.FromArgb(24, 34, 46)) : Surface;
