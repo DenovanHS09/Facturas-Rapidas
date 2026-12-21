@@ -96,10 +96,22 @@ namespace FacturasRapidas.Windows
             bottom.Resize+=delegate{adaptBottom();};
             adaptBottom();
             root.Controls.Add(bottom,0,4); root.SetColumnSpan(bottom,4);
-            var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=42,FlowDirection=FlowDirection.RightToLeft};
-            var save=new Button{Text="Guardar documento",Width=145,Height=34,DialogResult=DialogResult.None}; save.Click+=delegate{try{SaveDocument(); DialogResult=DialogResult.OK; Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
-            var cancel=new Button{Text="Cancelar",Width=95,Height=34}; cancel.Click+=delegate{Close();}; buttons.Controls.Add(save); buttons.Controls.Add(cancel);
-            Controls.Add(buttons); Controls.Add(root);
+            var footer=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=82,Padding=new Padding(10,3,10,6),ColumnCount=1,RowCount=2,BackColor=Color.FromArgb(239,243,248)};
+            footer.RowStyles.Add(new RowStyle(SizeType.Absolute,36));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            var editActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoScroll=true,Padding=new Padding(0,1,0,1)};
+            var addLine=new Button{Text="＋ Añadir concepto",Width=160,Height=32,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(3)};
+            addLine.Click+=delegate{int index=_lines.Rows.Add();if(index>=0&&_lines.Columns.Contains("description"))_lines.CurrentCell=_lines.Rows[index].Cells["description"];};
+            var removeLine=new Button{Text="− Quitar seleccionado",Width=175,Height=32,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(3)};
+            removeLine.Click+=delegate{if(_lines.CurrentRow!=null&&!_lines.CurrentRow.IsNewRow)_lines.Rows.Remove(_lines.CurrentRow);};
+            editActions.Controls.Add(addLine);editActions.Controls.Add(removeLine);
+            var saveActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=false,Padding=new Padding(0,2,0,0)};
+            var save=new Button{Text="Guardar documento",Width=166,Height=36,DialogResult=DialogResult.None,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(4,1,3,1)};
+            save.Click+=delegate{try{SaveDocument(); DialogResult=DialogResult.OK; Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
+            var cancel=new Button{Text="Cancelar",Width=112,Height=36,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(4,1,3,1)};
+            cancel.Click+=delegate{Close();};
+            saveActions.Controls.Add(save);saveActions.Controls.Add(cancel);
+            footer.Controls.Add(editActions,0,0);footer.Controls.Add(saveActions,0,1);
+            Controls.Add(footer); Controls.Add(root);
             _client.DataSource=_db.Query("SELECT id,name FROM clients ORDER BY name"); _client.DisplayMember="name"; _client.ValueMember="id";
         }
 
