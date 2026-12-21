@@ -266,7 +266,7 @@ namespace FacturasRapidas.Windows
         {
             var dark=_themeMode=="oscuro"||(_themeMode=="adaptivo"&&SystemColors.Window.GetBrightness()<0.48F);
             if(dark){_ink=Color.FromArgb(232,239,246);_muted=Color.FromArgb(163,178,192);_cyan=AccentFromName(_accentMode);_surface=Color.FromArgb(42,55,69);_background=Color.FromArgb(27,38,50);_navBackground=Color.FromArgb(17,27,39);}
-            else{_ink=Color.FromArgb(31,42,54);_muted=Color.FromArgb(111,126,140);_cyan=Color.FromArgb(36,198,217);_surface=Color.White;_background=Color.FromArgb(242,246,249);_navBackground=Color.FromArgb(24,34,46);}
+            else{_ink=Color.FromArgb(31,42,54);_muted=Color.FromArgb(111,126,140);_cyan=AccentFromName(_accentMode);_surface=Color.White;_background=Color.FromArgb(242,246,249);_navBackground=Color.FromArgb(24,34,46);}
         }
         private void ShowSettings()
         {
