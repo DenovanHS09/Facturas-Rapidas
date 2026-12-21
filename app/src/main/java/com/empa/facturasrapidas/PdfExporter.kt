@@ -76,8 +76,8 @@ object PdfExporter {
             }
             text("Organismo: ${company?.ministry?.ifBlank { "MINCIN" } ?: "MINCIN"}", LEFT, y, bold); y += 13f
             val companyLine = listOf(company?.companyCode, company?.legalName).filter { !it.isNullOrBlank() }.joinToString("  ")
-            if (companyLine.isNotBlank()) { text("Empresa: $companyLine", LEFT, y, bold); y += 13f }
-            if (!company?.unitName.isNullOrBlank()) { text(company!!.unitName, LEFT, y, bold); y += 12f }
+            if (companyLine.isNotBlank()) y += wrappedText("Empresa: $companyLine", LEFT, y, 420f, bold) * 13f
+            if (!company?.unitName.isNullOrBlank()) y += wrappedText(company!!.unitName, LEFT, y, 420f, bold) * 12f
             if (!company?.address.isNullOrBlank()) { y += wrappedText("Dirección: ${company!!.address}", LEFT, y, 420f, small) * 12f }
             y += 4f
             line(y); y += 23f
@@ -88,9 +88,9 @@ object PdfExporter {
             text("NIT: ${company?.nit.orEmpty()}    Contrato: ${invoice?.contract ?: offer?.contract.orEmpty()}", LEFT, y, normal); y += 15f
             y += wrappedText("Código cliente: —    Cliente: ${client?.name ?: "VENTA SIN CLIENTE"}", LEFT, y, 520f, bold) * 13f
             if (!client?.address.isNullOrBlank()) y += wrappedText("Dirección: ${client?.address.orEmpty()}", LEFT, y, 520f, small) * 12f
-            text("NIT: ${client?.taxCode.orEmpty()}    Número Ins. RCC: ${client?.registrationNumber.orEmpty()}", LEFT, y, small); y += 12f
-            text("Cuenta bancaria: ${client?.bankAccount.orEmpty()}", LEFT, y, small); y += 12f
-            text("Forma de Pago: ${invoice?.paymentMethod?.ifBlank { client?.paymentMethod.orEmpty() } ?: client?.paymentMethod.orEmpty()}    Operación: ${invoice?.operation?.ifBlank { client?.operation.orEmpty() } ?: client?.operation.orEmpty()}", LEFT, y, normal); y += 15f
+            y += wrappedText("NIT: ${client?.taxCode.orEmpty()}    Número Ins. RCC: ${client?.registrationNumber.orEmpty()}", LEFT, y, 520f, small) * 12f
+            if (!client?.bankAccount.isNullOrBlank()) y += wrappedText("Cuenta bancaria: ${client?.bankAccount.orEmpty()}", LEFT, y, 520f, small) * 12f
+            y += wrappedText("Forma de Pago: ${invoice?.paymentMethod?.ifBlank { client?.paymentMethod.orEmpty() } ?: client?.paymentMethod.orEmpty()}    Operación: ${invoice?.operation?.ifBlank { client?.operation.orEmpty() } ?: client?.operation.orEmpty()}", LEFT, y, 520f, normal) * 15f
             line(y); y += 16f
             text("Código", LEFT, y, small)
             text("Descripción", 88f, y, small)
@@ -138,9 +138,14 @@ object PdfExporter {
         }
         if (y + 100f > 700f) nextTextPage("Totales")
         y += 8f; line(y); y += 17f
-        val subtotal = invoice?.subtotal ?: offer?.subtotal ?: details.lines.sumOf { it.lineTotal.toBigDecimal() }.toString()
-        val surcharge = invoice?.surchargeTotal ?: offer?.surchargeTotal ?: details.lines.sumOf { it.surchargeAmount.toBigDecimal() }.toString()
-        val total = invoice?.total ?: offer?.total.orEmpty()
+        val calculatedSubtotal = details.lines.sumOf { it.lineTotal.toBigDecimal() }
+        val calculatedSurcharge = details.lines.sumOf { it.surchargeAmount.toBigDecimal() }
+        val subtotalAmount = resolvePdfAmount(invoice?.subtotal ?: offer?.subtotal, calculatedSubtotal)
+        val surchargeAmount = resolvePdfAmount(invoice?.surchargeTotal ?: offer?.surchargeTotal, calculatedSurcharge)
+        val totalAmount = resolvePdfAmount(invoice?.total ?: offer?.total, subtotalAmount.add(surchargeAmount))
+        val subtotal = subtotalAmount.toPlainString()
+        val surcharge = surchargeAmount.toPlainString()
+        val total = totalAmount.toPlainString()
         text("Subtotal productos", 390f, y, normal); text(money(subtotal), 500f, y, normal); y += 14f
         text("Subtotal", 390f, y, normal); text(money(subtotal), 500f, y, normal); y += 14f
         text("Rec./Desc.", 390f, y, normal); text(money(surcharge), 500f, y, normal); y += 17f
@@ -283,6 +288,9 @@ object PdfExporter {
             java.text.SimpleDateFormat(pattern, Locale("es")).format(parsed)
         }.getOrDefault(value)
     }
+
+    internal fun resolvePdfAmount(storedValue: String?, calculated: BigDecimal): BigDecimal =
+        storedValue?.toBigDecimalOrNull() ?: calculated
 
     private fun money(value: String): String = runCatching {
         val amount = BigDecimal(value)

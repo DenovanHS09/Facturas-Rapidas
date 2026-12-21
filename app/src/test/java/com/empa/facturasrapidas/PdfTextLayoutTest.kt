@@ -2,9 +2,16 @@ package com.empa.facturasrapidas
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import java.math.BigDecimal
 import org.junit.Test
 
 class PdfTextLayoutTest {
+    @Test
+    fun resolvesMissingPdfTotalFromStoredSubtotalAndSurcharge() {
+        assertEquals(BigDecimal("127.55"), resolvePdfAmount("", BigDecimal("125.40").add(BigDecimal("2.15"))))
+        assertEquals(BigDecimal("125.40"), resolvePdfAmount("125.40", BigDecimal("125.39")))
+    }
+
     @Test
     fun wrapsByMeasuredWidthWithoutDroppingText() {
         val input = "Observaciones extensas para una factura de prueba"
