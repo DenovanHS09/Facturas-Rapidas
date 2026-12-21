@@ -74,6 +74,18 @@ class DocumentRepository(private val db: AppDatabase) {
         C3BatchEntity(UUID.randomUUID().toString(), number, clientId, issueDate, name.trim()).also { db.c3BatchDao().insert(it) }
     }
 
+    /** Reuses an imported source C3 group so its invoices remain together. */
+    suspend fun findOrCreateImportedC3(sourceNumber: String, clientId: String, issueDate: String): C3BatchEntity = db.withTransaction {
+        val sourceName = sourceNumber.trim()
+        require(sourceName.isNotBlank()) { "El libro no contiene un número C3 válido." }
+        require(runCatching { java.time.LocalDate.parse(issueDate) }.isSuccess) { "La fecha del C3 no es válida." }
+        require(db.clientDao().findById(clientId) != null) { "Selecciona un cliente válido." }
+        db.c3BatchDao().findImported(sourceName, clientId, issueDate)?.let { return@withTransaction it }
+        val number = nextC3Number(db.c3BatchDao().allNumbers())
+        C3BatchEntity(UUID.randomUUID().toString(), number, clientId, issueDate, sourceName)
+            .also { db.c3BatchDao().insert(it) }
+    }
+
     suspend fun renameC3(id: String, name: String) = db.withTransaction {
         require(db.c3BatchDao().findById(id) != null) { "El C3 no existe." }
         require(name.isNotBlank()) { "El nombre del C3 no puede estar vacío." }
