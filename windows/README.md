@@ -2,7 +2,7 @@
 
 ## Criterio visual
 
-La edición de escritorio mantiene WinForms sobre .NET Framework 4.8 y x86 para conservar compatibilidad con Windows 7 SP1. El tema propio `MaterialYouTheme` centraliza las superficies, colores semánticos, tipografía Segoe UI, estados de controles, selección de tablas, botones de acción y aplicación a controles dinámicos. La interfaz toma patrones de Material 3 / Material You (superficies tonales, jerarquía, estados y esquinas suaves); no pretende ser una implementación oficial de Android Material Components.
+La edición de escritorio mantiene WinForms sobre .NET Framework 4.8 y x86 para conservar compatibilidad con Windows 7 SP1. El tema propio `MaterialYouTheme` centraliza las superficies, colores semánticos, tipografía Segoe UI, estados de controles, selección de tablas, botones de acción y aplicación a controles dinámicos. La interfaz toma patrones de Material 3 / Material You (superficies tonales, jerarquía, estados y esquinas suaves); no pretende ser una implementación oficial de Android Material Components. El color de acento puede elegirse entre cian, violeta, azul, verde, naranja y rosa; la selección se previsualiza al instante, se conserva entre sesiones y se revierte al cancelar.
 
 ## Comportamiento de ventanas
 
