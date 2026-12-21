@@ -93,11 +93,13 @@ namespace FacturasRapidas.Windows
                     y+=rowHeight+3;
                 }
                 if(y>680){page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=40;}
+                subtotal=ResolveStoredAmount(Value(h,"subtotal"),subtotal);
+                surcharge=ResolveStoredAmount(Value(h,"surchargeTotal"),surcharge);
+                var total=ResolveStoredAmount(Value(h,"total"),subtotal+surcharge);
                 y+=8;gfx.DrawLine(XPens.Gray,35,y,560,y);y+=18;
                 Draw(gfx,"Subtotal productos",370,y,normal,brush,125);Draw(gfx,Money(subtotal),500,y,normal,brush,55);y+=14;
                 Draw(gfx,"Subtotal",370,y,normal,brush,125);Draw(gfx,Money(subtotal),500,y,normal,brush,55);y+=14;
                 Draw(gfx,"Rec./Desc.",370,y,normal,brush,125);Draw(gfx,Money(surcharge),500,y,normal,brush,55);y+=17;
-                var total=subtotal+surcharge;
                 Draw(gfx,"Total Factura CUP",370,y,bold,brush,130);Draw(gfx,Money(total),500,y,bold,brush,55);y+=20;
                 var words=Value(h,"totalInWords");
                 if(String.IsNullOrWhiteSpace(words))words=AmountWords(total);
@@ -217,6 +219,11 @@ namespace FacturasRapidas.Windows
         private static decimal ParseDecimal(string value)
         {
             decimal result;return Decimal.TryParse(value,NumberStyles.Number,CultureInfo.InvariantCulture,out result)?result:0m;
+        }
+        internal static decimal ResolveStoredAmount(string storedValue,decimal calculated)
+        {
+            decimal result;
+            return Decimal.TryParse(storedValue,NumberStyles.Number,CultureInfo.InvariantCulture,out result)?result:calculated;
         }
         private static string Money(decimal value){return Decimal.Round(value,2,MidpointRounding.AwayFromZero).ToString("0.00",CultureInfo.InvariantCulture);}
         private static List<string> WrapText(XGraphics gfx,string value,XFont font,double maxWidth)
