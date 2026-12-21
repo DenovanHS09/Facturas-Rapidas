@@ -10,6 +10,12 @@ Aplicación Android ligera para agilizar el trabajo diario de facturación de la
 - Gradle y GitHub Actions.
 - Funcionamiento local sin conexión.
 
+## Aplicación de escritorio Windows
+
+El proyecto incluye una edición WinForms offline para Windows 7 SP1 de 32 bits, basada en .NET Framework 4.8 y SQLite. Permite intercambiar respaldos SQLite con Android; no requiere sincronización por red. La interfaz de escritorio sigue un lenguaje visual inspirado en Material You con tema claro, oscuro y adaptativo.
+
+Consulta [windows/README.md](windows/README.md) para los criterios de diseño, compatibilidad y evaluación de bibliotecas WinForms abiertas. La compilación CI x86 no sustituye las pruebas en el equipo Windows 7 SP1 real.
+
 ## Compilar
 
 Se requiere JDK 17 y Android SDK con API 35. Con Gradle 8.9:
