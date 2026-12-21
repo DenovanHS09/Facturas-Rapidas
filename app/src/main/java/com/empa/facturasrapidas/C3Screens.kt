@@ -247,10 +247,12 @@ internal fun C3ListScreen(
                             style = MaterialTheme.typography.titleSmall
                         )
                     }
-                    items(filteredBatches, key = { it.id }) { batch ->
+                    itemsIndexed(filteredBatches, key = { _, batch -> batch.id }) { index, batch ->
                         Card(Modifier.fillMaxWidth().clickable { onOpen(batch) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                             Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                if (filteredBatches.indexOfFirst { it.issueDate.take(7) == batch.issueDate.take(7) } == filteredBatches.indexOf(batch)) Text(c3MonthLabel(batch.issueDate.take(7)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                val month = batch.issueDate.take(7)
+                                val previousMonth = filteredBatches.getOrNull(index - 1)?.issueDate?.take(7)
+                                if (index == 0 || previousMonth != month) Text(c3MonthLabel(month), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(batch.name.ifBlank { batch.number }, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.weight(1f))
                                     Text(formatDocumentDate(batch.issueDate, dateFormat), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
