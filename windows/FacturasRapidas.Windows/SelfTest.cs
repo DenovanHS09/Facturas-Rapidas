@@ -10,6 +10,12 @@ namespace FacturasRapidas.Windows
     {
         public static void Run()
         {
+            Assert(DesktopLayoutMetrics.NavigationWidth(600) == 76, "Navegación compacta");
+            Assert(DesktopLayoutMetrics.NavigationWidth(820) == 144, "Navegación intermedia");
+            Assert(DesktopLayoutMetrics.NavigationWidth(1100) == 184, "Navegación amplia");
+            Assert(DesktopLayoutMetrics.ContentPadding(600) == 8, "Margen compacto");
+            Assert(DesktopLayoutMetrics.ContentPadding(900) == 14, "Margen normal");
+            Assert(DesktopLayoutMetrics.DashboardCardWidth(520) >= 148 && DesktopLayoutMetrics.DashboardCardWidth(520) <= 220, "Ancho adaptable de tarjetas");
             var rounded = BillingRules.Calculate(3m, 1.235m, 8m, true);
             Assert(rounded.Subtotal == 3.72m, "Redondeo de precio a dos decimales");
             Assert(rounded.Surcharge == 0.30m, "Recargo porcentual por línea");
