@@ -23,6 +23,18 @@ namespace FacturasRapidas.Windows
         private readonly System.Collections.Generic.List<Button> _navigationButtons=new System.Collections.Generic.List<Button>();
         public MainForm()
         {
+            try
+            {
+                var preferences=_db.Query("SELECT key,value FROM desktop_settings");
+                foreach(DataRow preference in preferences.Rows)
+                {
+                    var key=Convert.ToString(preference["key"]);var value=Convert.ToString(preference["value"]);
+                    if(key=="round_prices_to_two_decimals")_roundToTwoDecimals=String.Equals(value,"true",StringComparison.OrdinalIgnoreCase);
+                    else if(key=="theme_mode"&&!String.IsNullOrWhiteSpace(value))_themeMode=value;
+                }
+            }
+            catch { }
+            ApplyPalette();
             Text="Facturas Rápidas"; StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(340,250); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
             Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
             var nav=new Panel{Dock=DockStyle.Left,Width=184,MinimumSize=new Size(112,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(8,12,8,8)};
@@ -43,7 +55,7 @@ namespace FacturasRapidas.Windows
         }
         private void Navigate(string page)
         {
-            _title.Text=page;_subtitle.Text=page=="Inicio"?"Resumen de actividad y documentos":"Administración local · Sin conexión";_content.Controls.Clear();
+            _title.Text=page;_subtitle.Text=page=="Inicio"?"Resumen de actividad y documentos":"Administración local · Sin conexión";foreach(Control old in _content.Controls.Cast<Control>().ToArray()){_content.Controls.Remove(old);old.Dispose();}
             foreach(var item in _navigationButtons){var active=String.Equals(Convert.ToString(item.Tag),page,StringComparison.OrdinalIgnoreCase);item.BackColor=active?Color.FromArgb(36,198,217):Color.FromArgb(24,34,46);item.ForeColor=active?Color.FromArgb(16,43,51):Color.FromArgb(225,234,242);item.Font=new Font("Segoe UI",9.5F,active?FontStyle.Bold:FontStyle.Regular);item.Padding=new Padding(active?7:3,0,0,0);}
             if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="Configuración")ShowSettings();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
         }
@@ -272,7 +284,7 @@ namespace FacturasRapidas.Windows
                 SaveSetting("theme_mode",_themeMode);SaveSetting("pdf_font_color",Convert.ToString(fontColor.SelectedItem));SaveSetting("pdf_date_format",Convert.ToString(dateFormat.SelectedItem));
                 MaterialYouTheme.SetMode(_themeMode);ApplyPalette();MessageBox.Show(this,"Configuración guardada.","Facturas Rápidas",MessageBoxButtons.OK,MessageBoxIcon.Information);
             }));
-            actions.Controls.Add(Button("Cancelar",false,delegate{_themeMode=previousMode;MaterialYouTheme.SetMode(previousMode);ApplyPalette();Navigate("Inicio");}));
+            actions.Controls.Add(Button("Cancelar",false,delegate{_themeMode=previousMode;MaterialYouTheme.SetMode(previousMode);ApplyPalette();Navigate("Configuración");}));
             page.Controls.Add(card);page.Controls.Add(actions);page.Controls.Add(helper);page.Controls.Add(description);page.Controls.Add(heading);_content.Controls.Add(page);
         }
 
