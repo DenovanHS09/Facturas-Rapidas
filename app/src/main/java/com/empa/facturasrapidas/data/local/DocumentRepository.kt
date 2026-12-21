@@ -175,7 +175,7 @@ class DocumentRepository(private val db: AppDatabase) {
         if (isOffer) {
             db.offerDao().save(OfferEntity(
                 id = id, number = number, clientId = effectiveClientId, issueDate = effectiveIssueDate,
-                validUntil = draft.validUntil, status = existingOffer?.status ?: "BORRADOR",
+                validUntil = draft.validUntil, status = existingOffer?.status ?: "EMITIDA",
                 total = amounts.total.toPlainString(), convertedInvoiceId = existingOffer?.convertedInvoiceId,
                 notes = draft.notes, paymentTerms = draft.paymentTerms, subtotal = amounts.subtotal.toPlainString(),
                 surchargeTotal = amounts.surcharge.toPlainString(), paymentMethod = draft.paymentMethod,
@@ -184,7 +184,7 @@ class DocumentRepository(private val db: AppDatabase) {
         } else {
             db.invoiceDao().save(InvoiceEntity(
                 id = id, number = number, clientId = effectiveClientId, issueDate = effectiveIssueDate,
-                status = existingInvoice?.status ?: "BORRADOR", subtotal = amounts.subtotal.toPlainString(),
+                status = "EMITIDA", subtotal = amounts.subtotal.toPlainString(),
                 total = amounts.total.toPlainString(), notes = draft.notes, dueDate = draft.dueDate,
                 paymentTerms = draft.paymentTerms, surchargeTotal = amounts.surcharge.toPlainString(),
                 paymentMethod = draft.paymentMethod, operation = draft.operation,
@@ -200,9 +200,6 @@ class DocumentRepository(private val db: AppDatabase) {
         val existing = if (isOffer) db.offerDao().findById(documentId) else null
         val invoice = if (!isOffer) db.invoiceDao().findById(documentId) else null
         require(if (isOffer) existing != null else invoice != null) { "El documento no existe." }
-        require((existing?.status ?: invoice?.status) == "BORRADOR") {
-            "Solo se pueden eliminar documentos que sigan en borrador."
-        }
         require(existing?.convertedInvoiceId == null) { "No se puede eliminar una oferta ya convertida." }
         val deleted = if (isOffer) db.offerDao().deleteDraft(documentId) else db.invoiceDao().deleteDraft(documentId)
         check(deleted == 1) { "No se pudo eliminar el borrador." }
