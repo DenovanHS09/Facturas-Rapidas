@@ -23,23 +23,23 @@ namespace FacturasRapidas.Windows
         private readonly System.Collections.Generic.List<Button> _navigationButtons=new System.Collections.Generic.List<Button>();
         public MainForm()
         {
-            Text="Facturas Rápidas"; StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(520,360); Size=new Size(1280,820); AutoScaleMode=AutoScaleMode.Font; AutoScroll=false;
+            Text="Facturas Rápidas"; StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(420,300); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
             Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
-            var nav=new Panel{Dock=DockStyle.Left,Width=220,BackColor=Color.FromArgb(24,34,46),Padding=new Padding(12,16,12,12)};
+            var nav=new Panel{Dock=DockStyle.Left,Width=184,MinimumSize=new Size(112,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(8,12,8,8)};
             var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
             var menu=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,BackColor=nav.BackColor,Padding=new Padding(0,12,0,0)};
             foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos"})
             {
-                var b=new Button{Text="   "+item,Tag=item,Width=192,Height=42,FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(225,234,242),BackColor=nav.BackColor,Font=new Font("Segoe UI",9.5F),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
+                var b=new Button{Text="   "+item,Tag=item,Width=160,Height=42,FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(225,234,242),BackColor=nav.BackColor,Font=new Font("Segoe UI",9.5F),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
                 b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=Color.FromArgb(52,70,88);b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};_navigationButtons.Add(b);menu.Controls.Add(b);
             }
             nav.Controls.Add(menu);nav.Controls.Add(brand);
-            var main=new Panel{Dock=DockStyle.Fill,Padding=new Padding(28,22,28,24),BackColor=BackColor};
+            var main=new Panel{Dock=DockStyle.Fill,Padding=new Padding(14,14,14,14),BackColor=BackColor};
             var header=new Panel{Dock=DockStyle.Top,Height=76};
             _title.AutoSize=true;_title.Font=new Font("Segoe UI",22F,FontStyle.Bold);_title.ForeColor=_ink;_title.Location=new Point(0,0);
             _subtitle.AutoSize=true;_subtitle.Font=new Font("Segoe UI",9.5F);_subtitle.ForeColor=_muted;_subtitle.Location=new Point(2,42);
             header.Controls.Add(_title);header.Controls.Add(_subtitle);_content.Dock=DockStyle.Fill;_content.BackColor=Color.Transparent;_content.Padding=new Padding(0,10,0,0);
-            main.Controls.Add(_content);main.Controls.Add(header);Controls.Add(main);Controls.Add(nav);Navigate("Inicio");
+            main.Controls.Add(_content);main.Controls.Add(header);Controls.Add(main);Controls.Add(nav); Resize+=delegate{bool compact=ClientSize.Width<760;nav.Width=compact?116:184;main.Padding=ClientSize.Width<620?new Padding(8):new Padding(14);foreach(Control c in menu.Controls)if(c is Button)((Button)c).Width=Math.Max(92,nav.ClientSize.Width-16);brand.Font=new Font("Segoe UI",compact?12F:16F,FontStyle.Bold);}; Navigate("Inicio");
         }
         private void Navigate(string page)
         {
