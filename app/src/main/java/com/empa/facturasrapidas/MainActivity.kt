@@ -347,6 +347,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                 "Ofertas" -> "Propuestas para tus clientes"
                                 "C3" -> "Listados agrupados"
                                 "Configuración" -> "Personaliza tu experiencia"
+                                "Acerca de" -> "Información del proyecto y licencias"
                                 else -> "Gestiona tu información"
                             },
                             style = MaterialTheme.typography.bodySmall,
