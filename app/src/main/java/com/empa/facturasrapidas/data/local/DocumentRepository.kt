@@ -122,10 +122,6 @@ class DocumentRepository(private val db: AppDatabase) {
         val existingOffer = if (isOffer && documentId != null) db.offerDao().findById(documentId) else null
         if (documentId != null) {
             require(if (isOffer) existingOffer != null else existingInvoice != null) { "El documento no existe" }
-            require((existingOffer?.status ?: existingInvoice?.status) == "BORRADOR") {
-                "Solo se pueden editar documentos que sigan en borrador."
-            }
-            require(existingOffer?.convertedInvoiceId == null) { "No se puede editar una oferta ya convertida" }
         }
         val id = documentId ?: UUID.randomUUID().toString()
         val type = if (isOffer) "OFERTA" else "FACTURA"
@@ -202,7 +198,7 @@ class DocumentRepository(private val db: AppDatabase) {
         require(if (isOffer) existing != null else invoice != null) { "El documento no existe." }
         require(existing?.convertedInvoiceId == null) { "No se puede eliminar una oferta ya convertida." }
         val deleted = if (isOffer) db.offerDao().deleteDraft(documentId) else db.invoiceDao().deleteDraft(documentId)
-        check(deleted == 1) { "No se pudo eliminar el borrador." }
+        check(deleted == 1) { "No se pudo eliminar el documento." }
         db.documentLineDao().deleteForDocument(documentId, if (isOffer) "OFERTA" else "FACTURA")
     }
 
