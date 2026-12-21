@@ -233,7 +233,7 @@ namespace FacturasRapidas.Windows
                 SaveSetting("pdf_font_color",form.FontColor);
                 SaveSetting("pdf_date_format",form.DateFormat);
                 ApplyPalette();
-                MessageBox.Show("Preferencias guardadas. El tema visual se aplicará completamente al reiniciar Facturas Rápidas.");
+                MessageBox.Show("Preferencias guardadas. El tema visual se ha actualizado en todas las ventanas.");
             }
         }
         private void ExportC3(string id)
