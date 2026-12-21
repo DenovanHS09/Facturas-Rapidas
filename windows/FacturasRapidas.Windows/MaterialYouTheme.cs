@@ -118,7 +118,7 @@ namespace FacturasRapidas.Windows
             {
                 var b = (Button)c;
                 bool navigationItem = b.Tag is string;
-                bool wasActive = b.BackColor.ToArgb() == Accent.ToArgb();
+                bool wasActive = navigationItem && b.Font != null && b.Font.Bold;
                 b.FlatStyle = FlatStyle.Flat;
                 b.FlatAppearance.BorderColor = Border;
                 b.FlatAppearance.BorderSize = 1;
