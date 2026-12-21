@@ -31,7 +31,7 @@ namespace FacturasRapidas.Windows
         public DocumentEditor(Database db, bool offer, string documentId, string c3Id, bool roundPrices)
         {
             _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;
-            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; Width=1050; Height=720; MinimumSize=new Size(560,420); Font=new Font("Segoe UI",9);
+            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=720; MinimumSize=new Size(420,320); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font("Segoe UI",9);
             Build();
             LoadData();
         }
@@ -39,20 +39,20 @@ namespace FacturasRapidas.Windows
         private void Build()
         {
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=4,RowCount=5};
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,76)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,76)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,42)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,132));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,8)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,166));
             AddField(root,"Cliente",_client,0,0); AddField(root,"Número",_number,2,0); AddField(root,"Fecha",_date,0,1); AddField(root,_offer?"Válida hasta":"Vence",_due,2,1);
             _client.DropDownStyle=ComboBoxStyle.DropDownList;
             _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código"); _lines.Columns.Add("unit","UM"); _lines.Columns.Add("lineTotal","Importe"); _lines.Columns["lineTotal"].ReadOnly=true;
-            var productCol=new DataGridViewComboBoxColumn{HeaderText="Producto",Name="product",DisplayStyle=DataGridViewComboBoxDisplayStyle.ComboBox,FlatStyle=FlatStyle.Flat,Width=260};
-            var products=_db.Query("SELECT id,code,name,(code || ' · ' || name) AS displayName FROM products ORDER BY name");
+            var productCol=new DataGridViewComboBoxColumn{HeaderText="Producto",Name="product",DisplayStyle=DataGridViewComboBoxDisplayStyle.ComboBox,FlatStyle=FlatStyle.Flat,Width=280,MinimumWidth=150,AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,FillWeight=125};
+            var products=_db.Query("SELECT id,code,name,CASE WHEN TRIM(COALESCE(code,''))='' THEN name ELSE code || ' · ' || name END AS displayName FROM products ORDER BY name");
             productCol.DataSource=products; productCol.ValueMember="id"; productCol.DisplayMember="displayName";
             _lines.Columns.Insert(0,productCol);
             _lines.Columns["description"].FillWeight=150; _lines.Columns["quantity"].FillWeight=55; _lines.Columns["unitPrice"].FillWeight=65; _lines.Columns["surcharge"].FillWeight=55; _lines.Columns["code"].FillWeight=65; _lines.Columns["unit"].FillWeight=35; _lines.Columns["lineTotal"].FillWeight=70;
-            _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
+            _lines.DataError+=delegate(object sender,DataGridViewDataErrorEventArgs e){e.ThrowException=false;e.Cancel=true;}; _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
             root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
-            var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2}; bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,70)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,30));
-            _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.MinimumSize=new Size(180,86); _notes.Font=new Font("Segoe UI",9F); bottom.Controls.Add(_notes,0,0); bottom.SetRowSpan(_notes,2); _terms.Text="";
+            var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(0,6,0,0)}; bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,68)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,32));
+            _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.MinimumSize=new Size(120,120); _notes.Font=new Font("Segoe UI",9F); _notes.AcceptsReturn=true; bottom.Controls.Add(_notes,0,0); bottom.SetRowSpan(_notes,2); _terms.Text="";
             var extra=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true};
             extra.Controls.Add(_terms); extra.Controls.Add(_payment); extra.Controls.Add(_operation); extra.Controls.Add(_contract); _totals.AutoSize=true; extra.Controls.Add(_totals); bottom.Controls.Add(extra,1,0); bottom.SetRowSpan(extra,2);
             root.Controls.Add(bottom,0,4); root.SetColumnSpan(bottom,4);
