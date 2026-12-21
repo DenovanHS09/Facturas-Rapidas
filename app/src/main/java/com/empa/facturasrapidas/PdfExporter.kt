@@ -324,7 +324,7 @@ object PdfExporter {
 internal fun wrapPdfText(value: String, maxWidth: Float, measureText: (String) -> Float): List<String> {
     if (maxWidth <= 0f) return listOf(value)
     val result = mutableListOf<String>()
-    value.replace("\\r", "").split('\\n').forEach { paragraph ->
+    value.replace("\r", "").split('\n').forEach { paragraph ->
         if (paragraph.isEmpty()) result.add("")
         else {
             var line = ""
