@@ -41,14 +41,27 @@ object DatabaseBackup {
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='company_profile' LIMIT 1", null
             ).use { it.moveToFirst() }
             if (!hasProfileTable) return
-            database.execSQL(
-                "UPDATE company_profile SET " +
-                    "logoUri=CASE WHEN logoUri LIKE 'data:image/%' AND length(logoUri)>? THEN NULL ELSE logoUri END, " +
-                    "signatureUri=CASE WHEN signatureUri LIKE 'data:image/%' AND length(signatureUri)>? THEN NULL ELSE signatureUri END, " +
-                    "stampUri=CASE WHEN stampUri LIKE 'data:image/%' AND length(stampUri)>? THEN NULL ELSE stampUri END, " +
-                    "logoBytes=CASE WHEN length(logoBytes)>? THEN NULL ELSE logoBytes END",
-                arrayOf(MAX_PROFILE_IMAGE_BYTES * 2, MAX_PROFILE_IMAGE_BYTES * 2, MAX_PROFILE_IMAGE_BYTES * 2, MAX_PROFILE_IMAGE_BYTES)
-            )
+            val columns = database.rawQuery("PRAGMA table_info(company_profile)", null).use { cursor ->
+                buildSet {
+                    val nameIndex = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) if (nameIndex >= 0) add(cursor.getString(nameIndex))
+                }
+            }
+            val assignments = mutableListOf<String>()
+            val arguments = mutableListOf<Any>()
+            listOf("logoUri", "signatureUri", "stampUri").forEach { column ->
+                if (column in columns) {
+                    assignments += "$column=CASE WHEN $column LIKE 'data:image/%' AND length($column)>? THEN NULL ELSE $column END"
+                    arguments += MAX_PROFILE_IMAGE_BYTES * 2
+                }
+            }
+            if ("logoBytes" in columns) {
+                assignments += "logoBytes=CASE WHEN length(logoBytes)>? THEN NULL ELSE logoBytes END"
+                arguments += MAX_PROFILE_IMAGE_BYTES
+            }
+            if (assignments.isNotEmpty()) {
+                database.execSQL("UPDATE company_profile SET " + assignments.joinToString(", "), arguments.toTypedArray())
+            }
         } finally {
             database.close()
         }
