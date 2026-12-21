@@ -410,16 +410,13 @@ internal fun C3DetailScreen(
                 Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(invoice.number, style = MaterialTheme.typography.titleSmall)
-                        Text(invoice.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text("Factura · Total: ${invoice.total}", style = MaterialTheme.typography.bodySmall)
                     Row {
                         TextButton(onClick = { onOpenInvoice(invoice.id) }) { Text("Abrir") }
-                        if (invoice.status == "BORRADOR") {
-                            TextButton(onClick = { onEditInvoice(invoice.id) }) { Text("Editar") }
-                            TextButton(onClick = { onDuplicateInvoice(invoice.id) }) { Text("Duplicar") }
-                            TextButton(onClick = { onDeleteInvoice(invoice.id) }) { Text("Eliminar") }
-                        } else TextButton(onClick = { onDuplicateInvoice(invoice.id) }) { Text("Duplicar") }
+                        TextButton(onClick = { onEditInvoice(invoice.id) }) { Text("Editar") }
+                        TextButton(onClick = { onDuplicateInvoice(invoice.id) }) { Text("Duplicar") }
+                        TextButton(onClick = { onDeleteInvoice(invoice.id) }) { Text("Eliminar") }
                     }
                 }
             }
@@ -435,16 +432,13 @@ internal fun C3DetailScreen(
                 Column(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(offer.number, style = MaterialTheme.typography.titleSmall)
-                        Text(offer.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text("Oferta · Total: ${offer.total}", style = MaterialTheme.typography.bodySmall)
                     Row {
                         TextButton(onClick = { onOpenOffer(offer.id) }) { Text("Abrir") }
-                        if (offer.status == "BORRADOR" && offer.convertedInvoiceId == null) {
-                            TextButton(onClick = { onEditOffer(offer.id) }) { Text("Editar") }
-                            TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
-                            TextButton(onClick = { onDeleteOffer(offer.id) }) { Text("Eliminar") }
-                        } else TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
+                        TextButton(onClick = { onEditOffer(offer.id) }) { Text("Editar") }
+                        TextButton(onClick = { onDuplicateOffer(offer.id) }) { Text("Duplicar") }
+                        if (offer.convertedInvoiceId == null) TextButton(onClick = { onDeleteOffer(offer.id) }) { Text("Eliminar") }
                     }
                 }
             }
