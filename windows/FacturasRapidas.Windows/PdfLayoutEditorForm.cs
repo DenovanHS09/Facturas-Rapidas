@@ -20,9 +20,9 @@ namespace FacturasRapidas.Windows
 
         public PdfLayoutEditorForm(Database db)
         {
-            _db=db;Text="Ubicación y tamaño de firma y cuño";StartPosition=FormStartPosition.CenterParent;Width=590;Height=760;MinimumSize=new Size(570,720);Font=new Font("Segoe UI",9F);BackColor=Color.FromArgb(242,246,249);
+            _db=db;Text="Ubicación y tamaño de firma y cuño";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;Width=560;Height=680;MinimumSize=new Size(460,440);AutoScaleMode=AutoScaleMode.Dpi;AutoScroll=true;Font=new Font("Segoe UI",9F);BackColor=Color.FromArgb(242,246,249);
             var instructions=new Label{Dock=DockStyle.Top,Height=48,Text="Arrastra los elementos para moverlos. Arrastra la esquina inferior derecha para cambiar su tamaño.",Padding=new Padding(12,10,12,0),ForeColor=Color.FromArgb(75,90,105)};
-            _page.Size=new Size(420,594);_page.BackColor=Color.White;_page.BorderStyle=BorderStyle.FixedSingle;_page.Location=new Point((ClientSize.Width-420)/2,62);_page.Anchor=AnchorStyles.Top;
+            _page.Size=new Size(420,594);_page.BackColor=Color.White;_page.BorderStyle=BorderStyle.FixedSingle;_page.Location=new Point(Math.Max(12,(ClientSize.Width-420)/2),62);_page.Anchor=AnchorStyles.Top;
             _page.Paint+=DrawSamplePage;
             _signature=CreateBox("FIRMA",Color.FromArgb(100,103,80,190),"signature",GetInt("signature_x",45),GetInt("signature_y",735),GetInt("signature_width",110),GetInt("signature_height",45));
             _stamp=CreateBox("CUÑO",Color.FromArgb(105,190,145,45),"stamp",GetInt("stamp_x",170),GetInt("stamp_y",720),GetInt("stamp_width",75),GetInt("stamp_height",75));
@@ -31,7 +31,7 @@ namespace FacturasRapidas.Windows
             var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=48,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8)};
             var save=new Button{Text="Guardar posición",DialogResult=DialogResult.OK,Width=130};var cancel=new Button{Text="Cancelar",DialogResult=DialogResult.Cancel,Width=95};buttons.Controls.Add(save);buttons.Controls.Add(cancel);
             Controls.Add(_page);Controls.Add(_coordinates);Controls.Add(buttons);Controls.Add(instructions);AcceptButton=save;CancelButton=cancel;
-            _page.Resize+=delegate{UpdateCoordinates();};UpdateCoordinates();
+            Resize+=delegate{_page.Left=Math.Max(12,(ClientSize.Width-_page.Width)/2);UpdateCoordinates();};_page.Resize+=delegate{UpdateCoordinates();};UpdateCoordinates();
         }
 
         private LayoutBox CreateBox(string title,Color color,string prefix,int x,int y,int width,int height)
