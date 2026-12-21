@@ -71,8 +71,10 @@ namespace FacturasRapidas.Windows
                 brand.Text=collapsed?"FR":"FACTURAS\r\nRÁPIDAS";
                 brand.TextAlign=collapsed?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
                 brand.Padding=collapsed?new Padding(0):new Padding(10,5,0,0);
-                brand.Font=new Font("Segoe UI",collapsed?16F:(width<1000?12F:16F),FontStyle.Bold);
-                _title.Font=new Font("Segoe UI",width<760?17F:22F,FontStyle.Bold);
+                float brandSize=collapsed?16F:(width<1000?12F:16F);
+                if(Math.Abs(brand.Font.Size-brandSize)>0.01F)brand.Font=new Font("Segoe UI",brandSize,FontStyle.Bold);
+                float titleSize=width<760?17F:22F;
+                if(Math.Abs(_title.Font.Size-titleSize)>0.01F)_title.Font=new Font("Segoe UI",titleSize,FontStyle.Bold);
                 foreach(Control control in menu.Controls)
                 {
                     var button=control as Button;
