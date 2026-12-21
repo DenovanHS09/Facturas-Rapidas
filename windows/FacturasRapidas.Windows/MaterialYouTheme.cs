@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace FacturasRapidas.Windows
+{
+    // Lightweight Material You-inspired WinForms theme. No external UI dependency:
+    // keeps the Windows 7 SP1 / .NET Framework 4.8 x86 target intact.
+    internal static class MaterialYouTheme
+    {
+        private static readonly HashSet<Form> Attached = new HashSet<Form>();
+        private static string _mode = "adaptivo";
+        private static bool _dark;
+
+        private static Color Background { get { return _dark ? Color.FromArgb(24, 31, 42) : Color.FromArgb(246, 247, 251); } }
+        private static Color Surface { get { return _dark ? Color.FromArgb(35, 44, 58) : Color.FromArgb(255, 255, 255); } }
+        private static Color SurfaceAlt { get { return _dark ? Color.FromArgb(45, 56, 71) : Color.FromArgb(239, 243, 248); } }
+        private static Color Ink { get { return _dark ? Color.FromArgb(235, 239, 246) : Color.FromArgb(31, 41, 55); } }
+        private static Color Muted { get { return _dark ? Color.FromArgb(167, 180, 196) : Color.FromArgb(104, 116, 132); } }
+        private static Color Accent { get { return Color.FromArgb(36, 198, 217); } }
+        private static Color AccentSoft { get { return _dark ? Color.FromArgb(35, 77, 89) : Color.FromArgb(215, 245, 248); } }
+        private static Color Border { get { return _dark ? Color.FromArgb(65, 78, 96) : Color.FromArgb(222, 228, 236); } }
+
+        public static void Initialize(string mode)
+        {
+            _mode = String.IsNullOrWhiteSpace(mode) ? "adaptivo" : mode.Trim().ToLowerInvariant();
+            _dark = _mode == "oscuro" || (_mode == "adaptivo" && SystemInformation.HighContrast);
+            Application.Idle += RefreshOpenForms;
+        }
+
+        private static void RefreshOpenForms(object sender, EventArgs e)
+        {
+            foreach (Form form in Application.OpenForms)
+                if (form != null && !form.IsDisposed && !Attached.Contains(form))
+                    Attach(form);
+        }
+
+        private static void Attach(Form form)
+        {
+            Attached.Add(form);
+            form.ControlAdded += OnControlAdded;
+            Apply(form);
+        }
+
+        private static void OnControlAdded(object sender, ControlEventArgs e)
+        {
+            ApplyControl(e.Control);
+        }
+
+        private static void Apply(Form form)
+        {
+            form.BackColor = Background;
+            form.ForeColor = Ink;
+            if (form.Font == null || form.Font.Name != "Segoe UI")
+                form.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+            ApplyChildren(form);
+        }
+
+        private static void ApplyChildren(Control parent)
+        {
+            foreach (Control child in parent.Controls)
+                ApplyControl(child);
+        }
+
+        private static void ApplyControl(Control c)
+        {
+            if (c == null) return;
+            if (c is DataGridView)
+            {
+                StyleGrid((DataGridView)c);
+            }
+            else if (c is Button)
+            {
+                var b = (Button)c;
+                b.FlatStyle = FlatStyle.Flat;
+                b.FlatAppearance.BorderColor = Border;
+                b.FlatAppearance.BorderSize = 1;
+                b.FlatAppearance.MouseOverBackColor = AccentSoft;
+                b.FlatAppearance.MouseDownBackColor = Accent;
+                if (b.DialogResult == DialogResult.OK || IsPrimaryText(b.Text))
+                {
+                    b.BackColor = Accent; b.ForeColor = Color.FromArgb(12, 45, 53);
+                    b.FlatAppearance.BorderSize = 0;
+                    b.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+                }
+                else
+                {
+                    b.BackColor = SurfaceAlt; b.ForeColor = Ink;
+                }
+                b.Cursor = Cursors.Hand;
+            }
+            else if (c is TextBox)
+            {
+                c.BackColor = Surface; c.ForeColor = Ink;
+            }
+            else if (c is ComboBox)
+            {
+                c.BackColor = Surface; c.ForeColor = Ink;
+                ((ComboBox)c).FlatStyle = FlatStyle.Flat;
+            }
+            else if (c is CheckBox || c is RadioButton)
+            {
+                c.ForeColor = Ink; c.BackColor = Color.Transparent;
+            }
+            else if (c is TabControl)
+            {
+                c.BackColor = Background; c.ForeColor = Ink;
+                foreach (TabPage page in ((TabControl)c).TabPages)
+                { page.BackColor = Surface; page.ForeColor = Ink; ApplyChildren(page); }
+            }
+            else if (c is Label)
+            {
+                c.ForeColor = IsMutedLabel((Label)c) ? Muted : Ink;
+                if (c.BackColor != Color.Transparent) c.BackColor = Color.Transparent;
+            }
+            else if (c is Panel || c is GroupBox || c is TableLayoutPanel || c is FlowLayoutPanel)
+            {
+                if (c.BackColor != Color.Transparent && c.BackColor != Color.Empty)
+                    c.BackColor = Surface;
+                c.ForeColor = Ink;
+            }
+            else
+            {
+                c.ForeColor = Ink;
+            }
+            ApplyChildren(c);
+        }
+
+        private static bool IsPrimaryText(string text)
+        {
+            if (String.IsNullOrEmpty(text)) return false;
+            string t = text.ToLowerInvariant();
+            return t.Contains("guardar") || t.Contains("crear ") || t.Contains("＋ nuevo") || t.Contains("nuevo ");
+        }
+
+        private static bool IsMutedLabel(Label label)
+        {
+            return label.Font != null && label.Font.Size < 9F;
+        }
+
+        private static void StyleGrid(DataGridView g)
+        {
+            g.BackgroundColor = Surface;
+            g.GridColor = Border;
+            g.BorderStyle = BorderStyle.None;
+            g.EnableHeadersVisualStyles = false;
+            g.ColumnHeadersDefaultCellStyle.BackColor = SurfaceAlt;
+            g.ColumnHeadersDefaultCellStyle.ForeColor = Ink;
+            g.ColumnHeadersDefaultCellStyle.SelectionBackColor = SurfaceAlt;
+            g.ColumnHeadersDefaultCellStyle.SelectionForeColor = Ink;
+            g.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            g.DefaultCellStyle.BackColor = Surface;
+            g.DefaultCellStyle.ForeColor = Ink;
+            g.DefaultCellStyle.SelectionBackColor = AccentSoft;
+            g.DefaultCellStyle.SelectionForeColor = Ink;
+            g.AlternatingRowsDefaultCellStyle.BackColor = _dark ? Color.FromArgb(39, 49, 64) : Color.FromArgb(248, 250, 253);
+            g.AlternatingRowsDefaultCellStyle.ForeColor = Ink;
+            g.RowHeadersDefaultCellStyle.BackColor = SurfaceAlt;
+            g.RowHeadersDefaultCellStyle.ForeColor = Ink;
+        }
+    }
+}
