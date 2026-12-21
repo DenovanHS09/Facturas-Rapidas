@@ -30,7 +30,7 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v4
       - name: Inicializar CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
 
@@ -53,6 +53,6 @@ jobs:
 
       - name: Compilar C#
         if: matrix.language == 'csharp'
-        uses: github/codeql-action/autobuild@v3
+        uses: github/codeql-action/autobuild@v4
       - name: Ejecutar análisis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
