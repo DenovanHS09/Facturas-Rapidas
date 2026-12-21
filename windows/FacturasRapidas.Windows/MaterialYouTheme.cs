@@ -16,14 +16,15 @@ namespace FacturasRapidas.Windows
         private static readonly HashSet<DataGridView> StyledGrids = new HashSet<DataGridView>();
         private static string _mode = "adaptivo";
         private static bool _dark;
+        private static string _accentName = "cian";
 
         private static Color Background { get { return _dark ? Color.FromArgb(24, 31, 42) : Color.FromArgb(246, 247, 251); } }
         private static Color Surface { get { return _dark ? Color.FromArgb(35, 44, 58) : Color.FromArgb(255, 255, 255); } }
         private static Color SurfaceAlt { get { return _dark ? Color.FromArgb(45, 56, 71) : Color.FromArgb(239, 243, 248); } }
         private static Color Ink { get { return _dark ? Color.FromArgb(235, 239, 246) : Color.FromArgb(31, 41, 55); } }
         private static Color Muted { get { return _dark ? Color.FromArgb(167, 180, 196) : Color.FromArgb(104, 116, 132); } }
-        private static Color Accent { get { return Color.FromArgb(36, 198, 217); } }
-        private static Color AccentSoft { get { return _dark ? Color.FromArgb(35, 77, 89) : Color.FromArgb(215, 245, 248); } }
+        private static Color Accent { get { return AccentColor(_accentName); } }
+        private static Color AccentSoft { get { var a = Accent; return _dark ? Color.FromArgb((a.R + 24) / 2, (a.G + 31) / 2, (a.B + 42) / 2) : Color.FromArgb((a.R + 255) / 2, (a.G + 255) / 2, (a.B + 255) / 2); } }
         private static Color Border { get { return _dark ? Color.FromArgb(65, 78, 96) : Color.FromArgb(222, 228, 236); } }
 
         public static void Initialize(string mode)
@@ -31,6 +32,26 @@ namespace FacturasRapidas.Windows
             _mode = String.IsNullOrWhiteSpace(mode) ? "adaptivo" : mode.Trim().ToLowerInvariant();
             _dark = _mode == "oscuro" || (_mode == "adaptivo" && SystemColors.Window.GetBrightness() < 0.48F);
             Application.Idle += RefreshOpenForms;
+        }
+
+        public static void SetAccent(string accentName)
+        {
+            _accentName = String.IsNullOrWhiteSpace(accentName) ? "cian" : accentName.Trim().ToLowerInvariant();
+            foreach (Form form in Application.OpenForms)
+                if (form != null && !form.IsDisposed) Apply(form);
+        }
+
+        private static Color AccentColor(string name)
+        {
+            switch ((name ?? "cian").ToLowerInvariant())
+            {
+                case "violeta": return Color.FromArgb(125, 105, 245);
+                case "azul": return Color.FromArgb(66, 133, 244);
+                case "verde": return Color.FromArgb(46, 160, 110);
+                case "naranja": return Color.FromArgb(235, 139, 52);
+                case "rosa": return Color.FromArgb(218, 91, 157);
+                default: return Color.FromArgb(36, 198, 217);
+            }
         }
 
         public static void SetMode(string mode)
