@@ -106,7 +106,7 @@ namespace FacturasRapidas.Windows
             Action resizeCards=delegate{int cardWidth=DesktopLayoutMetrics.DashboardCardWidth(cards.ClientSize.Width);foreach(Control card in cards.Controls)card.Width=cardWidth;};
             cards.Resize+=delegate{resizeCards();};
             resizeCards();
-            var recent=Grid();recent.DataSource=_db.Query("SELECT number AS Número,issueDate AS Fecha,status AS Estado,total AS Total FROM invoices ORDER BY rowid DESC LIMIT 12");
+            var recent=Grid();recent.DataSource=_db.Query("SELECT number AS Número,issueDate AS Fecha,total AS Total FROM invoices ORDER BY rowid DESC LIMIT 12");
             var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48,WrapContents=false,AutoScroll=true,BackColor=Color.Transparent,Padding=new Padding(0,3,0,3)};
             actions.Controls.Add(Button("Importar C3 XLSX",true,ImportC3Xlsx));
             _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text="Facturas recientes",Font=new Font("Segoe UI",13F,FontStyle.Bold),ForeColor=_ink});_content.Controls.Add(actions);_content.Controls.Add(cards);
@@ -199,7 +199,7 @@ namespace FacturasRapidas.Windows
         private string Selected(DataGridView g){return g.CurrentRow==null||!g.Columns.Contains("id")?null:Convert.ToString(g.CurrentRow.Cells["id"].Value);}
         private void ShowClients()
         {
-            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,name,taxCode,address,phone,email FROM clients ORDER BY name");g.Columns["id"].Visible=false;string[] h={"Cliente","NIT / Código","Dirección","Teléfono","Correo"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,name,taxCode,address FROM clients ORDER BY name");g.Columns["id"].Visible=false;string[] h={"Cliente","NIT / Código","Dirección"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
             Toolbar(g,Button("＋ Nuevo",true,delegate{EditClient(null);reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){EditClient(id);reload();}}),Button("Eliminar",false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show("¿Eliminar el cliente seleccionado?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM clients WHERE id=@id",Database.P("@id",id));reload();}}),Button("Actualizar",false,reload));reload();
         }
         private void EditClient(string id)
@@ -222,13 +222,13 @@ namespace FacturasRapidas.Windows
         }
         private void ShowDocuments(bool offer)
         {
-            var table=offer?"offers":"invoices";var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT d.id,d.number,d.issueDate,c.name AS client,d.status,d.total FROM "+table+" d LEFT JOIN clients c ON c.id=d.clientId ORDER BY d.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Fecha","Cliente","Estado","Total"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
-            Toolbar(g,Button("＋ Nuevo",true,delegate{using(var e=new DocumentEditor(_db,offer,null,null,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,offer,id,null,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Duplicar",false,delegate{var id=Selected(g);if(id!=null){DuplicateDocument(id,offer);reload();}}),Button("Eliminar borrador",false,delegate{var id=Selected(g);if(id!=null){DeleteDraft(id,offer);reload();}}),Button("PDF",false,delegate{var id=Selected(g);if(id!=null)ExportPdf(id,offer);}),offer?Button("Convertir",true,delegate{var id=Selected(g);if(id!=null){ConvertOffer(id);reload();}}):Button("Actualizar",false,reload));reload();
+            var table=offer?"offers":"invoices";var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT d.id,d.number,d.issueDate,c.name AS client,d.total FROM "+table+" d LEFT JOIN clients c ON c.id=d.clientId ORDER BY d.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Fecha","Cliente","Total"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            Toolbar(g,Button("＋ Nuevo",true,delegate{using(var e=new DocumentEditor(_db,offer,null,null,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,offer,id,null,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Duplicar",false,delegate{var id=Selected(g);if(id!=null){DuplicateDocument(id,offer);reload();}}),Button("Eliminar",false,delegate{var id=Selected(g);if(id!=null){DeleteDraft(id,offer);reload();}}),Button("PDF",false,delegate{var id=Selected(g);if(id!=null)ExportPdf(id,offer);}),offer?Button("Convertir",true,delegate{var id=Selected(g);if(id!=null){ConvertOffer(id);reload();}}):Button("Actualizar",false,reload));reload();
         }
         private void DeleteDraft(string id,bool offer)
         {
             var table=offer?"offers":"invoices";var type=offer?"OFERTA":"FACTURA";var s=_db.Query(offer?"SELECT status,convertedInvoiceId FROM offers WHERE id=@id":"SELECT status,NULL AS convertedInvoiceId FROM invoices WHERE id=@id",Database.P("@id",id));if(s.Rows.Count==0)return;
-            if(Convert.ToString(s.Rows[0]["status"])!="BORRADOR"||s.Rows[0]["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show("Solo se pueden eliminar borradores no convertidos.");return;}if(MessageBox.Show("¿Eliminar este documento y sus líneas?","Confirmar",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+            if(offer&&s.Rows[0]["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show("No se puede eliminar una oferta que ya fue convertida.");return;}if(MessageBox.Show("¿Eliminar este documento y sus líneas?","Confirmar",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
             _db.Transaction((c,t)=>{using(var q=new SQLiteCommand("DELETE FROM document_lines WHERE documentId=@id AND documentType=@type",c,t)){q.Parameters.AddWithValue("@id",id);q.Parameters.AddWithValue("@type",type);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("DELETE FROM "+table+" WHERE id=@id",c,t)){q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();}return 0;});
         }
         private string NextNumber(bool offer,string issueDate)
@@ -250,7 +250,7 @@ namespace FacturasRapidas.Windows
         }
         private void ConvertOffer(string id)
         {
-            var o=_db.Query("SELECT * FROM offers WHERE id=@id",Database.P("@id",id));if(o.Rows.Count==0)return;var r=o.Rows[0];if(Convert.ToString(r["status"])!="BORRADOR"||r["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show("Esta oferta ya fue convertida o no está en borrador.");return;}
+            var o=_db.Query("SELECT * FROM offers WHERE id=@id",Database.P("@id",id));if(o.Rows.Count==0)return;var r=o.Rows[0];if(r["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show("Esta oferta ya fue convertida.");return;}
             var invoiceId=Guid.NewGuid().ToString();var suggested=NextNumber(false,DateTime.Today.ToString("yyyy-MM-dd"));string number,invoiceDate;
             using(var dialog=new TextRecordDialog("Convertir oferta en factura",new[]{"Fecha de factura (AAAA-MM-DD)","Número de factura"},new[]{DateTime.Today.ToString("yyyy-MM-dd"),suggested}))
             {
@@ -538,7 +538,8 @@ namespace FacturasRapidas.Windows
         private static void StyleGrid(DataGridView g)
         {
             g.Dock=DockStyle.Fill;g.ReadOnly=true;g.AllowUserToAddRows=false;g.AllowUserToDeleteRows=false;
-            g.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;g.SelectionMode=DataGridViewSelectionMode.FullRowSelect;
+            g.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;g.AllowUserToResizeColumns=true;g.SelectionMode=DataGridViewSelectionMode.FullRowSelect;
+            g.DataBindingComplete+=delegate{foreach(DataGridViewColumn column in g.Columns){var key=(column.Name+" "+column.HeaderText).ToLowerInvariant();if(key.Contains("precio")||key.Contains("total")||key.Contains("importe")){column.FillWeight=55;column.MinimumWidth=76;}else if(key.Contains("fecha")){column.FillWeight=65;column.MinimumWidth=88;}else if(key.Contains("código")||key.Contains("codigo")||key.Contains("um")||key.Contains("recargo")){column.FillWeight=50;column.MinimumWidth=58;}else if(key.Contains("descripción")||key.Contains("descripcion")||key.Contains("dirección")||key.Contains("direccion")||key.Contains("cliente")||key.Contains("nombre")){column.FillWeight=150;column.MinimumWidth=110;}else{column.FillWeight=85;column.MinimumWidth=72;}}};
             g.MultiSelect=false;g.RowHeadersVisible=false;g.BorderStyle=BorderStyle.None;g.BackgroundColor=Color.White;
             g.EnableHeadersVisualStyles=false;g.ColumnHeadersHeight=38;g.RowTemplate.Height=34;
             g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);
@@ -566,8 +567,8 @@ namespace FacturasRapidas.Windows
             if(b.Rows.Count==0){Close();return;}
             var r=b.Rows[0];Text="C3 "+Convert.ToString(r["number"]);
             _summary.Text=Convert.ToString(r["number"])+"   ·   "+Convert.ToString(r["name"])+"   ·   "+Convert.ToString(r["issueDate"])+"   ·   "+Convert.ToString(r["client"]);
-            Bind(_invoices,"SELECT i.id,i.number AS Número,i.issueDate AS Fecha,i.status AS Estado,i.total AS Total FROM invoices i WHERE i.c3Id=@id ORDER BY i.rowid DESC");
-            Bind(_offers,"SELECT o.id,o.number AS Número,o.issueDate AS Fecha,o.status AS Estado,o.total AS Total FROM offers o WHERE o.c3Id=@id ORDER BY o.rowid DESC");
+            Bind(_invoices,"SELECT i.id,i.number AS Número,i.issueDate AS Fecha,i.total AS Total FROM invoices i WHERE i.c3Id=@id ORDER BY i.rowid DESC");
+            Bind(_offers,"SELECT o.id,o.number AS Número,o.issueDate AS Fecha,o.total AS Total FROM offers o WHERE o.c3Id=@id ORDER BY o.rowid DESC");
         }
         private void Bind(DataGridView g,string sql)
         {
