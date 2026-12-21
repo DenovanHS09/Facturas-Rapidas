@@ -1430,6 +1430,38 @@ private fun DocumentEditor(
     }
 }
 
+@Composable
+private fun AboutScreen(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Facturas Rápidas", style = MaterialTheme.typography.headlineSmall)
+                Text("Herramienta de facturación local y sin conexión para organizar facturas, ofertas, comprobantes C3, clientes, productos y documentos PDF. Los datos se guardan en el dispositivo y pueden intercambiarse mediante copias de seguridad con la edición de Windows.")
+                HorizontalDivider()
+                Text("Creado por", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text("Daniel Antonio García Gutiérrez", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        Text("Licencias de código abierto", style = MaterialTheme.typography.titleLarge)
+        Text("El proyecto utiliza componentes de terceros bajo sus respectivas licencias. Se conservan sus avisos y condiciones en las distribuciones correspondientes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val licenses = listOf(
+            "Apache License 2.0" to "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.",
+            "Eclipse Public License 1.0" to "JUnit 4.",
+            "MIT License" to "PDFsharp para la generación de documentos PDF en Windows.",
+            "Dominio público" to "SQLite y System.Data.SQLite."
+        )
+        licenses.forEach { (name, details) ->
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Text("Facturas Rápidas es un proyecto independiente. Las marcas y bibliotecas de terceros pertenecen a sus respectivos titulares.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 internal fun lineTotal(quantity: String, price: String, roundToTwoDecimals: Boolean = true): String = runCatching {
     val quantityValue = quantity.trim().replace(',', '.').toBigDecimal()
     val priceValue = BillingRules.precise(price.trim().replace(',', '.').toBigDecimal(), roundToTwoDecimals)
