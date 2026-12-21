@@ -137,7 +137,7 @@ namespace FacturasRapidas.Windows
         private void LoadData()
         {
             _date.Text=DateTime.Today.ToString("yyyy-MM-dd");
-            if(_documentId==null){_number.Text=NextNumber(); if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException("El C3 ya no existe.");_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=Convert.ToString(batch.Rows[0]["issueDate"]);_date.ReadOnly=true;} return;}
+            if(_documentId==null){if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException("El C3 ya no existe.");_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=Convert.ToString(batch.Rows[0]["issueDate"]);_date.ReadOnly=true;}_number.Text=NextNumber();return;}
             var h=_db.Query(_offer?"SELECT * FROM offers WHERE id=@id":"SELECT * FROM invoices WHERE id=@id",Database.P("@id",_documentId));
             if(h.Rows.Count==0)throw new InvalidOperationException("El documento no existe.");
             var r=h.Rows[0]; _number.Text=Convert.ToString(r["number"]); _date.Text=Convert.ToString(r["issueDate"]); _due.Text=Convert.ToString(r[_offer?"validUntil":"dueDate"]); _notes.Text=Convert.ToString(r["notes"]); _terms.Text=Convert.ToString(r["paymentTerms"]); _payment.Text=Convert.ToString(r["paymentMethod"]); _operation.Text=Convert.ToString(r["operation"]); _contract.Text=Convert.ToString(r["contract"]);
@@ -158,7 +158,7 @@ namespace FacturasRapidas.Windows
 
         private string NextNumber()
         {
-            var table=_db.Query(_offer?"SELECT number FROM offers":"SELECT number FROM invoices");
+            var table=_db.Query(_offer?"SELECT number FROM offers WHERE substr(issueDate,1,7)=@month":"SELECT number FROM invoices WHERE substr(issueDate,1,7)=@month",Database.P("@month",_date.Text.Length>=7?_date.Text.Substring(0,7):DateTime.Today.ToString("yyyy-MM")));
             var prefix=_offer?"OF-":"FA-"; long max=0;
             foreach(DataRow row in table.Rows){var n=Convert.ToString(row["number"]); long value; var digits=new string(n.Reverse().TakeWhile(Char.IsDigit).Reverse().ToArray()); if(Int64.TryParse(digits,out value)&&value>max)max=value;}
             return prefix+(max+1).ToString("D6",CultureInfo.InvariantCulture);
