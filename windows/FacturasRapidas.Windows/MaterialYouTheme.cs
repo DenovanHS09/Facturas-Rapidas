@@ -25,7 +25,7 @@ namespace FacturasRapidas.Windows
         public static void Initialize(string mode)
         {
             _mode = String.IsNullOrWhiteSpace(mode) ? "adaptivo" : mode.Trim().ToLowerInvariant();
-            _dark = _mode == "oscuro" || (_mode == "adaptivo" && SystemInformation.HighContrast);
+            _dark = _mode == "oscuro" || (_mode == "adaptivo" && SystemColors.Window.GetBrightness() < 0.48F);
             Application.Idle += RefreshOpenForms;
         }
 
@@ -73,12 +73,22 @@ namespace FacturasRapidas.Windows
             else if (c is Button)
             {
                 var b = (Button)c;
+                bool navigationItem = b.Tag is string;
+                bool wasActive = b.BackColor.ToArgb() == Accent.ToArgb();
                 b.FlatStyle = FlatStyle.Flat;
                 b.FlatAppearance.BorderColor = Border;
                 b.FlatAppearance.BorderSize = 1;
                 b.FlatAppearance.MouseOverBackColor = AccentSoft;
                 b.FlatAppearance.MouseDownBackColor = Accent;
-                if (b.DialogResult == DialogResult.OK || IsPrimaryText(b.Text))
+                if (navigationItem)
+                {
+                    b.BackColor = wasActive ? Accent : (_dark ? Color.FromArgb(17, 27, 39) : Color.FromArgb(24, 34, 46));
+                    b.ForeColor = wasActive ? Color.FromArgb(12, 45, 53) : Color.FromArgb(226, 234, 243);
+                    b.FlatAppearance.BorderSize = 0;
+                    b.FlatAppearance.MouseOverBackColor = _dark ? Color.FromArgb(55, 69, 86) : Color.FromArgb(52, 70, 88);
+                    b.Font = new Font("Segoe UI", 9.5F, wasActive ? FontStyle.Bold : FontStyle.Regular);
+                }
+                else if (b.DialogResult == DialogResult.OK || IsPrimaryText(b.Text))
                 {
                     b.BackColor = Accent; b.ForeColor = Color.FromArgb(12, 45, 53);
                     b.FlatAppearance.BorderSize = 0;
@@ -116,9 +126,10 @@ namespace FacturasRapidas.Windows
             }
             else if (c is Panel || c is GroupBox || c is TableLayoutPanel || c is FlowLayoutPanel)
             {
+                bool navigation = c is Panel && c.Dock == DockStyle.Left && c.Width >= 170 && c.Width <= 260;
                 if (c.BackColor != Color.Transparent && c.BackColor != Color.Empty)
-                    c.BackColor = Surface;
-                c.ForeColor = Ink;
+                    c.BackColor = navigation ? (_dark ? Color.FromArgb(17, 27, 39) : Color.FromArgb(24, 34, 46)) : Surface;
+                c.ForeColor = navigation ? Color.White : Ink;
             }
             else
             {
