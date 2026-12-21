@@ -8,8 +8,8 @@ import org.junit.Test
 class PdfTextLayoutTest {
     @Test
     fun resolvesMissingPdfTotalFromStoredSubtotalAndSurcharge() {
-        assertEquals(BigDecimal("127.55"), resolvePdfAmount("", BigDecimal("125.40").add(BigDecimal("2.15"))))
-        assertEquals(BigDecimal("125.40"), resolvePdfAmount("125.40", BigDecimal("125.39")))
+        assertEquals(BigDecimal("127.55"), PdfExporter.resolvePdfAmount("", BigDecimal("125.40").add(BigDecimal("2.15"))))
+        assertEquals(BigDecimal("125.40"), PdfExporter.resolvePdfAmount("125.40", BigDecimal("125.39")))
     }
 
     @Test
