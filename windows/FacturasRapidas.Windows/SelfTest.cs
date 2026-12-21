@@ -47,9 +47,13 @@ namespace FacturasRapidas.Windows
             try
             {
                 var backups = new BackupService(db);
+                var backupSentinel = Guid.NewGuid().ToString();
                 backups.Export(backupPath);
+                db.Execute("INSERT INTO clients(id,name,taxCode,address,phone,email) VALUES(@id,'Registro posterior al respaldo','','','','')", Database.P("@id", backupSentinel));
                 backups.Import(backupPath);
+                Assert(Convert.ToInt32(db.Query("SELECT COUNT(*) FROM clients WHERE id=@id", Database.P("@id", backupSentinel)).Rows[0][0]) == 0, "Restauración recupera exactamente el estado respaldado");
                 Assert(Convert.ToString(db.Query("PRAGMA integrity_check").Rows[0][0]) == "ok", "Restauración de respaldo SQLite");
+                Assert(db.Query("PRAGMA foreign_key_check").Rows.Count == 0, "Integridad de relaciones tras restaurar");
                 File.WriteAllText(corruptPath, "not a sqlite database");
                 var rejectedBackup = false;
                 try { backups.Import(corruptPath); } catch (InvalidDataException) { rejectedBackup = true; }
