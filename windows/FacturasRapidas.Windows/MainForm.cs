@@ -160,7 +160,7 @@ namespace FacturasRapidas.Windows
                         decimal storedPrice=_roundToTwoDecimals?Decimal.Round(price,2,MidpointRounding.AwayFromZero):price;
                         string notes=String.Join(Environment.NewLine,new[]{item.Comment,String.IsNullOrWhiteSpace(item.AccountCode)?"":"Cuenta C3: "+item.AccountCode}.Where(x=>!String.IsNullOrWhiteSpace(x)));
                         string invoiceId=Guid.NewGuid().ToString();
-                        string invoiceNumber=NextNumber(false);
+                        string invoiceNumber=NextNumber(false,item.IssueDate);
                         string productId=product.Rows.Count==0?null:Convert.ToString(product.Rows[0]["id"]);
                         string productCode=String.IsNullOrWhiteSpace(item.ProductCode)&&product.Rows.Count>0?Convert.ToString(product.Rows[0]["code"]):item.ProductCode;
                         string unit=String.IsNullOrWhiteSpace(item.Unit)&&product.Rows.Count>0?Convert.ToString(product.Rows[0]["unit"]):item.Unit;
@@ -231,13 +231,17 @@ namespace FacturasRapidas.Windows
             if(Convert.ToString(s.Rows[0]["status"])!="BORRADOR"||s.Rows[0]["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show("Solo se pueden eliminar borradores no convertidos.");return;}if(MessageBox.Show("¿Eliminar este documento y sus líneas?","Confirmar",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
             _db.Transaction((c,t)=>{using(var q=new SQLiteCommand("DELETE FROM document_lines WHERE documentId=@id AND documentType=@type",c,t)){q.Parameters.AddWithValue("@id",id);q.Parameters.AddWithValue("@type",type);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("DELETE FROM "+table+" WHERE id=@id",c,t)){q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();}return 0;});
         }
-        private string NextNumber(bool offer)
+        private string NextNumber(bool offer,string issueDate)
         {
-            var t=_db.Query(offer?"SELECT number FROM offers":"SELECT number FROM invoices");long max=0;foreach(DataRow r in t.Rows){var digits=new string(Convert.ToString(r[0]).Reverse().TakeWhile(Char.IsDigit).Reverse().ToArray());long n;if(Int64.TryParse(digits,out n)&&n>max)max=n;}return (offer?"OF-":"FA-")+(max+1).ToString("D6",CultureInfo.InvariantCulture);
+            if(String.IsNullOrWhiteSpace(issueDate)||issueDate.Length<7)throw new InvalidOperationException("La fecha del documento no es válida.");
+            var month=issueDate.Substring(0,7);
+            var t=_db.Query(offer?"SELECT number FROM offers WHERE substr(issueDate,1,7)=@month":"SELECT number FROM invoices WHERE substr(issueDate,1,7)=@month",Database.P("@month",month));
+            long max=0;foreach(DataRow r in t.Rows){var digits=new string(Convert.ToString(r[0]).Reverse().TakeWhile(Char.IsDigit).Reverse().ToArray());long n;if(Int64.TryParse(digits,out n)&&n>max)max=n;}
+            return (offer?"OF-":"FA-")+(max+1).ToString("D6",CultureInfo.InvariantCulture);
         }
         private void DuplicateDocument(string id,bool offer)
         {
-            var table=offer?"offers":"invoices";var type=offer?"OFERTA":"FACTURA";var old=_db.Query("SELECT * FROM "+table+" WHERE id=@id",Database.P("@id",id));if(old.Rows.Count==0)return;var r=old.Rows[0];var newId=Guid.NewGuid().ToString();var number=NextNumber(offer);
+            var table=offer?"offers":"invoices";var type=offer?"OFERTA":"FACTURA";var old=_db.Query("SELECT * FROM "+table+" WHERE id=@id",Database.P("@id",id));if(old.Rows.Count==0)return;var r=old.Rows[0];var newId=Guid.NewGuid().ToString();var number=NextNumber(offer,Convert.ToString(r["issueDate"]));
             _db.Transaction((c,t)=>{string sql=offer?
 "INSERT INTO offers(id,number,clientId,issueDate,validUntil,status,total,convertedInvoiceId,notes,paymentTerms,subtotal,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Id) VALUES(@id,@number,@client,@date,@valid,'BORRADOR',@total,NULL,@notes,@terms,@subtotal,@sur,@payment,@operation,@contract,@words,@c3)":
 "INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'BORRADOR',@subtotal,@total,@notes,@due,@terms,@sur,@payment,@operation,@contract,@words,@reference,@c3)";
@@ -247,12 +251,13 @@ namespace FacturasRapidas.Windows
         private void ConvertOffer(string id)
         {
             var o=_db.Query("SELECT * FROM offers WHERE id=@id",Database.P("@id",id));if(o.Rows.Count==0)return;var r=o.Rows[0];if(Convert.ToString(r["status"])!="BORRADOR"||r["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show("Esta oferta ya fue convertida o no está en borrador.");return;}
-            var invoiceId=Guid.NewGuid().ToString();var suggested=NextNumber(false);string number,invoiceDate;
+            var invoiceId=Guid.NewGuid().ToString();var suggested=NextNumber(false,DateTime.Today.ToString("yyyy-MM-dd"));string number,invoiceDate;
             using(var dialog=new TextRecordDialog("Convertir oferta en factura",new[]{"Fecha de factura (AAAA-MM-DD)","Número de factura"},new[]{DateTime.Today.ToString("yyyy-MM-dd"),suggested}))
             {
                 if(dialog.ShowDialog(this)!=DialogResult.OK)return;
                 DateTime parsed;if(!DateTime.TryParseExact(dialog.Values[0],"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed)){MessageBox.Show("La fecha no es válida.");return;}
                 number=dialog.Values[1].Trim();invoiceDate=dialog.Values[0].Trim();
+                if(number==suggested)number=NextNumber(false,invoiceDate);
                 if(String.IsNullOrWhiteSpace(number)||Convert.ToInt32(_db.Query("SELECT COUNT(*) FROM invoices WHERE number=@n",Database.P("@n",number)).Rows[0][0])>0){MessageBox.Show("El número de factura está vacío o ya existe.");return;}
             }
             _db.Transaction((c,t)=>{using(var q=new SQLiteCommand("INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) SELECT @id,@number,clientId,@date,'BORRADOR',subtotal,total,notes,'',paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,'',c3Id FROM offers WHERE id=@offer",c,t)){q.Parameters.AddWithValue("@id",invoiceId);q.Parameters.AddWithValue("@number",number);q.Parameters.AddWithValue("@date",invoiceDate);q.Parameters.AddWithValue("@offer",id);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) SELECT lower(hex(randomblob(16))),@new,'FACTURA',productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse FROM document_lines WHERE documentId=@old AND documentType='OFERTA'",c,t)){q.Parameters.AddWithValue("@new",invoiceId);q.Parameters.AddWithValue("@old",id);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("UPDATE offers SET status='CONVERTIDA',convertedInvoiceId=@invoice WHERE id=@id",c,t)){q.Parameters.AddWithValue("@invoice",invoiceId);q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();}return 0;});MessageBox.Show("Oferta convertida en factura "+number+".");
