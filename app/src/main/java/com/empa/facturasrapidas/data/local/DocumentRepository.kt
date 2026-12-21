@@ -109,8 +109,8 @@ class DocumentRepository(private val db: AppDatabase) {
         check(db.c3BatchDao().delete(id) == 1) { "No se pudo eliminar el C3." }
     }
 
-    private suspend fun nextInvoiceNumber(): String = nextInvoiceNumber(db.invoiceDao().allNumbers())
-    suspend fun nextInvoiceNumberPreview(): String = nextInvoiceNumber()
+    private suspend fun nextInvoiceNumber(issueDate: String = currentDate()): String = nextInvoiceNumber(db.invoiceDao().numbersForMonth(issueDate.take(7)))
+    suspend fun nextInvoiceNumberPreview(issueDate: String = currentDate()): String = nextInvoiceNumber(issueDate)
 
     suspend fun createDocument(isOffer: Boolean, clientId: String?, description: String, quantityText: String, priceText: String, notes: String): String =
         saveDocument(isOffer, null, DocumentDraft(clientId, listOf(DraftLine(description = description, quantity = quantityText, unitPrice = priceText)), notes = notes))
@@ -160,8 +160,8 @@ class DocumentRepository(private val db: AppDatabase) {
             )
         }
         val amounts = BillingRules.amounts(normalizedLines)
-        val number = if (isOffer) existingOffer?.number?.takeIf { draft.number.isBlank() } ?: draft.number.trim().ifBlank { nextOfferNumber(db.offerDao().allNumbers()) }
-            else draft.number.trim().ifBlank { existingInvoice?.number ?: nextInvoiceNumber() }
+        val number = if (isOffer) existingOffer?.number?.takeIf { draft.number.isBlank() } ?: draft.number.trim().ifBlank { nextOfferNumber(db.offerDao().numbersForMonth(effectiveIssueDate.take(7))) }
+            else draft.number.trim().ifBlank { existingInvoice?.number ?: nextInvoiceNumber(effectiveIssueDate) }
         if (!isOffer) {
             val sameInvoice = db.invoiceDao().findByNumber(number)
             require(sameInvoice == null || sameInvoice.id == id) { "Ya existe una factura con ese número." }
@@ -247,7 +247,7 @@ class DocumentRepository(private val db: AppDatabase) {
         val offer = db.offerDao().findById(offerId) ?: throw IllegalArgumentException("La oferta no existe")
         require(offer.convertedInvoiceId == null) { "La oferta ya fue convertida" }
         require(runCatching { java.time.LocalDate.parse(issueDate) }.isSuccess) { "Fecha de factura no válida." }
-        val number = invoiceNumber.trim().ifBlank { nextInvoiceNumber() }
+        val number = invoiceNumber.trim().ifBlank { nextInvoiceNumber(issueDate) }
         require(db.invoiceDao().findByNumber(number) == null) { "Ya existe una factura con ese número." }
         require(db.offerDao().findByNumber(number) == null) { "El número ya está utilizado por una oferta." }
         val id = UUID.randomUUID().toString()
