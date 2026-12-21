@@ -68,7 +68,7 @@ namespace FacturasRapidas.Windows
                 bool collapsed=width<760;
                 nav.Width=DesktopLayoutMetrics.NavigationWidth(width);
                 main.Padding=new Padding(DesktopLayoutMetrics.ContentPadding(width));
-                brand.Text=collapsed?"FR":"FACTURAS\\r\\nRÁPIDAS";
+                brand.Text=collapsed?"FR":"FACTURAS\r\nRÁPIDAS";
                 brand.TextAlign=collapsed?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
                 brand.Padding=collapsed?new Padding(0):new Padding(10,5,0,0);
                 brand.Font=new Font("Segoe UI",collapsed?16F:(width<1000?12F:16F),FontStyle.Bold);
