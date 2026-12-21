@@ -78,7 +78,7 @@ object PdfExporter {
             val companyLine = listOf(company?.companyCode, company?.legalName).filter { !it.isNullOrBlank() }.joinToString("  ")
             if (companyLine.isNotBlank()) { text("Empresa: $companyLine", LEFT, y, bold); y += 13f }
             if (!company?.unitName.isNullOrBlank()) { text(company!!.unitName, LEFT, y, bold); y += 12f }
-            if (!company?.address.isNullOrBlank()) { text("Dirección: ${company!!.address}", LEFT, y, small); y += 12f }
+            if (!company?.address.isNullOrBlank()) { y += wrappedText("Dirección: ${company!!.address}", LEFT, y, 420f, small) * 12f }
             y += 4f
             line(y); y += 23f
             text(if (isOffer) "OFERTA" else "FACTURA", 395f, y, title)
@@ -86,8 +86,8 @@ object PdfExporter {
             text("Fecha emisión: ${formatDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}", LEFT, y, bold)
             y += 30f
             text("NIT: ${company?.nit.orEmpty()}    Contrato: ${invoice?.contract ?: offer?.contract.orEmpty()}", LEFT, y, normal); y += 15f
-            text("Código cliente: —    Cliente: ${client?.name ?: "VENTA SIN CLIENTE"}", LEFT, y, bold); y += 13f
-            text("Dirección: ${client?.address.orEmpty()}", LEFT, y, small); y += 12f
+            y += wrappedText("Código cliente: —    Cliente: ${client?.name ?: "VENTA SIN CLIENTE"}", LEFT, y, 520f, bold) * 13f
+            if (!client?.address.isNullOrBlank()) y += wrappedText("Dirección: ${client?.address.orEmpty()}", LEFT, y, 520f, small) * 12f
             text("NIT: ${client?.taxCode.orEmpty()}    Número Ins. RCC: ${client?.registrationNumber.orEmpty()}", LEFT, y, small); y += 12f
             text("Cuenta bancaria: ${client?.bankAccount.orEmpty()}", LEFT, y, small); y += 12f
             text("Forma de Pago: ${invoice?.paymentMethod?.ifBlank { client?.paymentMethod.orEmpty() } ?: client?.paymentMethod.orEmpty()}    Operación: ${invoice?.operation?.ifBlank { client?.operation.orEmpty() } ?: client?.operation.orEmpty()}", LEFT, y, normal); y += 15f
@@ -146,16 +146,17 @@ object PdfExporter {
         text("Rec./Desc.", 390f, y, normal); text(money(surcharge), 500f, y, normal); y += 17f
         text("Total Factura CUP", 390f, y, bold); text(money(total), 500f, y, bold); y += 22f
         val words = SpanishAmountWords.cup(total)
-        text("Total en CUP: $words", LEFT, y, bold); y += 22f
+        y += wrappedText("Total en CUP: $words", LEFT, y, 520f, bold) * 13f + 9f
         val bank = listOf(company?.bankPayee, company?.bankAccount?.let { "Cuenta: $it" }, company?.bankBranch?.let { "Sucursal: $it" })
             .filter { !it.isNullOrBlank() }.joinToString("  ")
-        if (bank.isNotBlank()) { text("Páguese CUP a $bank", LEFT, y, small); y += 22f }
+        if (bank.isNotBlank()) { y += wrappedText("Páguese CUP a $bank", LEFT, y, 520f, small) * 12f + 8f }
         val notes = invoice?.notes ?: offer?.notes.orEmpty()
         if (notes.isNotBlank()) {
             text("Comentario / Observaciones:", LEFT, y, bold); y += 12f
-            notes.split(Regex("(?<=\\n)")).forEach { paragraph ->
-                paragraph.chunked(90).forEach { part ->
-                    if (y > 760f) nextPage()
+            notes.replace("\\r", "").split('\\n').forEach { paragraph ->
+                val parts = wrapPdfText(paragraph, 520f) { candidate -> small.measureText(candidate) }
+                parts.forEach { part ->
+                    if (y > 755f) nextPage()
                     text(part, LEFT, y, small); y += 11f
                 }
             }
@@ -203,7 +204,7 @@ object PdfExporter {
         }
         drawProfileImage(company?.signatureUri, bounds("signature", 45, 735, 110, 45))
         drawProfileImage(company?.stampUri, bounds("stamp", 170, 720, 75, 75))
-        company?.footer?.takeIf { it.isNotBlank() }?.let { text(it, LEFT, 820f, small) }
+        company?.footer?.takeIf { it.isNotBlank() }?.let { wrappedText(it, LEFT, 820f, 520f, small) }
         finishPage()
         FileOutputStream(file).use { document.writeTo(it) }
         document.close()
