@@ -728,6 +728,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         var displayedDate by remember(offerDetails.id, dateFormat) {
             mutableStateOf(formatDocumentDate(conversionDate, dateFormat))
         }
+        var suggestedNumber by remember(offerDetails.id) { mutableStateOf(conversionNumber) }
         AlertDialog(
             onDismissRequest = { convertingOffer = null },
             title = { Text("Convertir a factura") },
@@ -735,7 +736,17 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("La oferta original se conservará. Revisa los datos de la nueva factura.")
                     OutlinedTextField(conversionNumber, { conversionNumber = it }, label = { Text("Número de factura") }, supportingText = { Text("Número recomendado; puedes modificarlo.") }, singleLine = true)
-                    DateInputField(displayedDate, dateFormat, "Fecha de emisión") { displayedDate = it }
+                    DateInputField(displayedDate, dateFormat, "Fecha de emisión") {
+                        displayedDate = it
+                        val rawDate = parseDocumentDate(it, dateFormat)
+                        if (rawDate != null) scope.launch {
+                            runCatching { repository.nextInvoiceNumberPreview(rawDate) }
+                                .onSuccess { next ->
+                                    if (conversionNumber == suggestedNumber) conversionNumber = next
+                                    suggestedNumber = next
+                                }
+                        }
+                    }
                 }
             },
             confirmButton = {
