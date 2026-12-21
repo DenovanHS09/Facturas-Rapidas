@@ -31,7 +31,7 @@ namespace FacturasRapidas.Windows
         public DocumentEditor(Database db, bool offer, string documentId, string c3Id, bool roundPrices)
         {
             _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;
-            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=720; MinimumSize=new Size(360,280); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font("Segoe UI",9);
+            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=720; MinimumSize=new Size(360,320); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font("Segoe UI",9);
             Build();
             LoadData();
         }
