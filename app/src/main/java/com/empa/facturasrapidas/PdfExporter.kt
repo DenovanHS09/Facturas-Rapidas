@@ -176,7 +176,13 @@ object PdfExporter {
         fun drawProfileImage(uriText: String?, bounds: Rect) {
             if (uriText.isNullOrBlank()) return
             runCatching {
-                context.contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it) }
+                if (uriText.startsWith("data:image/", ignoreCase = true)) {
+                    val encoded = uriText.substringAfter(',', "")
+                    val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                } else {
+                    context.contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it) }
+                }
             }.getOrNull()?.let { bitmap ->
                 canvas?.drawBitmap(bitmap, null, bounds, normal)
                 bitmap.recycle()

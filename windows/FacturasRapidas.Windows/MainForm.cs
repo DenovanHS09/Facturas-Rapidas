@@ -1,0 +1,482 @@
+using System;
+using System.Data;
+using System.Data.SQLite;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+using FacturasRapidas.Windows.Data;
+
+namespace FacturasRapidas.Windows
+{
+    public sealed class MainForm : Form
+    {
+        private readonly Database _db = new Database();
+        private readonly Panel _content = new Panel();
+        private readonly Label _title = new Label();
+        private readonly Label _subtitle = new Label();
+        private Color _ink=Color.FromArgb(31,42,54), _muted=Color.FromArgb(111,126,140), _cyan=Color.FromArgb(36,198,217), _surface=Color.White, _background=Color.FromArgb(242,246,249), _navBackground=Color.FromArgb(24,34,46);
+        private bool _roundToTwoDecimals;
+        private string _themeMode="adaptivo";
+        private string _accentMode="cian";
+        private readonly System.Collections.Generic.List<Button> _navigationButtons=new System.Collections.Generic.List<Button>();
+        public MainForm()
+        {
+            try
+            {
+                var preferences=_db.Query("SELECT key,value FROM desktop_settings");
+                foreach(DataRow preference in preferences.Rows)
+                {
+                    var key=Convert.ToString(preference["key"]);var value=Convert.ToString(preference["value"]);
+                    if(key=="round_prices_to_two_decimals")_roundToTwoDecimals=String.Equals(value,"true",StringComparison.OrdinalIgnoreCase);
+                    else if(key=="theme_mode"&&!String.IsNullOrWhiteSpace(value))_themeMode=value;
+                    else if(key=="accent_mode"&&!String.IsNullOrWhiteSpace(value))_accentMode=value;
+                }
+            }
+            catch { }
+            ApplyPalette();
+            MaterialYouTheme.SetAccent(_accentMode);
+            Text="Facturas Rápidas"; try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { } StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(340,250); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
+            Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
+            var nav=new Panel{Dock=DockStyle.Left,Width=184,MinimumSize=new Size(112,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(8,12,8,8)};
+            var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
+            var menu=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,BackColor=nav.BackColor,Padding=new Padding(0,12,0,0)};
+            foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos"})
+            {
+                var b=new Button{Text="   "+item,Tag=item,Width=160,Height=42,FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(225,234,242),BackColor=nav.BackColor,Font=new Font("Segoe UI",9.5F),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
+                b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=Color.FromArgb(52,70,88);b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};_navigationButtons.Add(b);menu.Controls.Add(b);
+            }
+            nav.Controls.Add(menu);nav.Controls.Add(brand);
+            var main=new Panel{Dock=DockStyle.Fill,Padding=new Padding(14,14,14,14),BackColor=BackColor};
+            var header=new Panel{Dock=DockStyle.Top,Height=76};
+            _title.AutoSize=true;_title.Font=new Font("Segoe UI",22F,FontStyle.Bold);_title.ForeColor=_ink;_title.Location=new Point(0,0);
+            _subtitle.AutoSize=true;_subtitle.Font=new Font("Segoe UI",9.5F);_subtitle.ForeColor=_muted;_subtitle.Location=new Point(2,42);
+            header.Controls.Add(_title);header.Controls.Add(_subtitle);_content.Dock=DockStyle.Fill;_content.BackColor=Color.Transparent;_content.Padding=new Padding(0,10,0,0);
+            main.Controls.Add(_content);main.Controls.Add(header);Controls.Add(main);Controls.Add(nav); Resize+=delegate{bool compact=ClientSize.Width<760;nav.Width=compact?144:184;main.Padding=ClientSize.Width<620?new Padding(8):new Padding(14);foreach(Control c in menu.Controls)if(c is Button)((Button)c).Width=Math.Max(92,nav.ClientSize.Width-16);brand.Font=new Font("Segoe UI",compact?12F:16F,FontStyle.Bold);}; Navigate("Inicio");
+        }
+        private void Navigate(string page)
+        {
+            _title.Text=page;_subtitle.Text=page=="Inicio"?"Resumen de actividad y documentos":"Administración local · Sin conexión";foreach(Control old in _content.Controls.Cast<Control>().ToArray()){_content.Controls.Remove(old);old.Dispose();}
+            foreach(var item in _navigationButtons){var active=String.Equals(Convert.ToString(item.Tag),page,StringComparison.OrdinalIgnoreCase);item.BackColor=active?Color.FromArgb(36,198,217):Color.FromArgb(24,34,46);item.ForeColor=active?Color.FromArgb(16,43,51):Color.FromArgb(225,234,242);item.Font=new Font("Segoe UI",9.5F,active?FontStyle.Bold:FontStyle.Regular);item.Padding=new Padding(active?7:3,0,0,0);}
+            if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="Configuración")ShowSettings();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
+        }
+        private void Dashboard()
+        {
+            var counts=_db.Query("SELECT (SELECT COUNT(*) FROM invoices) invoices,(SELECT COUNT(*) FROM offers) offers,(SELECT COUNT(*) FROM clients) clients,(SELECT COUNT(*) FROM products) products,(SELECT COUNT(*) FROM c3_batches) c3");
+            var r=counts.Rows[0];var cards=new FlowLayoutPanel{Dock=DockStyle.Top,Height=140,WrapContents=true};
+            foreach(var pair in new[]{new[]{"Facturas",r["invoices"].ToString()},new[]{"Ofertas",r["offers"].ToString()},new[]{"C3",r["c3"].ToString()},new[]{"Clientes",r["clients"].ToString()},new[]{"Productos",r["products"].ToString()}})
+            {var card=new Panel{Width=190,Height=108,BackColor=_surface,Margin=new Padding(0,0,12,12),Padding=new Padding(16)};card.Controls.Add(new Label{Dock=DockStyle.Fill,Text=pair[1],Font=new Font("Segoe UI",25F,FontStyle.Bold),ForeColor=_ink});card.Controls.Add(new Label{Dock=DockStyle.Top,Height=22,Text=pair[0],ForeColor=_muted});cards.Controls.Add(card);}
+            var recent=Grid();recent.DataSource=_db.Query("SELECT number AS Número,issueDate AS Fecha,status AS Estado,total AS Total FROM invoices ORDER BY rowid DESC LIMIT 12");
+            _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text="Facturas recientes",Font=new Font("Segoe UI",13F,FontStyle.Bold),ForeColor=_ink});_content.Controls.Add(cards);
+        }
+        private DataGridView Grid()
+        {
+            var g=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=_surface,BorderStyle=BorderStyle.None,RowHeadersVisible=false,EnableHeadersVisualStyles=false,ColumnHeadersHeight=40,RowTemplate={Height=34}};
+            g.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(247,250,252);g.GridColor=Color.FromArgb(232,238,243);g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);g.ColumnHeadersDefaultCellStyle.ForeColor=_ink;g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9F,FontStyle.Bold);g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);g.DefaultCellStyle.SelectionForeColor=_ink;return g;
+        }
+        private Button Button(string text,bool primary,Action action)
+        {
+            var b=new Button{Text=text,Width=118,Height=35,FlatStyle=FlatStyle.Flat,BackColor=primary?_cyan:Color.FromArgb(232,240,245),ForeColor=primary?Color.FromArgb(15,48,57):_ink,Font=new Font("Segoe UI",9F,FontStyle.Bold),Cursor=Cursors.Hand,Margin=new Padding(0,3,8,3)};
+            b.FlatAppearance.BorderSize=0;b.Click+=delegate{action();};return b;
+        }
+        private void Toolbar(DataGridView grid,params Button[] buttons){var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=52,WrapContents=false,AutoScroll=true,BackColor=Color.Transparent,Padding=new Padding(0,2,0,2)};foreach(var b in buttons)bar.Controls.Add(b);_content.Controls.Add(grid);_content.Controls.Add(bar);}
+        private string Selected(DataGridView g){return g.CurrentRow==null||!g.Columns.Contains("id")?null:Convert.ToString(g.CurrentRow.Cells["id"].Value);}
+        private void ShowClients()
+        {
+            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,name,taxCode,address,phone,email FROM clients ORDER BY name");g.Columns["id"].Visible=false;string[] h={"Cliente","NIT / Código","Dirección","Teléfono","Correo"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            Toolbar(g,Button("＋ Nuevo",true,delegate{EditClient(null);reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){EditClient(id);reload();}}),Button("Eliminar",false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show("¿Eliminar el cliente seleccionado?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM clients WHERE id=@id",Database.P("@id",id));reload();}}),Button("Actualizar",false,reload));reload();
+        }
+        private void EditClient(string id)
+        {
+            var fields=new[]{"Nombre","NIT / Código","Dirección","Teléfono","Correo","Número inscripción RCC","Cuenta bancaria","Forma de pago","Operación","Contrato","Categoría"};var keys=new[]{"name","taxCode","address","phone","email","registrationNumber","bankAccount","paymentMethod","operation","contract","category"};
+            var old=id==null?null:_db.Query("SELECT * FROM clients WHERE id=@id",Database.P("@id",id)).Rows[0];var vals=keys.Select(k=>old==null?(k=="paymentMethod"?"TRANSFERENCIA":k=="operation"?"MAYORISTA":""):Convert.ToString(old[k])).ToArray();
+            using(var d=new TextRecordDialog("Datos del cliente",fields,vals)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;if(String.IsNullOrWhiteSpace(v[0]))throw new InvalidOperationException("El nombre es obligatorio.");
+                if(id==null){id=Guid.NewGuid().ToString();_db.Execute("INSERT INTO clients(id,name,taxCode,address,phone,email,registrationNumber,bankAccount,paymentMethod,operation,contract,category) VALUES(@id,@v0,@v1,@v2,@v3,@v4,@v5,@v6,@v7,@v8,@v9,@v10)",Database.P("@id",id),Database.P("@v0",v[0]),Database.P("@v1",v[1]),Database.P("@v2",v[2]),Database.P("@v3",v[3]),Database.P("@v4",v[4]),Database.P("@v5",v[5]),Database.P("@v6",v[6]),Database.P("@v7",v[7]),Database.P("@v8",v[8]),Database.P("@v9",v[9]),Database.P("@v10",v[10]));}
+                else _db.Execute("UPDATE clients SET name=@v0,taxCode=@v1,address=@v2,phone=@v3,email=@v4,registrationNumber=@v5,bankAccount=@v6,paymentMethod=@v7,operation=@v8,contract=@v9,category=@v10 WHERE id=@id",Database.P("@id",id),Database.P("@v0",v[0]),Database.P("@v1",v[1]),Database.P("@v2",v[2]),Database.P("@v3",v[3]),Database.P("@v4",v[4]),Database.P("@v5",v[5]),Database.P("@v6",v[6]),Database.P("@v7",v[7]),Database.P("@v8",v[8]),Database.P("@v9",v[9]),Database.P("@v10",v[10]));}
+        }
+        private void ShowProducts()
+        {
+            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,code,name,unit,unitPrice,CASE WHEN surchargePercent IN ('-1','0') THEN '' ELSE surchargePercent END AS surchargePercent FROM products ORDER BY name");g.Columns["id"].Visible=false;string[] h={"Código","Descripción","UM","Precio","Recargo %"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            Toolbar(g,Button("＋ Nuevo",true,delegate{EditProduct(null);reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){EditProduct(id);reload();}}),Button("Eliminar",false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show("¿Eliminar el producto?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM products WHERE id=@id",Database.P("@id",id));reload();}}),Button("Actualizar",false,reload));reload();
+        }
+        private void EditProduct(string id)
+        {
+            var labels=new[]{"Código","Descripción","Unidad de medida","Precio","Recargo predeterminado (%)"};var old=id==null?null:_db.Query("SELECT * FROM products WHERE id=@id",Database.P("@id",id)).Rows[0];var storedSurcharge=old==null?"":Convert.ToString(old["surchargePercent"]);var vals=old==null?new[]{"","","","0",""}:new[]{Convert.ToString(old["code"]),Convert.ToString(old["name"]),Convert.ToString(old["unit"]),Convert.ToString(old["unitPrice"]),storedSurcharge=="-1"||storedSurcharge=="0"?"":storedSurcharge};
+            using(var d=new TextRecordDialog("Datos del producto",labels,vals)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;var price=BillingRules.Parse(v[3],"Precio");if(price<0||String.IsNullOrWhiteSpace(v[1]))throw new InvalidOperationException("Descripción y precio válido son obligatorios.");var surcharge=String.IsNullOrWhiteSpace(v[4])?"0":BillingRules.Store(BillingRules.Parse(v[4],"Recargo"));if(id==null){id=Guid.NewGuid().ToString();_db.Execute("INSERT INTO products(id,code,name,unit,unitPrice,surchargePercent) VALUES(@id,@c,@n,@u,@p,@s)",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",surcharge));}else _db.Execute("UPDATE products SET code=@c,name=@n,unit=@u,unitPrice=@p,surchargePercent=@s WHERE id=@id",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",surcharge));}
+        }
+        private void ShowDocuments(bool offer)
+        {
+            var table=offer?"offers":"invoices";var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT d.id,d.number,d.issueDate,c.name AS client,d.status,d.total FROM "+table+" d LEFT JOIN clients c ON c.id=d.clientId ORDER BY d.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Fecha","Cliente","Estado","Total"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            Toolbar(g,Button("＋ Nuevo",true,delegate{using(var e=new DocumentEditor(_db,offer,null,null,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,offer,id,null,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Duplicar",false,delegate{var id=Selected(g);if(id!=null){DuplicateDocument(id,offer);reload();}}),Button("Eliminar borrador",false,delegate{var id=Selected(g);if(id!=null){DeleteDraft(id,offer);reload();}}),Button("PDF",false,delegate{var id=Selected(g);if(id!=null)ExportPdf(id,offer);}),offer?Button("Convertir",true,delegate{var id=Selected(g);if(id!=null){ConvertOffer(id);reload();}}):Button("Actualizar",false,reload));reload();
+        }
+        private void DeleteDraft(string id,bool offer)
+        {
+            var table=offer?"offers":"invoices";var type=offer?"OFERTA":"FACTURA";var s=_db.Query(offer?"SELECT status,convertedInvoiceId FROM offers WHERE id=@id":"SELECT status,NULL AS convertedInvoiceId FROM invoices WHERE id=@id",Database.P("@id",id));if(s.Rows.Count==0)return;
+            if(Convert.ToString(s.Rows[0]["status"])!="BORRADOR"||s.Rows[0]["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show("Solo se pueden eliminar borradores no convertidos.");return;}if(MessageBox.Show("¿Eliminar este documento y sus líneas?","Confirmar",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+            _db.Transaction((c,t)=>{using(var q=new SQLiteCommand("DELETE FROM document_lines WHERE documentId=@id AND documentType=@type",c,t)){q.Parameters.AddWithValue("@id",id);q.Parameters.AddWithValue("@type",type);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("DELETE FROM "+table+" WHERE id=@id",c,t)){q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();}return 0;});
+        }
+        private string NextNumber(bool offer)
+        {
+            var t=_db.Query(offer?"SELECT number FROM offers":"SELECT number FROM invoices");long max=0;foreach(DataRow r in t.Rows){var digits=new string(Convert.ToString(r[0]).Reverse().TakeWhile(Char.IsDigit).Reverse().ToArray());long n;if(Int64.TryParse(digits,out n)&&n>max)max=n;}return (offer?"OF-":"FA-")+(max+1).ToString("D6",CultureInfo.InvariantCulture);
+        }
+        private void DuplicateDocument(string id,bool offer)
+        {
+            var table=offer?"offers":"invoices";var type=offer?"OFERTA":"FACTURA";var old=_db.Query("SELECT * FROM "+table+" WHERE id=@id",Database.P("@id",id));if(old.Rows.Count==0)return;var r=old.Rows[0];var newId=Guid.NewGuid().ToString();var number=NextNumber(offer);
+            _db.Transaction((c,t)=>{string sql=offer?
+"INSERT INTO offers(id,number,clientId,issueDate,validUntil,status,total,convertedInvoiceId,notes,paymentTerms,subtotal,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Id) VALUES(@id,@number,@client,@date,@valid,'BORRADOR',@total,NULL,@notes,@terms,@subtotal,@sur,@payment,@operation,@contract,@words,@c3)":
+"INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'BORRADOR',@subtotal,@total,@notes,@due,@terms,@sur,@payment,@operation,@contract,@words,@reference,@c3)";
+                using(var q=new SQLiteCommand(sql,c,t)){q.Parameters.AddWithValue("@id",newId);q.Parameters.AddWithValue("@number",number);q.Parameters.AddWithValue("@client",r["clientId"]);q.Parameters.AddWithValue("@date",r["issueDate"]);q.Parameters.AddWithValue("@total",r["total"]);q.Parameters.AddWithValue("@notes",r["notes"]);q.Parameters.AddWithValue("@terms",r["paymentTerms"]);q.Parameters.AddWithValue("@subtotal",r["subtotal"]);q.Parameters.AddWithValue("@sur",r["surchargeTotal"]);q.Parameters.AddWithValue("@payment",r["paymentMethod"]);q.Parameters.AddWithValue("@operation",r["operation"]);q.Parameters.AddWithValue("@contract",r["contract"]);q.Parameters.AddWithValue("@words",r["totalInWords"]);q.Parameters.AddWithValue("@c3",r["c3Id"]);if(offer)q.Parameters.AddWithValue("@valid",r["validUntil"]);else{q.Parameters.AddWithValue("@due",r["dueDate"]);q.Parameters.AddWithValue("@reference",r["c3Reference"]);}q.ExecuteNonQuery();}
+                using(var q=new SQLiteCommand("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) SELECT lower(hex(randomblob(16))),@new,@type,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse FROM document_lines WHERE documentId=@old AND documentType=@type",c,t)){q.Parameters.AddWithValue("@new",newId);q.Parameters.AddWithValue("@old",id);q.Parameters.AddWithValue("@type",type);q.ExecuteNonQuery();}return 0;});
+        }
+        private void ConvertOffer(string id)
+        {
+            var o=_db.Query("SELECT * FROM offers WHERE id=@id",Database.P("@id",id));if(o.Rows.Count==0)return;var r=o.Rows[0];if(Convert.ToString(r["status"])!="BORRADOR"||r["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show("Esta oferta ya fue convertida o no está en borrador.");return;}
+            var invoiceId=Guid.NewGuid().ToString();var suggested=NextNumber(false);string number,invoiceDate;
+            using(var dialog=new TextRecordDialog("Convertir oferta en factura",new[]{"Fecha de factura (AAAA-MM-DD)","Número de factura"},new[]{DateTime.Today.ToString("yyyy-MM-dd"),suggested}))
+            {
+                if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+                DateTime parsed;if(!DateTime.TryParseExact(dialog.Values[0],"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed)){MessageBox.Show("La fecha no es válida.");return;}
+                number=dialog.Values[1].Trim();invoiceDate=dialog.Values[0].Trim();
+                if(String.IsNullOrWhiteSpace(number)||Convert.ToInt32(_db.Query("SELECT COUNT(*) FROM invoices WHERE number=@n",Database.P("@n",number)).Rows[0][0])>0){MessageBox.Show("El número de factura está vacío o ya existe.");return;}
+            }
+            _db.Transaction((c,t)=>{using(var q=new SQLiteCommand("INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) SELECT @id,@number,clientId,@date,'BORRADOR',subtotal,total,notes,'',paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,'',c3Id FROM offers WHERE id=@offer",c,t)){q.Parameters.AddWithValue("@id",invoiceId);q.Parameters.AddWithValue("@number",number);q.Parameters.AddWithValue("@date",invoiceDate);q.Parameters.AddWithValue("@offer",id);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) SELECT lower(hex(randomblob(16))),@new,'FACTURA',productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse FROM document_lines WHERE documentId=@old AND documentType='OFERTA'",c,t)){q.Parameters.AddWithValue("@new",invoiceId);q.Parameters.AddWithValue("@old",id);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("UPDATE offers SET status='CONVERTIDA',convertedInvoiceId=@invoice WHERE id=@id",c,t)){q.Parameters.AddWithValue("@invoice",invoiceId);q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();}return 0;});MessageBox.Show("Oferta convertida en factura "+number+".");
+        }
+        private void ExportPdf(string id,bool offer)
+        {
+            var num=_db.Query(offer?"SELECT number FROM offers WHERE id=@id":"SELECT number FROM invoices WHERE id=@id",Database.P("@id",id));if(num.Rows.Count==0)return;
+            using(var s=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=(offer?"Oferta-":"Factura-")+Convert.ToString(num.Rows[0][0])+".pdf"})if(s.ShowDialog(this)==DialogResult.OK)try{new PdfService(_db).ExportDocument(id,offer,s.FileName);MessageBox.Show("PDF creado correctamente.");Process.Start(s.FileName);}catch(Exception ex){MessageBox.Show(ex.Message,"Error PDF");}
+        }
+        private void ShowC3()
+        {
+            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT b.id,b.number,b.name,b.issueDate,c.name AS client,(SELECT COUNT(*) FROM invoices i WHERE i.c3Id=b.id) AS invoices,(SELECT COUNT(*) FROM offers o WHERE o.c3Id=b.id) AS offers FROM c3_batches b LEFT JOIN clients c ON c.id=b.clientId ORDER BY b.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Nombre","Fecha","Cliente","Facturas","Ofertas"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            g.CellDoubleClick+=delegate(object sender,DataGridViewCellEventArgs e){if(e.RowIndex>=0){var id=Selected(g);if(id!=null)OpenC3Detail(id);}};
+            Toolbar(g,Button("＋ Nuevo C3",true,delegate{CreateC3();reload();}),Button("Abrir grupo",true,delegate{var id=Selected(g);if(id!=null)OpenC3Detail(id);}),Button("Editar C3",false,delegate{var id=Selected(g);if(id!=null){EditC3(id);reload();}}),Button("Añadir factura",true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Añadir oferta",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("PDF C3",false,delegate{var id=Selected(g);if(id!=null)ExportC3(id);}),Button("Eliminar grupo",false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show("El C3 contiene documentos. Elimina primero sus documentos.");else if(MessageBox.Show("¿Eliminar el grupo C3?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button("Actualizar",false,reload));reload();
+        }
+        private void OpenC3Detail(string id)
+        {
+            using(var dialog=new C3DetailDialog(_db,id,_roundToTwoDecimals))
+                dialog.ShowDialog(this);
+        }
+
+        private void EditC3(string id)
+        {
+            var batch=_db.Query("SELECT * FROM c3_batches WHERE id=@id",Database.P("@id",id));
+            if(batch.Rows.Count==0)return;
+            var clients=_db.Query("SELECT id,name FROM clients ORDER BY name");
+            using(var dialog=new C3Dialog(clients,batch.Rows[0]))
+            {
+                if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+                DateTime parsed;
+                if(!DateTime.TryParseExact(dialog.IssueDate,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))
+                {MessageBox.Show("Fecha no válida.");return;}
+                _db.Transaction((connection,transaction)=>{
+                    using(var command=new SQLiteCommand("UPDATE c3_batches SET clientId=@client,issueDate=@date,name=@name WHERE id=@id",connection,transaction))
+                    {command.Parameters.AddWithValue("@client",dialog.ClientId);command.Parameters.AddWithValue("@date",dialog.IssueDate);command.Parameters.AddWithValue("@name",dialog.BatchName);command.Parameters.AddWithValue("@id",id);command.ExecuteNonQuery();}
+                    using(var command=new SQLiteCommand("UPDATE invoices SET clientId=@client,issueDate=@date WHERE c3Id=@id",connection,transaction))
+                    {command.Parameters.AddWithValue("@client",dialog.ClientId);command.Parameters.AddWithValue("@date",dialog.IssueDate);command.Parameters.AddWithValue("@id",id);command.ExecuteNonQuery();}
+                    using(var command=new SQLiteCommand("UPDATE offers SET clientId=@client,issueDate=@date WHERE c3Id=@id",connection,transaction))
+                    {command.Parameters.AddWithValue("@client",dialog.ClientId);command.Parameters.AddWithValue("@date",dialog.IssueDate);command.Parameters.AddWithValue("@id",id);command.ExecuteNonQuery();}
+                    return 0;
+                });
+            }
+        }
+
+        private void CreateC3()
+        {
+            var clients=_db.Query("SELECT id,name FROM clients ORDER BY name");if(clients.Rows.Count==0){MessageBox.Show("Registra primero un cliente.");return;}using(var d=new C3Dialog(clients)){if(d.ShowDialog(this)!=DialogResult.OK)return;DateTime dt;if(!DateTime.TryParseExact(d.IssueDate,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out dt)){MessageBox.Show("Fecha no válida.");return;}var nums=_db.Query("SELECT number FROM c3_batches");long max=0;foreach(DataRow r in nums.Rows){long n;if(Int64.TryParse(Convert.ToString(r[0]).Replace("C3-",""),out n)&&n>max)max=n;}_db.Execute("INSERT INTO c3_batches(id,number,clientId,issueDate,name) VALUES(@id,@num,@client,@date,@name)",Database.P("@id",Guid.NewGuid().ToString()),Database.P("@num","C3-"+(max+1).ToString("D6")),Database.P("@client",d.ClientId),Database.P("@date",d.IssueDate),Database.P("@name",d.BatchName));}
+        }
+        private void ShowCompany()
+        {
+            var old=_db.Query("SELECT * FROM company_profile WHERE id=1");
+            var keys=new[]{"legalName","address","ministry","organism","companyCode","unitName","nit","phone","email","bankPayee","bankAccount","bankBranch","preparedBy","preparedByRole","footer","logoUri","signatureUri","stampUri"};
+            var labels=new[]{"Nombre legal","Dirección","Ministerio","Organismo","Código empresa","Unidad","NIT","Teléfono","Correo","Beneficiario bancario","Cuenta bancaria","Sucursal bancaria","Preparado por","Cargo","Pie de página","Logotipo","Firma","Cuño"};
+            var values=old.Rows.Count==0?new string[keys.Length]:keys.Select(k=>Convert.ToString(old.Rows[0][k])).ToArray();
+            for(int i=15;i<18;i++)if(values[i].StartsWith("data:image/",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen incrustada]";else if(values[i].StartsWith("content://",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen vinculada en Android]";
+            var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=_background,Padding=new Padding(4)};
+            var intro=new Label{Text="Perfil de empresa",Dock=DockStyle.Top,Height=30,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
+            var hint=new Label{Text="Datos fiscales, bancarios y elementos gráficos utilizados en facturas, ofertas y documentos PDF.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
+            var fields=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=4,Padding=new Padding(14),BackColor=_surface};
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));
+            var controls=new TextBox[keys.Length];
+            for(int i=0;i<keys.Length;i++)
+            {
+                int row=i/2,col=(i%2)*2;
+                if(col==0)fields.RowStyles.Add(new RowStyle(SizeType.Absolute,54));
+                var fieldLabel=labels[i];
+                fields.Controls.Add(new Label{Text=fieldLabel,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=_muted},col,row);
+                controls[i]=new TextBox{Dock=DockStyle.Fill,Text=values[i],Margin=new Padding(4,8,10,8)};
+                if(i>=15)
+                {
+                    var holder=new Panel{Dock=DockStyle.Fill,Margin=new Padding(4,5,8,5)};
+                    var browse=new Button{Text="Examinar…",Dock=DockStyle.Right,Width=88};
+                    var field=controls[i];browse.Click+=delegate{using(var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar "+fieldLabel.ToLowerInvariant()})if(picker.ShowDialog(this)==DialogResult.OK)field.Text=picker.FileName;};
+                    holder.Controls.Add(field);holder.Controls.Add(browse);fields.Controls.Add(holder,col+1,row);
+                }
+                else fields.Controls.Add(controls[i],col+1,row);
+            }
+            var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4,8,4,4)};
+            var save=Button("Guardar cambios",true,delegate{
+                try{
+                    var v=controls.Select(x=>x.Text.Trim()).ToArray();
+                    var logoUri=ResolveCompanyAsset(old,"logoUri",v[15]);var signatureUri=ResolveCompanyAsset(old,"signatureUri",v[16]);var stampUri=ResolveCompanyAsset(old,"stampUri",v[17]);
+                    object logoBytes=old.Rows.Count==0?(object)DBNull.Value:old.Rows[0]["logoBytes"];
+                    if(String.IsNullOrWhiteSpace(v[15]))logoBytes=DBNull.Value;else if(File.Exists(v[15]))logoBytes=File.ReadAllBytes(v[15]);
+                    _db.Execute("INSERT OR REPLACE INTO company_profile(id,legalName,address,ministry,organism,companyCode,unitName,nit,phone,email,bankPayee,bankAccount,bankBranch,preparedBy,preparedByRole,footer,logoUri,logoBytes,signatureUri,stampUri) VALUES(1,@0,@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@11,@12,@13,@14,@15,@bytes,@16,@17)",
+                        Database.P("@0",v[0]),Database.P("@1",v[1]),Database.P("@2",v[2]),Database.P("@3",v[3]),Database.P("@4",v[4]),Database.P("@5",v[5]),Database.P("@6",v[6]),Database.P("@7",v[7]),Database.P("@8",v[8]),Database.P("@9",v[9]),Database.P("@10",v[10]),Database.P("@11",v[11]),Database.P("@12",v[12]),Database.P("@13",v[13]),Database.P("@14",v[14]),Database.P("@15",logoUri),Database.P("@bytes",logoBytes),Database.P("@16",signatureUri),Database.P("@17",stampUri));
+                    MessageBox.Show(this,"Perfil de empresa guardado.","Facturas Rápidas",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                }catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+            });
+            actions.Controls.Add(save);page.Controls.Add(fields);page.Controls.Add(actions);page.Controls.Add(hint);page.Controls.Add(intro);_content.Controls.Add(page);
+        }
+        private static string ResolveCompanyAsset(DataTable old,string column,string input)
+        {
+            if(input=="[Imagen incrustada]"||input=="[Imagen vinculada en Android]")
+                return old.Rows.Count==0?"":Convert.ToString(old.Rows[0][column]);
+            if(String.IsNullOrWhiteSpace(input))return "";
+            if(!File.Exists(input))return input;
+            var extension=Path.GetExtension(input).ToLowerInvariant();
+            var mime=extension==".jpg"||extension==".jpeg"?"image/jpeg":extension==".gif"?"image/gif":extension==".bmp"?"image/bmp":"image/png";
+            return "data:"+mime+";base64,"+Convert.ToBase64String(File.ReadAllBytes(input));
+        }
+
+        private string GetSetting(string key,string fallback)
+        {
+            var result=_db.Query("SELECT value FROM desktop_settings WHERE key=@key",Database.P("@key",key));
+            return result.Rows.Count==0?fallback:Convert.ToString(result.Rows[0][0]);
+        }
+        private void SaveSetting(string key,string value)
+        {
+            _db.Execute("INSERT OR REPLACE INTO desktop_settings(key,value) VALUES(@key,@value)",Database.P("@key",key),Database.P("@value",value));
+        }
+        private static Color AccentFromName(string name)
+        {
+            switch((name??"cian").ToLowerInvariant())
+            {
+                case "violeta":return Color.FromArgb(125,105,245);
+                case "azul":return Color.FromArgb(66,133,244);
+                case "verde":return Color.FromArgb(46,160,110);
+                case "naranja":return Color.FromArgb(235,139,52);
+                case "rosa":return Color.FromArgb(218,91,157);
+                default:return Color.FromArgb(36,198,217);
+            }
+        }
+        private void ApplyPalette()
+        {
+            var dark=_themeMode=="oscuro"||(_themeMode=="adaptivo"&&SystemColors.Window.GetBrightness()<0.48F);
+            if(dark){_ink=Color.FromArgb(232,239,246);_muted=Color.FromArgb(163,178,192);_cyan=AccentFromName(_accentMode);_surface=Color.FromArgb(42,55,69);_background=Color.FromArgb(27,38,50);_navBackground=Color.FromArgb(17,27,39);}
+            else{_ink=Color.FromArgb(31,42,54);_muted=Color.FromArgb(111,126,140);_cyan=AccentFromName(_accentMode);_surface=Color.White;_background=Color.FromArgb(242,246,249);_navBackground=Color.FromArgb(24,34,46);}
+        }
+        private void ShowSettings()
+        {
+            var previousMode=_themeMode;
+            var previousAccent=_accentMode;
+            var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=_background,Padding=new Padding(4)};
+            var heading=new Label{Text="Configuración",Dock=DockStyle.Top,Height=32,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
+            var description=new Label{Text="Personaliza la apariencia de escritorio y las opciones de generación de documentos.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
+            var card=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=2,Padding=new Padding(18),BackColor=_surface};
+            card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42));card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58));
+            var modes=new FlowLayoutPanel{Dock=DockStyle.Fill,Height=92,WrapContents=false};
+            foreach(var item in new[]{new[]{"adaptivo","Adaptativo"},new[]{"claro","Claro"},new[]{"oscuro","Oscuro"}})
+            {
+                var radio=new RadioButton{Appearance=Appearance.Button,Text=item[1],TextAlign=ContentAlignment.MiddleCenter,Width=112,Height=58,Checked=_themeMode==item[0],Tag=item[0],FlatStyle=FlatStyle.Flat,Margin=new Padding(4)};
+                radio.CheckedChanged+=delegate{if(radio.Checked){_themeMode=Convert.ToString(radio.Tag);MaterialYouTheme.SetMode(_themeMode);ApplyPalette();page.BackColor=_background;card.BackColor=_surface;}};
+                modes.Controls.Add(radio);
+            }
+            AddSettingRow(card,"Tema visual",modes,0);
+            var accents=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};
+            accents.Items.AddRange(new object[]{"Cian","Violeta","Azul","Verde","Naranja","Rosa"});
+            var accentLabels=new[]{"cian","violeta","azul","verde","naranja","rosa"};
+            accents.SelectedIndex=Array.IndexOf(accentLabels,_accentMode);
+            if(accents.SelectedIndex<0)accents.SelectedIndex=0;
+            accents.SelectedIndexChanged+=delegate{_accentMode=accentLabels[Math.Max(0,accents.SelectedIndex)];MaterialYouTheme.SetAccent(_accentMode);ApplyPalette();page.BackColor=_background;card.BackColor=_surface;};
+            AddSettingRow(card,"Color de acento",accents,1);
+            var round=new CheckBox{Text="Redondear los precios de productos a dos decimales",Checked=_roundToTwoDecimals,AutoSize=true};
+            AddSettingRow(card,"Precisión de precios",round,2);
+            var fontColor=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};fontColor.Items.AddRange(new object[]{"negro","azul","gris"});fontColor.SelectedItem=GetSetting("pdf_font_color","negro");
+            AddSettingRow(card,"Color de texto PDF",fontColor,3);
+            var dateFormat=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};dateFormat.Items.AddRange(new object[]{"dd/MM/yyyy","yyyy-MM-dd","MM/dd/yyyy"});dateFormat.SelectedItem=GetSetting("pdf_date_format","dd/MM/yyyy");
+            AddSettingRow(card,"Formato de fecha PDF",dateFormat,4);
+            var layout=Button("Ubicación y tamaño de firma y cuño",false,delegate{using(var editor=new PdfLayoutEditorForm(_db))editor.ShowDialog(this);});
+            AddSettingRow(card,"Diseño de PDF",layout,5);
+            var helper=new Label{Text="El cambio de tema se previsualiza inmediatamente. Guarda para conservarlo; Cancelar restaura el tema anterior.",Dock=DockStyle.Top,Height=48,ForeColor=_muted};
+            var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4,8,4,4)};
+            actions.Controls.Add(Button("Guardar configuración",true,delegate{
+                _roundToTwoDecimals=round.Checked;SaveSetting("round_prices_to_two_decimals",_roundToTwoDecimals?"true":"false");
+                SaveSetting("theme_mode",_themeMode);SaveSetting("accent_mode",_accentMode);SaveSetting("pdf_font_color",Convert.ToString(fontColor.SelectedItem));SaveSetting("pdf_date_format",Convert.ToString(dateFormat.SelectedItem));
+                MaterialYouTheme.SetMode(_themeMode);MaterialYouTheme.SetAccent(_accentMode);ApplyPalette();MessageBox.Show(this,"Configuración guardada.","Facturas Rápidas",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            }));
+            actions.Controls.Add(Button("Cancelar",false,delegate{_themeMode=previousMode;_accentMode=previousAccent;MaterialYouTheme.SetMode(previousMode);MaterialYouTheme.SetAccent(previousAccent);ApplyPalette();Navigate("Configuración");}));
+            page.Controls.Add(card);page.Controls.Add(actions);page.Controls.Add(helper);page.Controls.Add(description);page.Controls.Add(heading);_content.Controls.Add(page);
+        }
+
+        private static void AddSettingRow(TableLayoutPanel card,string label,Control control,int row)
+        {
+            card.RowStyles.Add(new RowStyle(SizeType.Absolute,82));
+            card.Controls.Add(new Label{Text=label,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(110,125,140)},0,row);
+            control.Dock=DockStyle.Fill;card.Controls.Add(control,1,row);
+        }
+        private void ExportC3(string id)
+        {
+            var batch=_db.Query("SELECT number FROM c3_batches WHERE id=@id",Database.P("@id",id));if(batch.Rows.Count==0)return;
+            using(var save=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=Convert.ToString(batch.Rows[0][0])+".pdf"})
+                if(save.ShowDialog(this)==DialogResult.OK)try{new PdfService(_db).ExportC3(id,save.FileName);Process.Start(save.FileName);}catch(Exception ex){MessageBox.Show(ex.Message,"No se pudo generar el PDF del C3");}
+        }
+
+        private void ShowBackups()
+        {
+            var panel=new Panel{Dock=DockStyle.Top,Height=220,BackColor=_surface,Padding=new Padding(22)};panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=56,Text="Respaldo SQLite · Copias de Android",Font=new Font("Segoe UI",14F,FontStyle.Bold),ForeColor=_ink});
+            panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=60,Text="Base local: "+_db.FilePath+"\r\nImporta una copia SQLite Android o exporta la base de Windows. Se valida integridad y tablas antes de sustituir datos.",ForeColor=_muted});
+            var row=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48};row.Controls.Add(Button("Exportar respaldo",true,delegate{using(var s=new SaveFileDialog{Filter="Respaldo SQLite (*.db)|*.db",FileName="facturas-rapidas.db"})if(s.ShowDialog(this)==DialogResult.OK)try{new BackupService(_db).Export(s.FileName);MessageBox.Show("Respaldo exportado.");}catch(Exception ex){MessageBox.Show(ex.Message,"Error de respaldo");}}));
+            row.Controls.Add(Button("Importar respaldo",false,delegate{using(var o=new OpenFileDialog{Filter="Respaldo SQLite (*.db)|*.db|Todos los archivos|*.*"})if(o.ShowDialog(this)==DialogResult.OK&&MessageBox.Show("Se reemplazarán los datos locales. ¿Continuar?","Restaurar respaldo",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)try{new BackupService(_db).Import(o.FileName);MessageBox.Show("Respaldo restaurado. Reinicia la aplicación para recargar los datos.");}catch(Exception ex){MessageBox.Show(ex.Message,"No se pudo restaurar");}}));panel.Controls.Add(row);_content.Controls.Add(panel);
+        }
+    }
+    internal sealed class TextRecordDialog:Form
+    {
+        private readonly TextBox[] _fields;public string[] Values{get{return _fields.Select(x=>x.Text.Trim()).ToArray();}}
+        public TextRecordDialog(string title,string[] labels,string[] initial)
+        {
+            Text=title;StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;ShowInTaskbar=false;Width=600;Height=Math.Min(760,Math.Max(300,150+labels.Length*38));MinimumSize=new Size(380,280);AutoScaleMode=AutoScaleMode.Dpi;Font=new Font("Segoe UI",9F);
+            var root=new TableLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,Padding=new Padding(16),ColumnCount=2,RowCount=labels.Length+1};root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,145));root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));_fields=new TextBox[labels.Length];
+            for(int i=0;i<labels.Length;i++)
+            {
+                root.RowStyles.Add(new RowStyle(SizeType.Absolute,36));
+                root.Controls.Add(new Label{Text=labels[i],Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft},0,i);
+                _fields[i]=new TextBox{Dock=DockStyle.Fill,Text=initial!=null&&i<initial.Length?initial[i]:""};
+                if(labels[i].StartsWith("Ruta ",StringComparison.OrdinalIgnoreCase))
+                {
+                    var holder=new Panel{Dock=DockStyle.Fill};
+                    var field=_fields[i];
+                    var browse=new Button{Text="…",Dock=DockStyle.Right,Width=38,FlatStyle=FlatStyle.Flat};
+                    browse.Click+=delegate
+                    {
+                        using(var dialog=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar imagen"})
+                            if(dialog.ShowDialog(this)==DialogResult.OK)field.Text=dialog.FileName;
+                    };
+                    holder.Controls.Add(_fields[i]);holder.Controls.Add(browse);root.Controls.Add(holder,1,i);
+                }
+                else root.Controls.Add(_fields[i],1,i);
+            }
+            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new Button{Text="Guardar",DialogResult=DialogResult.OK,Width=95};var cancel=new Button{Text="Cancelar",DialogResult=DialogResult.Cancel,Width=95};buttons.Controls.Add(ok);buttons.Controls.Add(cancel);root.Controls.Add(buttons,0,labels.Length);root.SetColumnSpan(buttons,2);Controls.Add(root);AcceptButton=ok;CancelButton=cancel;
+        }
+    }
+    internal sealed class C3Dialog:Form
+    {
+        private readonly ComboBox _client=new ComboBox();private readonly TextBox _date=new TextBox();private readonly TextBox _name=new TextBox();
+        public string ClientId{get{return Convert.ToString(_client.SelectedValue);}}public string IssueDate{get{return _date.Text.Trim();}}public string BatchName{get{return _name.Text.Trim();}}
+        public C3Dialog(DataTable clients)
+        {
+            Text="Nuevo comprobante C3";StartPosition=FormStartPosition.CenterParent;Width=520;Height=300;MinimumSize=new Size(380,250);FormBorderStyle=FormBorderStyle.Sizable;AutoScaleMode=AutoScaleMode.Dpi;MaximizeBox=true;MinimizeBox=false;_client.DataSource=clients;_client.DisplayMember="name";_client.ValueMember="id";_client.Dock=DockStyle.Fill;_date.Text=DateTime.Today.ToString("yyyy-MM-dd");
+            var grid=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(18),ColumnCount=2,RowCount=4};grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,120));grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));Add(grid,"Cliente",_client,0);Add(grid,"Fecha AAAA-MM-DD",_date,1);Add(grid,"Nombre",_name,2);
+            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new Button{Text="Crear C3",DialogResult=DialogResult.OK};var cancel=new Button{Text="Cancelar",DialogResult=DialogResult.Cancel};buttons.Controls.Add(ok);buttons.Controls.Add(cancel);grid.Controls.Add(buttons,0,3);grid.SetColumnSpan(buttons,2);Controls.Add(grid);AcceptButton=ok;CancelButton=cancel;
+        }
+        public C3Dialog(DataTable clients,DataRow existing):this(clients)
+        {
+            Text="Editar comprobante C3";
+            _client.SelectedValue=Convert.ToString(existing["clientId"]);
+            _date.Text=Convert.ToString(existing["issueDate"]);
+            _name.Text=Convert.ToString(existing["name"]);
+        }
+        private static void Add(TableLayoutPanel p,string label,Control c,int row){p.Controls.Add(new Label{Text=label,TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},0,row);c.Dock=DockStyle.Fill;p.Controls.Add(c,1,row);}
+    }
+
+    internal sealed class C3DetailDialog : Form
+    {
+        private readonly Database _db;
+        private readonly string _id;
+        private readonly bool _roundPrices;
+        private readonly DataGridView _invoices = new DataGridView();
+        private readonly DataGridView _offers = new DataGridView();
+        private readonly Label _summary = new Label();
+
+        public C3DetailDialog(Database db,string id,bool roundPrices)
+        {
+            _db=db;_id=id;_roundPrices=roundPrices;
+            Text="Detalle del grupo C3";StartPosition=FormStartPosition.CenterParent;
+            FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;
+            MinimumSize=new Size(420,320);Size=new Size(920,620);
+            BackColor=Color.FromArgb(244,247,250);Font=new Font("Segoe UI",9F);
+            var header=new Panel{Dock=DockStyle.Top,Height=94,Padding=new Padding(20,14,20,10),BackColor=Color.White};
+            var title=new Label{Dock=DockStyle.Top,Height=34,Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.FromArgb(31,42,54),Text="Grupo C3"};
+            _summary.Dock=DockStyle.Fill;_summary.ForeColor=Color.FromArgb(105,120,135);
+            header.Controls.Add(_summary);header.Controls.Add(title);
+            var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(14,5)};
+            var invoicePage=new TabPage("Facturas");var offerPage=new TabPage("Ofertas");
+            StyleGrid(_invoices);StyleGrid(_offers);
+            invoicePage.Controls.Add(_invoices);offerPage.Controls.Add(_offers);tabs.TabPages.Add(invoicePage);tabs.TabPages.Add(offerPage);
+            var footer=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=54,Padding=new Padding(12,7,12,5),FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoScroll=true,BackColor=Color.White};
+            footer.Controls.Add(ActionButton("＋ Añadir factura",true,delegate{AddDocument(false);}));
+            footer.Controls.Add(ActionButton("＋ Añadir oferta",false,delegate{AddDocument(true);}));
+            footer.Controls.Add(ActionButton("Editar documento",false,delegate{EditSelected();}));
+            footer.Controls.Add(ActionButton("Exportar PDF C3",false,ExportBatch));
+            footer.Controls.Add(ActionButton("Cerrar",false,delegate{Close();}));
+            Controls.Add(tabs);Controls.Add(footer);Controls.Add(header);
+            _invoices.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex>=0)EditSelected(false);};
+            _offers.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex>=0)EditSelected(true);};
+            Reload();
+        }
+        private static void StyleGrid(DataGridView g)
+        {
+            g.Dock=DockStyle.Fill;g.ReadOnly=true;g.AllowUserToAddRows=false;g.AllowUserToDeleteRows=false;
+            g.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;g.SelectionMode=DataGridViewSelectionMode.FullRowSelect;
+            g.MultiSelect=false;g.RowHeadersVisible=false;g.BorderStyle=BorderStyle.None;g.BackgroundColor=Color.White;
+            g.EnableHeadersVisualStyles=false;g.ColumnHeadersHeight=38;g.RowTemplate.Height=34;
+            g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);
+            g.ColumnHeadersDefaultCellStyle.ForeColor=Color.FromArgb(31,42,54);
+            g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9F,FontStyle.Bold);
+            g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);
+            g.DefaultCellStyle.SelectionForeColor=Color.FromArgb(31,42,54);
+        }
+        private Button ActionButton(string text,bool primary,Action action)
+        {
+            var b=new Button{Text=text,AutoSize=true,Height=34,FlatStyle=FlatStyle.Flat,
+                BackColor=primary?Color.FromArgb(36,198,217):Color.FromArgb(232,240,245),
+                ForeColor=Color.FromArgb(31,42,54),Font=new Font("Segoe UI",9F,FontStyle.Bold),
+                Padding=new Padding(10,2,10,2),Margin=new Padding(4)};
+            b.FlatAppearance.BorderSize=0;b.Click+=delegate{action();};return b;
+        }
+        private string BatchClient()
+        {
+            var t=_db.Query("SELECT clientId FROM c3_batches WHERE id=@id",Database.P("@id",_id));
+            return t.Rows.Count==0?null:Convert.ToString(t.Rows[0][0]);
+        }
+        private void Reload()
+        {
+            var b=_db.Query("SELECT b.number,b.name,b.issueDate,c.name AS client FROM c3_batches b LEFT JOIN clients c ON c.id=b.clientId WHERE b.id=@id",Database.P("@id",_id));
+            if(b.Rows.Count==0){Close();return;}
+            var r=b.Rows[0];Text="C3 "+Convert.ToString(r["number"]);
+            _summary.Text=Convert.ToString(r["number"])+"   ·   "+Convert.ToString(r["name"])+"   ·   "+Convert.ToString(r["issueDate"])+"   ·   "+Convert.ToString(r["client"]);
+            Bind(_invoices,"SELECT i.id,i.number AS Número,i.issueDate AS Fecha,i.status AS Estado,i.total AS Total FROM invoices i WHERE i.c3Id=@id ORDER BY i.rowid DESC");
+            Bind(_offers,"SELECT o.id,o.number AS Número,o.issueDate AS Fecha,o.status AS Estado,o.total AS Total FROM offers o WHERE o.c3Id=@id ORDER BY o.rowid DESC");
+        }
+        private void Bind(DataGridView g,string sql)
+        {
+            g.DataSource=_db.Query(sql,Database.P("@id",_id));
+            if(g.Columns.Contains("id"))g.Columns["id"].Visible=false;
+        }
+        private void AddDocument(bool offer)
+        {
+            using(var editor=new DocumentEditor(_db,offer,null,_id,_roundPrices))
+                if(editor.ShowDialog(this)==DialogResult.OK)Reload();
+        }
+        private void EditSelected(bool? offer=null)
+        {
+            bool isOffer=offer??(Controls.OfType<TabControl>().First().SelectedIndex==1);
+            var g=isOffer?_offers:_invoices;
+            if(g.CurrentRow==null||!g.Columns.Contains("id"))return;
+            var documentId=Convert.ToString(g.CurrentRow.Cells["id"].Value);
+            using(var editor=new DocumentEditor(_db,isOffer,documentId,null,_roundPrices))
+                if(editor.ShowDialog(this)==DialogResult.OK)Reload();
+        }
+        private void ExportBatch()
+        {
+            var number=_db.Query("SELECT number FROM c3_batches WHERE id=@id",Database.P("@id",_id));
+            if(number.Rows.Count==0)return;
+            using(var save=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=Convert.ToString(number.Rows[0][0])+".pdf"})
+                if(save.ShowDialog(this)==DialogResult.OK)
+                    try{new PdfService(_db).ExportC3(_id,save.FileName);Process.Start(save.FileName);}
+                    catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo generar el PDF C3",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+        }
+    }
+}

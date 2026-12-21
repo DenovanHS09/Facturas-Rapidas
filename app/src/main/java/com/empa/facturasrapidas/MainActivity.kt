@@ -1663,6 +1663,12 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
     fun persistImage(uri: android.net.Uri?): String? {
         if (uri == null) return null
         runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+        if (bytes != null && bytes.isNotEmpty()) {
+            val mime = context.contentResolver.getType(uri) ?: "image/png"
+            val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+            return "data:$mime;base64,$encoded"
+        }
         return uri.toString()
     }
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

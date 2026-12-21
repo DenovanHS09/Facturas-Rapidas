@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration><Platform Condition=" '$(Platform)' == '' ">x86</Platform>
+    <ProjectGuid>{9F0A5D77-4F54-4B1B-9B77-1B9EBCF2D8A1}</ProjectGuid><OutputType>WinExe</OutputType><RootNamespace>FacturasRapidas.Windows</RootNamespace><AssemblyName>FacturasRapidas.Windows</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion><ApplicationIcon>Assets\FacturasRapidas.ico</ApplicationIcon><FileAlignment>512</FileAlignment><AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects><Deterministic>true</Deterministic><LangVersion>7.3</LangVersion><Prefer32Bit>true</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x86'"><PlatformTarget>x86</PlatformTarget><DebugSymbols>true</DebugSymbols><DebugType>full</DebugType><OutputPath>bin\Debug\</OutputPath><DefineConstants>DEBUG;TRACE</DefineConstants><WarningLevel>4</WarningLevel></PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x86'"><PlatformTarget>x86</PlatformTarget><DebugType>pdbonly</DebugType><Optimize>true</Optimize><OutputPath>bin\Release\</OutputPath><DefineConstants>TRACE</DefineConstants><WarningLevel>4</WarningLevel></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" /><Reference Include="System.Core" /><Reference Include="System.Data" /><Reference Include="System.Drawing" /><Reference Include="System.Windows.Forms" /><Reference Include="System.Xml" />
+    <Reference Include="System.Data.SQLite"><HintPath>..\packages\System.Data.SQLite.2.0.5\lib\net471\System.Data.SQLite.dll</HintPath><Private>True</Private></Reference>
+    <Reference Include="PdfSharp-gdi"><HintPath>..\packages\PDFsharp-gdi.1.50.5147\lib\net20\PdfSharp-gdi.dll</HintPath><Private>True</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" /><Compile Include="MaterialYouTheme.cs" /><Compile Include="MainForm.cs" /><Compile Include="BillingRules.cs" /><Compile Include="SelfTest.cs" /><Compile Include="PdfLayoutEditorForm.cs" />
+    <Compile Include="Data\Database.cs" /><Compile Include="BackupService.cs" /><Compile Include="PdfService.cs" /><Compile Include="DocumentEditor.cs" /><Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup><None Include="App.config" /><None Include="packages.config" /><None Include="Assets\FacturasRapidas.ico" /></ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

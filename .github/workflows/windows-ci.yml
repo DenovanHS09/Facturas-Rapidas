@@ -1,0 +1,53 @@
+name: Validación Windows x86
+on:
+  push:
+    branches: ["feature/windows7-x86-foundation"]
+    paths: ["windows/**", ".github/workflows/windows-ci.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["windows/**", ".github/workflows/windows-ci.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-windows-x86:
+    name: Compilar y probar Windows x86 (.NET Framework 4.8)
+    runs-on: windows-2022
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Configurar MSBuild
+        uses: microsoft/setup-msbuild@v2
+      - name: Restaurar paquetes NuGet
+        run: nuget restore windows/FacturasRapidas.Windows.sln
+      - name: Compilar Release x86
+        shell: pwsh
+        run: msbuild windows/FacturasRapidas.Windows.sln /m /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
+      - name: Preparar runtime SQLite x86
+        shell: pwsh
+        run: |
+          $package = "windows/packages/SourceGear.sqlite3.3.55.0"
+          $native = Get-ChildItem $package -Filter "e_sqlite3.dll" -Recurse | Where-Object { $_.FullName -match "win-x86|x86" } | Select-Object -First 1
+          if ($null -eq $native) { $native = Get-ChildItem $package -Filter "e_sqlite3.dll" -Recurse | Select-Object -First 1 }
+          if ($null -eq $native) { throw "No se encontró e_sqlite3.dll en el paquete SQLite." }
+          Copy-Item $native.FullName "windows/FacturasRapidas.Windows/bin/Release/e_sqlite3.dll" -Force
+      - name: Ejecutar pruebas del núcleo y SQLite
+        shell: pwsh
+        run: |
+          $exe = "windows/FacturasRapidas.Windows/bin/Release/FacturasRapidas.Windows.exe"
+          if (!(Test-Path $exe)) { throw "No se generó el ejecutable x86." }
+          $test = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru -NoNewWindow
+          if ($test.ExitCode -ne 0) { throw "Fallaron las pruebas automáticas de Windows. Código: $($test.ExitCode)" }
+      - name: Preparar paquete portable x86
+        shell: pwsh
+        run: |
+          $source = "windows/FacturasRapidas.Windows/bin/Release"
+          New-Item -ItemType Directory -Force -Path "artifacts/FacturasRapidas-Windows-x86" | Out-Null
+          Copy-Item "$source/*" "artifacts/FacturasRapidas-Windows-x86/" -Recurse -Force
+      - name: Publicar paquete de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: FacturasRapidas-Windows-x86
+          path: artifacts/FacturasRapidas-Windows-x86/
+          if-no-files-found: error
+          retention-days: 14
