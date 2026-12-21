@@ -250,10 +250,22 @@ namespace FacturasRapidas.Windows
         {
             _db.Execute("INSERT OR REPLACE INTO desktop_settings(key,value) VALUES(@key,@value)",Database.P("@key",key),Database.P("@value",value));
         }
+        private static Color AccentFromName(string name)
+        {
+            switch((name??"cian").ToLowerInvariant())
+            {
+                case "violeta":return Color.FromArgb(125,105,245);
+                case "azul":return Color.FromArgb(66,133,244);
+                case "verde":return Color.FromArgb(46,160,110);
+                case "naranja":return Color.FromArgb(235,139,52);
+                case "rosa":return Color.FromArgb(218,91,157);
+                default:return Color.FromArgb(36,198,217);
+            }
+        }
         private void ApplyPalette()
         {
             var dark=_themeMode=="oscuro"||(_themeMode=="adaptivo"&&SystemColors.Window.GetBrightness()<0.48F);
-            if(dark){_ink=Color.FromArgb(232,239,246);_muted=Color.FromArgb(163,178,192);_cyan=Color.FromArgb(36,198,217);_surface=Color.FromArgb(42,55,69);_background=Color.FromArgb(27,38,50);_navBackground=Color.FromArgb(17,27,39);}
+            if(dark){_ink=Color.FromArgb(232,239,246);_muted=Color.FromArgb(163,178,192);_cyan=AccentFromName(_accentMode);_surface=Color.FromArgb(42,55,69);_background=Color.FromArgb(27,38,50);_navBackground=Color.FromArgb(17,27,39);}
             else{_ink=Color.FromArgb(31,42,54);_muted=Color.FromArgb(111,126,140);_cyan=Color.FromArgb(36,198,217);_surface=Color.White;_background=Color.FromArgb(242,246,249);_navBackground=Color.FromArgb(24,34,46);}
         }
         private void ShowSettings()
