@@ -39,7 +39,7 @@ namespace FacturasRapidas.Windows
                     Assert(String.Concat(wrapped) == longWord, "PDF conserva palabras largas al ajustar texto");
                     Assert(wrapped.Count > 1, "PDF divide palabras que exceden el ancho disponible");
                     Assert(wrapped.TrueForAll(part => graphics.MeasureString(part, sampleFont).Width <= 24.5), "PDF respeta el ancho máximo de línea");
-                    var paragraphs = PdfService.WrapText(graphics, "Primera línea\\n\\nTercera línea", sampleFont, 100);
+                    var paragraphs = PdfService.WrapText(graphics, "Primera línea\n\nTercera línea", sampleFont, 100);
                     Assert(paragraphs.Count >= 3 && paragraphs[1] == "", "PDF conserva párrafos vacíos en observaciones");
                 }
             }
