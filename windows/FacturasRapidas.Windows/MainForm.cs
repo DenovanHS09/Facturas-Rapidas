@@ -20,6 +20,7 @@ namespace FacturasRapidas.Windows
         private Color _ink=Color.FromArgb(31,42,54), _muted=Color.FromArgb(111,126,140), _cyan=Color.FromArgb(36,198,217), _surface=Color.White, _background=Color.FromArgb(242,246,249), _navBackground=Color.FromArgb(24,34,46);
         private bool _roundToTwoDecimals;
         private string _themeMode="adaptivo";
+        private readonly System.Collections.Generic.List<Button> _navigationButtons=new System.Collections.Generic.List<Button>();
         public MainForm()
         {
             Text="Facturas Rápidas"; StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(780,520); Size=new Size(1280,820); AutoScaleMode=AutoScaleMode.Font; AutoScroll=false;
@@ -30,7 +31,7 @@ namespace FacturasRapidas.Windows
             foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos"})
             {
                 var b=new Button{Text="   "+item,Tag=item,Width=192,Height=42,FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(225,234,242),BackColor=nav.BackColor,Font=new Font("Segoe UI",9.5F),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
-                b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=Color.FromArgb(43,59,75);b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};menu.Controls.Add(b);
+                b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=Color.FromArgb(52,70,88);b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};_navigationButtons.Add(b);menu.Controls.Add(b);
             }
             nav.Controls.Add(menu);nav.Controls.Add(brand);
             var main=new Panel{Dock=DockStyle.Fill,Padding=new Padding(28,22,28,24),BackColor=BackColor};
@@ -43,6 +44,7 @@ namespace FacturasRapidas.Windows
         private void Navigate(string page)
         {
             _title.Text=page;_subtitle.Text=page=="Inicio"?"Resumen de actividad y documentos":"Administración local · Sin conexión";_content.Controls.Clear();
+            foreach(var item in _navigationButtons){var active=String.Equals(Convert.ToString(item.Tag),page,StringComparison.OrdinalIgnoreCase);item.BackColor=active?Color.FromArgb(36,198,217):Color.FromArgb(24,34,46);item.ForeColor=active?Color.FromArgb(16,43,51):Color.FromArgb(225,234,242);item.Font=new Font("Segoe UI",9.5F,active?FontStyle.Bold:FontStyle.Regular);item.Padding=new Padding(active?7:3,0,0,0);}
             if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="Configuración")ShowSettings();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
         }
         private void Dashboard()
@@ -57,14 +59,14 @@ namespace FacturasRapidas.Windows
         private DataGridView Grid()
         {
             var g=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=_surface,BorderStyle=BorderStyle.None,RowHeadersVisible=false,EnableHeadersVisualStyles=false,ColumnHeadersHeight=40,RowTemplate={Height=34}};
-            g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);g.ColumnHeadersDefaultCellStyle.ForeColor=_ink;g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9F,FontStyle.Bold);g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);g.DefaultCellStyle.SelectionForeColor=_ink;return g;
+            g.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(247,250,252);g.GridColor=Color.FromArgb(232,238,243);g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);g.ColumnHeadersDefaultCellStyle.ForeColor=_ink;g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9F,FontStyle.Bold);g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);g.DefaultCellStyle.SelectionForeColor=_ink;return g;
         }
         private Button Button(string text,bool primary,Action action)
         {
             var b=new Button{Text=text,Width=118,Height=35,FlatStyle=FlatStyle.Flat,BackColor=primary?_cyan:Color.FromArgb(232,240,245),ForeColor=primary?Color.FromArgb(15,48,57):_ink,Font=new Font("Segoe UI",9F,FontStyle.Bold),Cursor=Cursors.Hand,Margin=new Padding(0,3,8,3)};
             b.FlatAppearance.BorderSize=0;b.Click+=delegate{action();};return b;
         }
-        private void Toolbar(DataGridView grid,params Button[] buttons){var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48,WrapContents=false};foreach(var b in buttons)bar.Controls.Add(b);_content.Controls.Add(grid);_content.Controls.Add(bar);}
+        private void Toolbar(DataGridView grid,params Button[] buttons){var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=52,WrapContents=false,AutoScroll=true,BackColor=Color.Transparent,Padding=new Padding(0,2,0,2)};foreach(var b in buttons)bar.Controls.Add(b);_content.Controls.Add(grid);_content.Controls.Add(bar);}
         private string Selected(DataGridView g){return g.CurrentRow==null||!g.Columns.Contains("id")?null:Convert.ToString(g.CurrentRow.Cells["id"].Value);}
         private void ShowClients()
         {
