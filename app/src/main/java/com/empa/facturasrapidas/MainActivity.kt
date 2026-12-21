@@ -66,10 +66,12 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -382,7 +384,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             val destinations = listOf(
                                 Triple("Inicio", Icons.Default.Home, section == "Inicio"),
                                 Triple("Documentos", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
-                                Triple("Ajustes", Icons.Default.Settings, section == "Configuración")
+                                Triple("Ajustes", Icons.Default.Settings, section == "Configuración"), Triple("Acerca de", Icons.Default.Info, section == "Acerca de")
                             )
                             destinations.forEachIndexed { index, destination ->
                                 val active = destination.third
@@ -407,7 +409,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                                 when (index) {
                                                     0 -> section = "Inicio"
                                                     1 -> section = "Facturas"
-                                                    else -> section = "Configuración"
+                                                    2 -> section = "Configuración"
+                                                    else -> section = "Acerca de"
                                                 }
                                             },
                                         shape = RoundedCornerShape(26.dp),
@@ -548,6 +551,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 }.onFailure { error = it.message ?: "No se pudo eliminar el producto" } } })
             "Empresa" -> CompanyProfileScreen(Modifier.padding(padding), companyProfile ?: com.empa.facturasrapidas.data.local.CompanyProfileEntity(),
                 onSave = { profile -> scope.launch { runCatching { db.companyProfileDao().save(profile) }.onFailure { error = it.message ?: "No se pudo guardar el perfil" } } })
+             "Acerca de" -> AboutScreen(Modifier.padding(padding))
             "Configuración" -> BillingSettingsScreen(
                 Modifier.padding(padding),
                 roundToTwoDecimals = roundToTwoDecimals,
@@ -1311,11 +1315,18 @@ private fun DocumentEditor(
     var c3Reference by remember(initial) { mutableStateOf(initialHeader?.c3Reference ?: "") }
     var clientMenu by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) if (isOffer) "Nueva oferta" else "Nueva factura" else "Editar ${if (isOffer) "oferta" else "factura"}") },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp - 72).coerceAtLeast(240).dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (initial == null) if (isOffer) "Nueva oferta" else "Nueva factura" else "Editar ${if (isOffer) "oferta" else "factura"}", style = MaterialTheme.typography.titleLarge)
+                        Text("Edición de documento", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = "Cerrar editor") }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = if (isOffer) offerNumber else invoiceNumber,
                     onValueChange = { if (isOffer) offerNumber = it else invoiceNumber = it },
@@ -1397,28 +1408,26 @@ private fun DocumentEditor(
                 OutlinedTextField(paymentTerms, { paymentTerms = it }, label = { Text("Condiciones de pago") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(notes, { notes = it }, label = { Text(if (isOffer) "Comentario / Observaciones de la oferta" else "Comentario / Observaciones de la factura") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                onSave(DocumentDraft(
-                    clientId = clientId,
-                    lines = lines.map { DraftLine(it.productId, it.description, it.quantity, it.unitPrice, it.productCode, it.unit, it.warehouse, it.surchargePercent.trim().ifBlank { "0" }) },
-                    issueDate = parseDocumentDate(issueDate.trim(), dateFormat) ?: issueDate.trim(),
-                    dueDate = dueDate.trim().takeIf { it.isNotBlank() }?.let { parseDocumentDate(it, dateFormat) ?: it }.orEmpty(),
-                    validUntil = validUntil.trim().takeIf { it.isNotBlank() }?.let { parseDocumentDate(it, dateFormat) ?: it }.orEmpty(),
-                    notes = notes.trim(),
-                    paymentTerms = paymentTerms.trim(),
-                    paymentMethod = paymentMethod.trim(),
-                    operation = operation.trim(),
-                    contract = contract.trim(),
-                    c3Reference = c3Reference.trim(),
-                    c3Id = initialC3?.id ?: initialHeader?.c3Id ?: initialOffer?.c3Id,
-                    number = if (isOffer) offerNumber.trim() else invoiceNumber.trim()
-                ))
-            }) { Text("Guardar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
-    )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                    Button(onClick = {
+                        onSave(DocumentDraft(
+                            clientId = clientId,
+                            lines = lines.map { DraftLine(it.productId, it.description, it.quantity, it.unitPrice, it.productCode, it.unit, it.warehouse, it.surchargePercent.trim().ifBlank { "0" }) },
+                            issueDate = parseDocumentDate(issueDate.trim(), dateFormat) ?: issueDate.trim(),
+                            dueDate = dueDate.trim().takeIf { it.isNotBlank() }?.let { parseDocumentDate(it, dateFormat) ?: it }.orEmpty(),
+                            validUntil = validUntil.trim().takeIf { it.isNotBlank() }?.let { parseDocumentDate(it, dateFormat) ?: it }.orEmpty(),
+                            notes = notes.trim(), paymentTerms = paymentTerms.trim(), paymentMethod = paymentMethod.trim(),
+                            operation = operation.trim(), contract = contract.trim(), c3Reference = c3Reference.trim(),
+                            c3Id = initialC3?.id ?: initialHeader?.c3Id ?: initialOffer?.c3Id,
+                            number = if (isOffer) offerNumber.trim() else invoiceNumber.trim()
+                        ))
+                    }, modifier = Modifier.weight(1f)) { Text("Guardar") }
+                }
+            }
+        }
+    }
 }
 
 internal fun lineTotal(quantity: String, price: String, roundToTwoDecimals: Boolean = true): String = runCatching {
