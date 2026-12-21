@@ -192,12 +192,12 @@ class DocumentRepository(private val db: AppDatabase) {
         id
     }
 
-    suspend fun deleteDraft(documentId: String, isOffer: Boolean) = db.withTransaction {
+    suspend fun deleteDocument(documentId: String, isOffer: Boolean) = db.withTransaction {
         val existing = if (isOffer) db.offerDao().findById(documentId) else null
         val invoice = if (!isOffer) db.invoiceDao().findById(documentId) else null
         require(if (isOffer) existing != null else invoice != null) { "El documento no existe." }
         require(existing?.convertedInvoiceId == null) { "No se puede eliminar una oferta ya convertida." }
-        val deleted = if (isOffer) db.offerDao().deleteDraft(documentId) else db.invoiceDao().deleteDraft(documentId)
+        val deleted = if (isOffer) db.offerDao().deleteDocument(documentId) else db.invoiceDao().deleteDocument(documentId)
         check(deleted == 1) { "No se pudo eliminar el documento." }
         db.documentLineDao().deleteForDocument(documentId, if (isOffer) "OFERTA" else "FACTURA")
     }
