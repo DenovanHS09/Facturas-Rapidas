@@ -137,6 +137,9 @@ namespace FacturasRapidas.Windows
                 b.FlatStyle = FlatStyle.Flat;
                 b.FlatAppearance.BorderColor = Border;
                 b.FlatAppearance.BorderSize = 1;
+                b.UseCompatibleTextRendering = true;
+                b.Padding = new Padding(8, 2, 8, 2);
+                b.Font = ThemeFont(9.5F, b.Font != null && b.Font.Bold ? FontStyle.Bold : FontStyle.Regular);
                 b.FlatAppearance.MouseOverBackColor = AccentSoft;
                 b.FlatAppearance.MouseDownBackColor = Accent;
                 if (navigationItem)
@@ -150,15 +153,18 @@ namespace FacturasRapidas.Windows
                 else if (b.DialogResult == DialogResult.OK || IsPrimaryText(b.Text))
                 {
                     b.BackColor = Accent; b.ForeColor = Color.FromArgb(12, 45, 53);
-                    b.FlatAppearance.BorderSize = 0;
-                    b.Font = ThemeFont(9F, FontStyle.Bold);
+                    b.FlatAppearance.BorderColor = Accent;
+                    b.FlatAppearance.BorderSize = 1;
+                    b.Font = ThemeFont(10F, FontStyle.Bold);
                 }
                 else
                 {
                     b.BackColor = SurfaceAlt; b.ForeColor = Ink;
+                    b.FlatAppearance.BorderColor = Border;
+                    b.FlatAppearance.BorderSize = 1;
                 }
                 b.Cursor = Cursors.Hand;
-                ApplyRounded(b, navigationItem ? 18 : 12);
+                ApplyRounded(b, navigationItem ? 16 : 10);
             }
             else if (c is TextBox)
             {
