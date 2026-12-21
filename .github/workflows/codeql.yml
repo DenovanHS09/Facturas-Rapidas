@@ -1,0 +1,58 @@
+name: Análisis de seguridad CodeQL
+
+on:
+  push:
+    branches: [main, "feature/**", "fix/**"]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: Analizar ${{ matrix.language }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            runner: windows-2022
+          - language: java-kotlin
+            runner: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Inicializar CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+
+      # Este repositorio no incluye gradlew. Reproducimos el entorno del workflow
+      # Android para que CodeQL compile Kotlin con las mismas herramientas.
+      - name: Configurar JDK 17
+        if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Configurar Gradle 8.9
+        if: matrix.language == 'java-kotlin'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compilar Android para CodeQL
+        if: matrix.language == 'java-kotlin'
+        run: gradle :app:assembleDebug
+
+      - name: Compilar C#
+        if: matrix.language == 'csharp'
+        uses: github/codeql-action/autobuild@v3
+      - name: Ejecutar análisis
+        uses: github/codeql-action/analyze@v3
