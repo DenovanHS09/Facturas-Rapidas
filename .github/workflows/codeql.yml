@@ -17,11 +17,15 @@ permissions:
 jobs:
   analyze:
     name: Analizar ${{ matrix.language }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        language: [csharp, java-kotlin]
+        include:
+          - language: csharp
+            runner: windows-2022
+          - language: java-kotlin
+            runner: ubuntu-latest
     steps:
       - name: Descargar código
         uses: actions/checkout@v4
