@@ -218,39 +218,57 @@ object PdfExporter {
         val output = File(context.cacheDir, "documentos").apply { mkdirs() }
             .let { File(it, "${batchNumber.replace(Regex("[^A-Za-z0-9_-]"), "_")}.pdf") }
         val combined = PdfDocument()
-        documents.forEachIndexed { index, details ->
-            require(details.invoice != null) { "El C3 solo puede contener facturas." }
-            val source = create(context, details, company, client, fontColor, dateFormat)
-            val descriptor = ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
-            PdfRenderer(descriptor).use { renderer ->
-                val renderedPages = mutableListOf<android.graphics.Bitmap>()
-                try {
-                    for (pageIndex in 0 until renderer.pageCount) {
-                        renderer.openPage(pageIndex).use { page ->
-                            val bitmap = android.graphics.Bitmap.createBitmap(PAGE_WIDTH * 2, PAGE_HEIGHT * 2, android.graphics.Bitmap.Config.ARGB_8888)
-                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
-                            renderedPages.add(bitmap)
+        var outputPageNumber = 0
+        try {
+            documents.forEach { details ->
+                require(details.invoice != null) { "El C3 solo puede contener facturas." }
+                val source = create(context, details, company, client, fontColor, dateFormat)
+                ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                    PdfRenderer(descriptor).use { renderer ->
+                        for (pageIndex in 0 until renderer.pageCount) {
+                            renderer.openPage(pageIndex).use { sourcePage ->
+                                val bitmap = android.graphics.Bitmap.createBitmap(
+                                    PAGE_WIDTH * 2,
+                                    PAGE_HEIGHT * 2,
+                                    android.graphics.Bitmap.Config.ARGB_8888
+                                )
+                                try {
+                                    sourcePage.render(
+                                        bitmap,
+                                        null,
+                                        null,
+                                        PdfRenderer.Page.RENDER_MODE_FOR_PRINT
+                                    )
+                                    outputPageNumber++
+                                    val pageInfo = PdfDocument.PageInfo.Builder(
+                                        PAGE_WIDTH,
+                                        PAGE_HEIGHT,
+                                        outputPageNumber
+                                    ).create()
+                                    val outputPage = combined.startPage(pageInfo)
+                                    outputPage.canvas.drawBitmap(
+                                        bitmap,
+                                        null,
+                                        Rect(0, 0, PAGE_WIDTH, PAGE_HEIGHT),
+                                        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                                    )
+                                    combined.finishPage(outputPage)
+                                } finally {
+                                    bitmap.recycle()
+                                }
+                            }
                         }
                     }
-                    val info = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, index + 1).create()
-                    val page = combined.startPage(info)
-                    val canvas = page.canvas
-                    val availableHeight = PAGE_HEIGHT.toFloat() - 28f
-                    val slotHeight = availableHeight / renderedPages.size.coerceAtLeast(1)
-                    renderedPages.forEachIndexed { partIndex, bitmap ->
-                        val destination = Rect(0, (14f + slotHeight * partIndex).toInt(), PAGE_WIDTH, (14f + slotHeight * (partIndex + 1)).toInt())
-                        canvas.drawBitmap(bitmap, null, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                    }
-                    combined.finishPage(page)
-                } finally {
-                    renderedPages.forEach { it.recycle() }
                 }
             }
-            descriptor.close()
+            FileOutputStream(output).use { combined.writeTo(it) }
+            return output
+        } catch (error: Exception) {
+            output.delete()
+            throw error
+        } finally {
+            combined.close()
         }
-        FileOutputStream(output).use { combined.writeTo(it) }
-        combined.close()
-        return output
     }
 
     private fun formatDate(value: String, pattern: String): String {
