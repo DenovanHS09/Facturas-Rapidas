@@ -132,6 +132,17 @@ namespace FacturasRapidas.Windows
                 c.BackColor = Surface; c.ForeColor = Ink;
                 ((ComboBox)c).FlatStyle = FlatStyle.Flat;
             }
+            else if (c is RadioButton && ((RadioButton)c).Appearance == Appearance.Button)
+            {
+                var option = (RadioButton)c;
+                option.FlatStyle = FlatStyle.Flat;
+                option.FlatAppearance.BorderSize = option.Checked ? 2 : 1;
+                option.FlatAppearance.BorderColor = option.Checked ? Accent : Border;
+                option.BackColor = option.Checked ? AccentSoft : SurfaceAlt;
+                option.ForeColor = Ink;
+                option.Font = new Font("Segoe UI", 9F, option.Checked ? FontStyle.Bold : FontStyle.Regular);
+                ApplyRounded(option, 14);
+            }
             else if (c is CheckBox || c is RadioButton)
             {
                 c.ForeColor = Ink; c.BackColor = Color.Transparent;
@@ -211,7 +222,7 @@ namespace FacturasRapidas.Windows
 
         private static bool IsMutedLabel(Label label)
         {
-            return label.Font != null && label.Font.Size < 9F;
+            return label.Font != null && label.Font.Size < 10F;
         }
 
         private static void StyleGrid(DataGridView g)
