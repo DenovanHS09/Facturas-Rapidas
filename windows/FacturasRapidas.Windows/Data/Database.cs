@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS clients (
  registrationNumber TEXT NOT NULL DEFAULT '', bankAccount TEXT NOT NULL DEFAULT '', paymentMethod TEXT NOT NULL DEFAULT 'TRANSFERENCIA',
  operation TEXT NOT NULL DEFAULT 'MAYORISTA', contract TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS products (
- id TEXT NOT NULL PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL, unitPrice TEXT NOT NULL, surchargePercent TEXT NOT NULL DEFAULT '-1');
+ id TEXT NOT NULL PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL, unitPrice TEXT NOT NULL, surchargePercent TEXT NOT NULL DEFAULT '0');
 CREATE TABLE IF NOT EXISTS invoices (
  id TEXT NOT NULL PRIMARY KEY, number TEXT NOT NULL, clientId TEXT, issueDate TEXT NOT NULL, status TEXT NOT NULL, subtotal TEXT NOT NULL,
  total TEXT NOT NULL, notes TEXT NOT NULL, dueDate TEXT NOT NULL DEFAULT '', paymentTerms TEXT NOT NULL DEFAULT '',
@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS c3_batches (
 CREATE UNIQUE INDEX IF NOT EXISTS index_c3_batches_number ON c3_batches(number);
 CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT);
 INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42,'ae518b76f7f6b586c3c3b733135521be');
+UPDATE products SET surchargePercent='0' WHERE surchargePercent='-1' OR surchargePercent IS NULL OR TRIM(surchargePercent)='';
 PRAGMA user_version=7;";
                 command.ExecuteNonQuery();
             }
