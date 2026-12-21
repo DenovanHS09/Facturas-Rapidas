@@ -144,7 +144,7 @@ object PdfExporter {
         val notes = invoice?.notes ?: offer?.notes.orEmpty()
         if (notes.isNotBlank()) {
             text("Comentario / Observaciones:", LEFT, y, bold); y += 12f
-            notes.replace("\\r", "").split('\\n').forEach { paragraph ->
+            notes.replace("\r", "").split('\n').forEach { paragraph ->
                 val parts = wrapPdfText(paragraph, 520f) { candidate -> small.measureText(candidate) }
                 parts.forEach { part ->
                     if (y > 755f) nextPage()
