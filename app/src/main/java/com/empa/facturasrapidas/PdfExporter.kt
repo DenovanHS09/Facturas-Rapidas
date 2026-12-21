@@ -104,6 +104,15 @@ object PdfExporter {
         }
         fun finishPage() { page?.let { document.finishPage(it) }; page = null; canvas = null }
         fun nextPage() { finishPage(); startPage() }
+        fun nextTextPage(section: String) {
+            finishPage()
+            pageNumber++
+            page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create())
+            canvas = page!!.canvas
+            y = 38f
+            text("$number (continuación) — $section", LEFT, y, bold)
+            y += 24f
+        }
 
         startPage()
         details.lines.forEach { item ->
@@ -136,6 +145,7 @@ object PdfExporter {
         text("Subtotal", 390f, y, normal); text(money(subtotal), 500f, y, normal); y += 14f
         text("Rec./Desc.", 390f, y, normal); text(money(surcharge), 500f, y, normal); y += 17f
         text("Total Factura CUP", 390f, y, bold); text(money(total), 500f, y, bold); y += 22f
+        if (y + 85f > 700f) nextTextPage("Totales")
         val words = SpanishAmountWords.cup(total)
         y += wrappedText("Total en CUP: $words", LEFT, y, 520f, bold) * 13f + 9f
         val bank = listOf(company?.bankPayee, company?.bankAccount?.let { "Cuenta: $it" }, company?.bankBranch?.let { "Sucursal: $it" })
@@ -147,13 +157,13 @@ object PdfExporter {
             notes.replace("\r", "").split('\n').forEach { paragraph ->
                 val parts = wrapPdfText(paragraph, 520f) { candidate -> small.measureText(candidate) }
                 parts.forEach { part ->
-                    if (y > 755f) nextPage()
+                    if (y + 11f > 700f) nextTextPage("Observaciones")
                     text(part, LEFT, y, small); y += 11f
                 }
             }
             y += 8f
         }
-        if (y > 710f) nextPage()
+        if (y + 125f > 700f) nextTextPage("Firmas")
         text("Realizada por: ${company?.preparedBy.orEmpty()}", LEFT, y, bold)
         text("Transportado por:", 225f, y, bold)
         text("Contabilizada por:", 410f, y, bold); y += 13f

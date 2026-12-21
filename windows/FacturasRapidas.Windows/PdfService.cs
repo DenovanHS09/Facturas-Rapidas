@@ -92,7 +92,7 @@ namespace FacturasRapidas.Windows
                     Draw(gfx,(baseAmount+sur).ToString("0.00"),505,y,small,brush,55);
                     y+=rowHeight+3;
                 }
-                if(y>680){page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=40;}
+                if(y+125>690){page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=40;Draw(gfx,type+" "+Value(h,"number")+" (continuación) — Totales",35,y,bold,brush,520);y+=22;}
                 subtotal=ResolveStoredAmount(Value(h,"subtotal"),subtotal);
                 surcharge=ResolveStoredAmount(Value(h,"surchargeTotal"),surcharge);
                 var total=ResolveStoredAmount(Value(h,"total"),subtotal+surcharge);
@@ -112,16 +112,17 @@ namespace FacturasRapidas.Windows
                 var notes=Value(h,"notes");
                 if(!String.IsNullOrWhiteSpace(notes))
                 {
+                    if(y+25>690){page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=40;Draw(gfx,type+" "+Value(h,"number")+" (continuación) — Observaciones",35,y,bold,brush,520);y+=22;}
                     Draw(gfx,"Comentario / Observaciones:",35,y,bold,brush,520);y+=13;
                     foreach(var paragraph in notes.Replace("\r","").Split('\n'))
                         foreach(var part in WrapText(gfx,paragraph,small,520))
                         {
-                            if(y>760){page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=38;Draw(gfx,type+" "+Value(h,"number")+" (continuación)",35,y,bold,brush,520);y+=22;}
+                            if(y+11>690){page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=40;Draw(gfx,type+" "+Value(h,"number")+" (continuación) — Observaciones",35,y,bold,brush,520);y+=22;}
                             Draw(gfx,part,35,y,small,brush,520);y+=11;
                         }
                     y+=8;
                 }
-                if(y>700){page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=45;}
+                if(y+125>690){page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=40;Draw(gfx,type+" "+Value(h,"number")+" (continuación) — Firmas",35,y,bold,brush,520);y+=22;}
                 Draw(gfx,"Realizada por: "+Value(profile,"preparedBy"),35,y,bold,brush,175);
                 Draw(gfx,"Transportado por:",225,y,bold,brush,170);
                 Draw(gfx,"Contabilizada por:",410,y,bold,brush,150);y+=14;
