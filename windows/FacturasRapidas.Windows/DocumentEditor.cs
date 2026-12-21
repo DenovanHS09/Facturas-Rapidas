@@ -31,7 +31,7 @@ namespace FacturasRapidas.Windows
         public DocumentEditor(Database db, bool offer, string documentId, string c3Id, bool roundPrices)
         {
             _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;
-            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; Width=1050; Height=720; MinimumSize=new Size(900,620); Font=new Font("Segoe UI",9);
+            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; Width=1050; Height=720; MinimumSize=new Size(560,420); Font=new Font("Segoe UI",9);
             Build();
             LoadData();
         }
@@ -39,20 +39,21 @@ namespace FacturasRapidas.Windows
         private void Build()
         {
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=4,RowCount=5};
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,42)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,74));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,76)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,76)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,42)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,132));
             AddField(root,"Cliente",_client,0,0); AddField(root,"Número",_number,2,0); AddField(root,"Fecha",_date,0,1); AddField(root,_offer?"Válida hasta":"Vence",_due,2,1);
             _client.DropDownStyle=ComboBoxStyle.DropDownList;
             _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código"); _lines.Columns.Add("unit","UM"); _lines.Columns.Add("lineTotal","Importe"); _lines.Columns["lineTotal"].ReadOnly=true;
-            var productCol=new DataGridViewComboBoxColumn{HeaderText="Producto",Name="product",DisplayStyle=DataGridViewComboBoxDisplayStyle.ComboBox};
-            var products=_db.Query("SELECT id,code,name FROM products ORDER BY name");
-            productCol.Items.Add(""); foreach(DataRow p in products.Rows) productCol.Items.Add(Convert.ToString(p["id"])+" · "+Convert.ToString(p["code"])+" · "+Convert.ToString(p["name"]));
+            var productCol=new DataGridViewComboBoxColumn{HeaderText="Producto",Name="product",DisplayStyle=DataGridViewComboBoxDisplayStyle.ComboBox,FlatStyle=FlatStyle.Flat,Width=260};
+            var products=_db.Query("SELECT id,code,name,(code || ' · ' || name) AS displayName FROM products ORDER BY name");
+            productCol.DataSource=products; productCol.ValueMember="id"; productCol.DisplayMember="displayName";
             _lines.Columns.Insert(0,productCol);
+            _lines.Columns["description"].FillWeight=150; _lines.Columns["quantity"].FillWeight=55; _lines.Columns["unitPrice"].FillWeight=65; _lines.Columns["surcharge"].FillWeight=55; _lines.Columns["code"].FillWeight=65; _lines.Columns["unit"].FillWeight=35; _lines.Columns["lineTotal"].FillWeight=70;
             _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
             root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
             var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2}; bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,70)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,30));
-            _notes.Multiline=true; _terms.Text=""; bottom.Controls.Add(_notes,0,0); bottom.SetRowSpan(_notes,2);
-            var extra=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown};
+            _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.MinimumSize=new Size(180,86); _notes.Font=new Font("Segoe UI",9F); bottom.Controls.Add(_notes,0,0); bottom.SetRowSpan(_notes,2); _terms.Text="";
+            var extra=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true};
             extra.Controls.Add(_terms); extra.Controls.Add(_payment); extra.Controls.Add(_operation); extra.Controls.Add(_contract); _totals.AutoSize=true; extra.Controls.Add(_totals); bottom.Controls.Add(extra,1,0); bottom.SetRowSpan(extra,2);
             root.Controls.Add(bottom,0,4); root.SetColumnSpan(bottom,4);
             var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=42,FlowDirection=FlowDirection.RightToLeft};
@@ -66,8 +67,7 @@ namespace FacturasRapidas.Windows
         {
             if(e.RowIndex>=0 && e.ColumnIndex>=0 && _lines.Columns[e.ColumnIndex].Name=="product")
             {
-                var selected=Convert.ToString(_lines.Rows[e.RowIndex].Cells["product"].Value);
-                var productId=selected.Split(new[]{" · "},StringSplitOptions.None)[0];
+                var productId=Convert.ToString(_lines.Rows[e.RowIndex].Cells["product"].Value);
                 var product=_db.Query("SELECT * FROM products WHERE id=@id",Database.P("@id",productId));
                 if(product.Rows.Count>0)
                 {
@@ -99,13 +99,8 @@ namespace FacturasRapidas.Windows
             var lines=_db.Query("SELECT * FROM document_lines WHERE documentId=@id AND documentType=@type ORDER BY rowid",Database.P("@id",_documentId),Database.P("@type",_offer?"OFERTA":"FACTURA"));
             foreach(DataRow line in lines.Rows)
             {
-                var productDisplay="";
-                if(line["productId"]!=DBNull.Value)
-                {
-                    var product=_db.Query("SELECT id,code,name FROM products WHERE id=@id",Database.P("@id",Convert.ToString(line["productId"])));
-                    if(product.Rows.Count>0)productDisplay=Convert.ToString(product.Rows[0]["id"])+" · "+Convert.ToString(product.Rows[0]["code"])+" · "+Convert.ToString(product.Rows[0]["name"]);
-                }
-                _lines.Rows.Add(productDisplay,Convert.ToString(line["description"]),Convert.ToString(line["quantity"]),Convert.ToString(line["unitPrice"]),Convert.ToString(line["surchargePercent"]),Convert.ToString(line["productCode"]),Convert.ToString(line["unit"]),Convert.ToString(line["lineTotal"]));
+                var productId=line["productId"]==DBNull.Value?null:Convert.ToString(line["productId"]);
+                _lines.Rows.Add(productId,Convert.ToString(line["description"]),Convert.ToString(line["quantity"]),Convert.ToString(line["unitPrice"]),Convert.ToString(line["surchargePercent"]),Convert.ToString(line["productCode"]),Convert.ToString(line["unit"]),Convert.ToString(line["lineTotal"]));
             }
             Recalculate();
         }
@@ -156,7 +151,7 @@ namespace FacturasRapidas.Windows
                     var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),"Cantidad");var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),"Precio");var s=String.IsNullOrWhiteSpace(Convert.ToString(row.Cells["surcharge"].Value))?0m:BillingRules.Parse(Convert.ToString(row.Cells["surcharge"].Value),"Recargo");
                     var amount=BillingRules.Calculate(q,p,s,_roundPrices);subtotal+=amount.Subtotal;surTotal+=amount.Surcharge;
                     var selected=Convert.ToString(row.Cells["product"].Value);
-                    var productId=String.IsNullOrWhiteSpace(selected)?null:selected.Split(new[]{" · "},StringSplitOptions.None)[0];
+                    var productId=String.IsNullOrWhiteSpace(selected)?null:selected;
                     normalized.Add(new object[]{Guid.NewGuid().ToString(),id,type,productId,description.Trim(),BillingRules.Store(q),BillingRules.Store(p),BillingRules.Store(amount.Subtotal),Convert.ToString(row.Cells["code"].Value)??"",Convert.ToString(row.Cells["unit"].Value)??"",BillingRules.Store(s),BillingRules.Store(amount.Surcharge)});
                 }
                 using(var unique=new SQLiteCommand("SELECT (SELECT COUNT(*) FROM invoices WHERE number=@number AND id<>@id)+(SELECT COUNT(*) FROM offers WHERE number=@number AND id<>@id)",connection,transaction))
