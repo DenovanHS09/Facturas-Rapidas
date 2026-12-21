@@ -23,7 +23,7 @@ namespace FacturasRapidas.Windows
         private readonly System.Collections.Generic.List<Button> _navigationButtons=new System.Collections.Generic.List<Button>();
         public MainForm()
         {
-            Text="Facturas Rápidas"; StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(420,300); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
+            Text="Facturas Rápidas"; StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(340,250); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
             Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
             var nav=new Panel{Dock=DockStyle.Left,Width=184,MinimumSize=new Size(112,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(8,12,8,8)};
             var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
@@ -83,7 +83,7 @@ namespace FacturasRapidas.Windows
         }
         private void ShowProducts()
         {
-            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,code,name,unit,unitPrice,surchargePercent FROM products ORDER BY name");g.Columns["id"].Visible=false;string[] h={"Código","Descripción","UM","Precio","Recargo %"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,code,name,unit,unitPrice,CASE WHEN surchargePercent IN ('-1','0') THEN '' ELSE surchargePercent END AS surchargePercent FROM products ORDER BY name");g.Columns["id"].Visible=false;string[] h={"Código","Descripción","UM","Precio","Recargo %"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
             Toolbar(g,Button("＋ Nuevo",true,delegate{EditProduct(null);reload();}),Button("Editar",false,delegate{var id=Selected(g);if(id!=null){EditProduct(id);reload();}}),Button("Eliminar",false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show("¿Eliminar el producto?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM products WHERE id=@id",Database.P("@id",id));reload();}}),Button("Actualizar",false,reload));reload();
         }
         private void EditProduct(string id)
@@ -176,25 +176,43 @@ namespace FacturasRapidas.Windows
         {
             var old=_db.Query("SELECT * FROM company_profile WHERE id=1");
             var keys=new[]{"legalName","address","ministry","organism","companyCode","unitName","nit","phone","email","bankPayee","bankAccount","bankBranch","preparedBy","preparedByRole","footer","logoUri","signatureUri","stampUri"};
-            var labels=new[]{"Nombre legal","Dirección","Ministerio","Organismo","Código empresa","Unidad","NIT","Teléfono","Correo","Beneficiario bancario","Cuenta bancaria","Sucursal bancaria","Preparado por","Cargo","Pie de página","Ruta del logotipo","Ruta de la firma","Ruta del cuño"};
+            var labels=new[]{"Nombre legal","Dirección","Ministerio","Organismo","Código empresa","Unidad","NIT","Teléfono","Correo","Beneficiario bancario","Cuenta bancaria","Sucursal bancaria","Preparado por","Cargo","Pie de página","Logotipo","Firma","Cuño"};
             var values=old.Rows.Count==0?new string[keys.Length]:keys.Select(k=>Convert.ToString(old.Rows[0][k])).ToArray();
-            if(old.Rows.Count>0)
-                for(int i=15;i<18;i++)
-                    if(values[i].StartsWith("data:image/",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen incrustada]";
-                    else if(values[i].StartsWith("content://",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen vinculada en Android]";
-            using(var d=new TextRecordDialog("Perfil de empresa",labels,values))
+            for(int i=15;i<18;i++)if(values[i].StartsWith("data:image/",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen incrustada]";else if(values[i].StartsWith("content://",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen vinculada en Android]";
+            var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=_background,Padding=new Padding(4)};
+            var intro=new Label{Text="Perfil de empresa",Dock=DockStyle.Top,Height=30,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
+            var hint=new Label{Text="Datos fiscales, bancarios y elementos gráficos utilizados en facturas, ofertas y documentos PDF.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
+            var fields=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=4,Padding=new Padding(14),BackColor=_surface};
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));
+            var controls=new TextBox[keys.Length];
+            for(int i=0;i<keys.Length;i++)
             {
-                if(d.ShowDialog(this)!=DialogResult.OK)return;
-                var v=d.Values;
-                var logoUri=ResolveCompanyAsset(old,"logoUri",v[15]);
-                var signatureUri=ResolveCompanyAsset(old,"signatureUri",v[16]);
-                var stampUri=ResolveCompanyAsset(old,"stampUri",v[17]);
-                object logoBytes=old.Rows.Count==0?(object)DBNull.Value:old.Rows[0]["logoBytes"];
-                if(String.IsNullOrWhiteSpace(v[15]))logoBytes=DBNull.Value;
-                else if(File.Exists(v[15]))logoBytes=File.ReadAllBytes(v[15]);
-                _db.Execute("INSERT OR REPLACE INTO company_profile(id,legalName,address,ministry,organism,companyCode,unitName,nit,phone,email,bankPayee,bankAccount,bankBranch,preparedBy,preparedByRole,footer,logoUri,logoBytes,signatureUri,stampUri) VALUES(1,@0,@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@11,@12,@13,@14,@15,@bytes,@16,@17)",
-                    Database.P("@0",v[0]),Database.P("@1",v[1]),Database.P("@2",v[2]),Database.P("@3",v[3]),Database.P("@4",v[4]),Database.P("@5",v[5]),Database.P("@6",v[6]),Database.P("@7",v[7]),Database.P("@8",v[8]),Database.P("@9",v[9]),Database.P("@10",v[10]),Database.P("@11",v[11]),Database.P("@12",v[12]),Database.P("@13",v[13]),Database.P("@14",v[14]),Database.P("@15",logoUri),Database.P("@bytes",logoBytes),Database.P("@16",signatureUri),Database.P("@17",stampUri));
+                int row=i/2,col=(i%2)*2;
+                if(col==0)fields.RowStyles.Add(new RowStyle(SizeType.Absolute,54));
+                fields.Controls.Add(new Label{Text=labels[i],Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=_muted},col,row);
+                controls[i]=new TextBox{Dock=DockStyle.Fill,Text=values[i],Margin=new Padding(4,8,10,8)};
+                if(i>=15)
+                {
+                    var holder=new Panel{Dock=DockStyle.Fill,Margin=new Padding(4,5,8,5)};
+                    var browse=new Button{Text="Examinar…",Dock=DockStyle.Right,Width=88};
+                    var field=controls[i];browse.Click+=delegate{using(var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar "+labels[i].ToLowerInvariant()})if(picker.ShowDialog(this)==DialogResult.OK)field.Text=picker.FileName;};
+                    holder.Controls.Add(field);holder.Controls.Add(browse);fields.Controls.Add(holder,col+1,row);
+                }
+                else fields.Controls.Add(controls[i],col+1,row);
             }
+            var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4,8,4,4)};
+            var save=Button("Guardar cambios",true,delegate{
+                try{
+                    var v=controls.Select(x=>x.Text.Trim()).ToArray();
+                    var logoUri=ResolveCompanyAsset(old,"logoUri",v[15]);var signatureUri=ResolveCompanyAsset(old,"signatureUri",v[16]);var stampUri=ResolveCompanyAsset(old,"stampUri",v[17]);
+                    object logoBytes=old.Rows.Count==0?(object)DBNull.Value:old.Rows[0]["logoBytes"];
+                    if(String.IsNullOrWhiteSpace(v[15]))logoBytes=DBNull.Value;else if(File.Exists(v[15]))logoBytes=File.ReadAllBytes(v[15]);
+                    _db.Execute("INSERT OR REPLACE INTO company_profile(id,legalName,address,ministry,organism,companyCode,unitName,nit,phone,email,bankPayee,bankAccount,bankBranch,preparedBy,preparedByRole,footer,logoUri,logoBytes,signatureUri,stampUri) VALUES(1,@0,@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@11,@12,@13,@14,@15,@bytes,@16,@17)",
+                        Database.P("@0",v[0]),Database.P("@1",v[1]),Database.P("@2",v[2]),Database.P("@3",v[3]),Database.P("@4",v[4]),Database.P("@5",v[5]),Database.P("@6",v[6]),Database.P("@7",v[7]),Database.P("@8",v[8]),Database.P("@9",v[9]),Database.P("@10",v[10]),Database.P("@11",v[11]),Database.P("@12",v[12]),Database.P("@13",v[13]),Database.P("@14",v[14]),Database.P("@15",logoUri),Database.P("@bytes",logoBytes),Database.P("@16",signatureUri),Database.P("@17",stampUri));
+                    MessageBox.Show(this,"Perfil de empresa guardado.","Facturas Rápidas",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                }catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+            });
+            actions.Controls.Add(save);page.Controls.Add(fields);page.Controls.Add(actions);page.Controls.Add(hint);page.Controls.Add(intro);_content.Controls.Add(page);
         }
         private static string ResolveCompanyAsset(DataTable old,string column,string input)
         {
@@ -224,17 +242,45 @@ namespace FacturasRapidas.Windows
         }
         private void ShowSettings()
         {
-            using(var form=new SettingsForm(_db,_roundToTwoDecimals,_themeMode,GetSetting("pdf_font_color","negro"),GetSetting("pdf_date_format","dd/MM/yyyy")))
+            var previousMode=_themeMode;
+            var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=_background,Padding=new Padding(4)};
+            var heading=new Label{Text="Configuración",Dock=DockStyle.Top,Height=32,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
+            var description=new Label{Text="Personaliza la apariencia de escritorio y las opciones de generación de documentos.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
+            var card=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=2,Padding=new Padding(18),BackColor=_surface};
+            card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42));card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58));
+            var modes=new FlowLayoutPanel{Dock=DockStyle.Fill,Height=92,WrapContents=false};
+            var choices=new System.Collections.Generic.Dictionary<string,RadioButton>();
+            foreach(var item in new[]{new[]{"adaptivo","Adaptativo"},new[]{"claro","Claro"},new[]{"oscuro","Oscuro"}})
             {
-                if(form.ShowDialog(this)!=DialogResult.OK)return;
-                _roundToTwoDecimals=form.RoundPrices;_themeMode=form.ThemeMode;
-                SaveSetting("round_prices_to_two_decimals",_roundToTwoDecimals?"true":"false");
-                SaveSetting("theme_mode",_themeMode);
-                SaveSetting("pdf_font_color",form.FontColor);
-                SaveSetting("pdf_date_format",form.DateFormat);
-                ApplyPalette();
-                MessageBox.Show("Preferencias guardadas. El tema visual se ha actualizado en todas las ventanas.");
+                var radio=new RadioButton{Appearance=Appearance.Button,Text=item[1],TextAlign=ContentAlignment.MiddleCenter,Width=112,Height=58,Checked=_themeMode==item[0],Tag=item[0],FlatStyle=FlatStyle.Flat,Margin=new Padding(4)};
+                radio.CheckedChanged+=delegate{if(radio.Checked){_themeMode=Convert.ToString(radio.Tag);MaterialYouTheme.SetMode(_themeMode);ApplyPalette();page.BackColor=_background;card.BackColor=_surface;}};
+                choices[item[0]]=radio;modes.Controls.Add(radio);
             }
+            AddSettingRow(card,"Tema visual",modes,0);
+            var round=new CheckBox{Text="Redondear los precios de productos a dos decimales",Checked=_roundToTwoDecimals,AutoSize=true};
+            AddSettingRow(card,"Precisión de precios",round,1);
+            var fontColor=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};fontColor.Items.AddRange(new object[]{"negro","azul","gris"});fontColor.SelectedItem=GetSetting("pdf_font_color","negro");
+            AddSettingRow(card,"Color de texto PDF",fontColor,2);
+            var dateFormat=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};dateFormat.Items.AddRange(new object[]{"dd/MM/yyyy","yyyy-MM-dd","MM/dd/yyyy"});dateFormat.SelectedItem=GetSetting("pdf_date_format","dd/MM/yyyy");
+            AddSettingRow(card,"Formato de fecha PDF",dateFormat,3);
+            var layout=Button("Ubicación y tamaño de firma y cuño",false,delegate{using(var editor=new PdfLayoutEditorForm(_db))editor.ShowDialog(this);});
+            AddSettingRow(card,"Diseño de PDF",layout,4);
+            var helper=new Label{Text="El cambio de tema se previsualiza inmediatamente. Guarda para conservarlo; Cancelar restaura el tema anterior.",Dock=DockStyle.Top,Height=48,ForeColor=_muted};
+            var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4,8,4,4)};
+            actions.Controls.Add(Button("Guardar configuración",true,delegate{
+                _roundToTwoDecimals=round.Checked;SaveSetting("round_prices_to_two_decimals",_roundToTwoDecimals?"true":"false");
+                SaveSetting("theme_mode",_themeMode);SaveSetting("pdf_font_color",Convert.ToString(fontColor.SelectedItem));SaveSetting("pdf_date_format",Convert.ToString(dateFormat.SelectedItem));
+                MaterialYouTheme.SetMode(_themeMode);ApplyPalette();MessageBox.Show(this,"Configuración guardada.","Facturas Rápidas",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            }));
+            actions.Controls.Add(Button("Cancelar",false,delegate{_themeMode=previousMode;MaterialYouTheme.SetMode(previousMode);ApplyPalette();Navigate("Inicio");}));
+            page.Controls.Add(card);page.Controls.Add(actions);page.Controls.Add(helper);page.Controls.Add(description);page.Controls.Add(heading);_content.Controls.Add(page);
+        }
+
+        private static void AddSettingRow(TableLayoutPanel card,string label,Control control,int row)
+        {
+            card.RowStyles.Add(new RowStyle(SizeType.Absolute,82));
+            card.Controls.Add(new Label{Text=label,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(110,125,140)},0,row);
+            control.Dock=DockStyle.Fill;card.Controls.Add(control,1,row);
         }
         private void ExportC3(string id)
         {
