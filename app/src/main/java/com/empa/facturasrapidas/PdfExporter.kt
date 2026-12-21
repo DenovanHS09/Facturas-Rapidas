@@ -51,7 +51,12 @@ object PdfExporter {
         var y = 0f
 
         fun text(value: String, x: Float, baseline: Float, paint: Paint = normal) {
-            canvas?.drawText(value.take(100), x, baseline, paint)
+            canvas?.drawText(value, x, baseline, paint)
+        }
+        fun wrappedText(value: String, x: Float, baseline: Float, width: Float, paint: Paint = normal): Int {
+            val parts = wrapPdfText(value, width) { candidate -> paint.measureText(candidate) }
+            parts.forEachIndexed { index, part -> canvas?.drawText(part, x, baseline + index * 11f, paint) }
+            return parts.size
         }
         fun line(yLine: Float) { canvas?.drawLine(LEFT, yLine, RIGHT, yLine, normal) }
         fun startPage() {
@@ -71,9 +76,9 @@ object PdfExporter {
             }
             text("Organismo: ${company?.ministry?.ifBlank { "MINCIN" } ?: "MINCIN"}", LEFT, y, bold); y += 13f
             val companyLine = listOf(company?.companyCode, company?.legalName).filter { !it.isNullOrBlank() }.joinToString("  ")
-            if (companyLine.isNotBlank()) { text("Empresa: $companyLine", LEFT, y, bold); y += 13f }
-            if (!company?.unitName.isNullOrBlank()) { text(company!!.unitName, LEFT, y, bold); y += 12f }
-            if (!company?.address.isNullOrBlank()) { text("Dirección: ${company!!.address}", LEFT, y, small); y += 12f }
+            if (companyLine.isNotBlank()) y += wrappedText("Empresa: $companyLine", LEFT, y, 420f, bold) * 13f
+            if (!company?.unitName.isNullOrBlank()) y += wrappedText(company!!.unitName, LEFT, y, 420f, bold) * 12f
+            if (!company?.address.isNullOrBlank()) { y += wrappedText("Dirección: ${company!!.address}", LEFT, y, 420f, small) * 12f }
             y += 4f
             line(y); y += 23f
             text(if (isOffer) "OFERTA" else "FACTURA", 395f, y, title)
@@ -81,11 +86,11 @@ object PdfExporter {
             text("Fecha emisión: ${formatDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}", LEFT, y, bold)
             y += 30f
             text("NIT: ${company?.nit.orEmpty()}    Contrato: ${invoice?.contract ?: offer?.contract.orEmpty()}", LEFT, y, normal); y += 15f
-            text("Código cliente: —    Cliente: ${client?.name ?: "VENTA SIN CLIENTE"}", LEFT, y, bold); y += 13f
-            text("Dirección: ${client?.address.orEmpty()}", LEFT, y, small); y += 12f
-            text("NIT: ${client?.taxCode.orEmpty()}    Número Ins. RCC: ${client?.registrationNumber.orEmpty()}", LEFT, y, small); y += 12f
-            text("Cuenta bancaria: ${client?.bankAccount.orEmpty()}", LEFT, y, small); y += 12f
-            text("Forma de Pago: ${invoice?.paymentMethod?.ifBlank { client?.paymentMethod.orEmpty() } ?: client?.paymentMethod.orEmpty()}    Operación: ${invoice?.operation?.ifBlank { client?.operation.orEmpty() } ?: client?.operation.orEmpty()}", LEFT, y, normal); y += 15f
+            y += wrappedText("Código cliente: —    Cliente: ${client?.name ?: "VENTA SIN CLIENTE"}", LEFT, y, 520f, bold) * 13f
+            if (!client?.address.isNullOrBlank()) y += wrappedText("Dirección: ${client?.address.orEmpty()}", LEFT, y, 520f, small) * 12f
+            y += wrappedText("NIT: ${client?.taxCode.orEmpty()}    Número Ins. RCC: ${client?.registrationNumber.orEmpty()}", LEFT, y, 520f, small) * 12f
+            if (!client?.bankAccount.isNullOrBlank()) y += wrappedText("Cuenta bancaria: ${client?.bankAccount.orEmpty()}", LEFT, y, 520f, small) * 12f
+            y += wrappedText("Forma de Pago: ${invoice?.paymentMethod?.ifBlank { client?.paymentMethod.orEmpty() } ?: client?.paymentMethod.orEmpty()}    Operación: ${invoice?.operation?.ifBlank { client?.operation.orEmpty() } ?: client?.operation.orEmpty()}", LEFT, y, 520f, normal) * 15f
             line(y); y += 16f
             text("Código", LEFT, y, small)
             text("Descripción", 88f, y, small)
@@ -99,21 +104,21 @@ object PdfExporter {
         }
         fun finishPage() { page?.let { document.finishPage(it) }; page = null; canvas = null }
         fun nextPage() { finishPage(); startPage() }
+        fun nextTextPage(section: String) {
+            finishPage()
+            pageNumber++
+            page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create())
+            canvas = page!!.canvas
+            y = 38f
+            text("$number (continuación) — $section", LEFT, y, bold)
+            y += 24f
+        }
 
         startPage()
         details.lines.forEach { item ->
-            val descriptionWords = item.description.split(Regex("\\s+"))
-            val wrapped = mutableListOf<String>()
-            var current = ""
-            descriptionWords.forEach { word ->
-                val candidate = if (current.isEmpty()) word else "$current $word"
-                if (normal.measureText(candidate) > 175f && current.isNotEmpty()) { wrapped.add(current); current = word }
-                else current = candidate
-            }
-            if (current.isNotEmpty()) wrapped.add(current)
-            val rowHeight = maxOf(15f, wrapped.size * 11f)
-            if (y + rowHeight > 690f) nextPage()
+            val wrapped = wrapPdfText(item.description, 175f) { candidate -> small.measureText(candidate) }
             wrapped.forEachIndexed { index, part ->
+                if (y + 11f > 690f) nextPage()
                 text(if (index == 0) item.productCode else "", LEFT, y, small)
                 text(part, 88f, y, small)
                 if (index == 0) {
@@ -131,32 +136,38 @@ object PdfExporter {
             }
             y += 4f
         }
-        if (y > 675f) nextPage()
+        if (y + 100f > 700f) nextTextPage("Totales")
         y += 8f; line(y); y += 17f
-        val subtotal = invoice?.subtotal ?: offer?.subtotal ?: details.lines.sumOf { it.lineTotal.toBigDecimal() }.toString()
-        val surcharge = invoice?.surchargeTotal ?: offer?.surchargeTotal ?: details.lines.sumOf { it.surchargeAmount.toBigDecimal() }.toString()
-        val total = invoice?.total ?: offer?.total.orEmpty()
+        val calculatedSubtotal = details.lines.sumOf { it.lineTotal.toBigDecimal() }
+        val calculatedSurcharge = details.lines.sumOf { it.surchargeAmount.toBigDecimal() }
+        val subtotalAmount = resolvePdfAmount(invoice?.subtotal ?: offer?.subtotal, calculatedSubtotal)
+        val surchargeAmount = resolvePdfAmount(invoice?.surchargeTotal ?: offer?.surchargeTotal, calculatedSurcharge)
+        val totalAmount = resolvePdfAmount(invoice?.total ?: offer?.total, subtotalAmount.add(surchargeAmount))
+        val subtotal = subtotalAmount.toPlainString()
+        val surcharge = surchargeAmount.toPlainString()
+        val total = totalAmount.toPlainString()
         text("Subtotal productos", 390f, y, normal); text(money(subtotal), 500f, y, normal); y += 14f
         text("Subtotal", 390f, y, normal); text(money(subtotal), 500f, y, normal); y += 14f
         text("Rec./Desc.", 390f, y, normal); text(money(surcharge), 500f, y, normal); y += 17f
         text("Total Factura CUP", 390f, y, bold); text(money(total), 500f, y, bold); y += 22f
         val words = SpanishAmountWords.cup(total)
-        text("Total en CUP: $words", LEFT, y, bold); y += 22f
+        y += wrappedText("Total en CUP: $words", LEFT, y, 520f, bold) * 13f + 9f
         val bank = listOf(company?.bankPayee, company?.bankAccount?.let { "Cuenta: $it" }, company?.bankBranch?.let { "Sucursal: $it" })
             .filter { !it.isNullOrBlank() }.joinToString("  ")
-        if (bank.isNotBlank()) { text("Páguese CUP a $bank", LEFT, y, small); y += 22f }
+        if (bank.isNotBlank()) { y += wrappedText("Páguese CUP a $bank", LEFT, y, 520f, small) * 12f + 8f }
         val notes = invoice?.notes ?: offer?.notes.orEmpty()
         if (notes.isNotBlank()) {
             text("Comentario / Observaciones:", LEFT, y, bold); y += 12f
-            notes.split(Regex("(?<=\\n)")).forEach { paragraph ->
-                paragraph.chunked(90).forEach { part ->
-                    if (y > 760f) nextPage()
+            notes.replace("\r", "").split('\n').forEach { paragraph ->
+                val parts = wrapPdfText(paragraph, 520f) { candidate -> small.measureText(candidate) }
+                parts.forEach { part ->
+                    if (y + 11f > 700f) nextTextPage("Observaciones")
                     text(part, LEFT, y, small); y += 11f
                 }
             }
             y += 8f
         }
-        if (y > 710f) nextPage()
+        if (y + 125f > 700f) nextTextPage("Firmas")
         text("Realizada por: ${company?.preparedBy.orEmpty()}", LEFT, y, bold)
         text("Transportado por:", 225f, y, bold)
         text("Contabilizada por:", 410f, y, bold); y += 13f
@@ -198,7 +209,7 @@ object PdfExporter {
         }
         drawProfileImage(company?.signatureUri, bounds("signature", 45, 735, 110, 45))
         drawProfileImage(company?.stampUri, bounds("stamp", 170, 720, 75, 75))
-        company?.footer?.takeIf { it.isNotBlank() }?.let { text(it, LEFT, 820f, small) }
+        company?.footer?.takeIf { it.isNotBlank() }?.let { wrappedText(it, LEFT, 820f, 520f, small) }
         finishPage()
         FileOutputStream(file).use { document.writeTo(it) }
         document.close()
@@ -218,39 +229,57 @@ object PdfExporter {
         val output = File(context.cacheDir, "documentos").apply { mkdirs() }
             .let { File(it, "${batchNumber.replace(Regex("[^A-Za-z0-9_-]"), "_")}.pdf") }
         val combined = PdfDocument()
-        documents.forEachIndexed { index, details ->
-            require(details.invoice != null) { "El C3 solo puede contener facturas." }
-            val source = create(context, details, company, client, fontColor, dateFormat)
-            val descriptor = ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
-            PdfRenderer(descriptor).use { renderer ->
-                val renderedPages = mutableListOf<android.graphics.Bitmap>()
-                try {
-                    for (pageIndex in 0 until renderer.pageCount) {
-                        renderer.openPage(pageIndex).use { page ->
-                            val bitmap = android.graphics.Bitmap.createBitmap(PAGE_WIDTH * 2, PAGE_HEIGHT * 2, android.graphics.Bitmap.Config.ARGB_8888)
-                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
-                            renderedPages.add(bitmap)
+        var outputPageNumber = 0
+        try {
+            documents.forEach { details ->
+                require(details.invoice != null) { "El C3 solo puede contener facturas." }
+                val source = create(context, details, company, client, fontColor, dateFormat)
+                ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                    PdfRenderer(descriptor).use { renderer ->
+                        for (pageIndex in 0 until renderer.pageCount) {
+                            renderer.openPage(pageIndex).use { sourcePage ->
+                                val bitmap = android.graphics.Bitmap.createBitmap(
+                                    PAGE_WIDTH * 2,
+                                    PAGE_HEIGHT * 2,
+                                    android.graphics.Bitmap.Config.ARGB_8888
+                                )
+                                try {
+                                    sourcePage.render(
+                                        bitmap,
+                                        null,
+                                        null,
+                                        PdfRenderer.Page.RENDER_MODE_FOR_PRINT
+                                    )
+                                    outputPageNumber++
+                                    val pageInfo = PdfDocument.PageInfo.Builder(
+                                        PAGE_WIDTH,
+                                        PAGE_HEIGHT,
+                                        outputPageNumber
+                                    ).create()
+                                    val outputPage = combined.startPage(pageInfo)
+                                    outputPage.canvas.drawBitmap(
+                                        bitmap,
+                                        null,
+                                        Rect(0, 0, PAGE_WIDTH, PAGE_HEIGHT),
+                                        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                                    )
+                                    combined.finishPage(outputPage)
+                                } finally {
+                                    bitmap.recycle()
+                                }
+                            }
                         }
                     }
-                    val info = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, index + 1).create()
-                    val page = combined.startPage(info)
-                    val canvas = page.canvas
-                    val availableHeight = PAGE_HEIGHT.toFloat() - 28f
-                    val slotHeight = availableHeight / renderedPages.size.coerceAtLeast(1)
-                    renderedPages.forEachIndexed { partIndex, bitmap ->
-                        val destination = Rect(0, (14f + slotHeight * partIndex).toInt(), PAGE_WIDTH, (14f + slotHeight * (partIndex + 1)).toInt())
-                        canvas.drawBitmap(bitmap, null, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                    }
-                    combined.finishPage(page)
-                } finally {
-                    renderedPages.forEach { it.recycle() }
                 }
             }
-            descriptor.close()
+            FileOutputStream(output).use { combined.writeTo(it) }
+            return output
+        } catch (error: Exception) {
+            output.delete()
+            throw error
+        } finally {
+            combined.close()
         }
-        FileOutputStream(output).use { combined.writeTo(it) }
-        combined.close()
-        return output
     }
 
     private fun formatDate(value: String, pattern: String): String {
@@ -259,6 +288,9 @@ object PdfExporter {
             java.text.SimpleDateFormat(pattern, Locale("es")).format(parsed)
         }.getOrDefault(value)
     }
+
+    internal fun resolvePdfAmount(storedValue: String?, calculated: BigDecimal): BigDecimal =
+        storedValue?.toBigDecimalOrNull() ?: calculated
 
     private fun money(value: String): String = runCatching {
         val amount = BigDecimal(value)
@@ -296,6 +328,34 @@ object PdfExporter {
             }
         }, PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300)).setMinMargins(PrintAttributes.Margins.NO_MARGINS).build())
     }
+}
+
+internal fun wrapPdfText(value: String, maxWidth: Float, measureText: (String) -> Float): List<String> {
+    if (maxWidth <= 0f) return listOf(value)
+    val result = mutableListOf<String>()
+    value.replace("\r", "").split('\n').forEach { paragraph ->
+        if (paragraph.isEmpty()) result.add("")
+        else {
+            var line = ""
+            paragraph.split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
+                val candidate = if (line.isEmpty()) word else "$line $word"
+                if (measureText(candidate) <= maxWidth) line = candidate
+                else {
+                    if (line.isNotEmpty()) { result.add(line); line = "" }
+                    var remaining = word
+                    while (remaining.isNotEmpty() && measureText(remaining) > maxWidth) {
+                        var cut = 1
+                        while (cut < remaining.length && measureText(remaining.substring(0, cut + 1)) <= maxWidth) cut++
+                        result.add(remaining.substring(0, cut))
+                        remaining = remaining.substring(cut)
+                    }
+                    line = remaining
+                }
+            }
+            if (line.isNotEmpty()) result.add(line)
+        }
+    }
+    return result.ifEmpty { listOf("") }
 }
 
 private object SpanishAmountWords {

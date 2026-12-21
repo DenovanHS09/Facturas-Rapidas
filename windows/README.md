@@ -11,6 +11,12 @@ La edición de escritorio mantiene WinForms sobre .NET Framework 4.8 y x86 para 
 - La importación de C3 desde libros XLSX de Versat está disponible tanto en Inicio como en el módulo C3. Cada hoja con datos de producto genera una factura independiente, conserva fecha, producto, código, unidad, cantidad, precio, bodega, comentario y recargo; intenta asociar el cliente y producto con los registros locales y evita duplicar referencias C3 ya importadas.
 - Los registros sin cliente coincidente se informan por separado para que puedan corregirse en Clientes antes de repetir la importación. Los documentos importados quedan como borradores editables.
 
+## Consistencia de documentos PDF
+
+- Los importes del resumen PDF de Windows se toman del encabezado persistido de la factura u oferta, igual que en Android; solo se recalculan desde las líneas cuando el encabezado no contiene un importe válido.
+- Esto evita que diferencias de redondeo o precisión entre las líneas y los importes guardados alteren el subtotal, recargo o total impreso.
+- Las pruebas automáticas verifican la prioridad de los importes guardados y el cálculo alternativo cuando faltan.
+
 ## Comportamiento de ventanas
 
 - La ventana principal y los editores admiten minimizar, maximizar y redimensionar.
