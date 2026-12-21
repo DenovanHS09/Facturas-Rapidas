@@ -13,6 +13,7 @@ namespace FacturasRapidas.Windows
         private static readonly HashSet<Form> Attached = new HashSet<Form>();
         private static readonly HashSet<Control> Rounded = new HashSet<Control>();
         private static readonly HashSet<Control> Hooked = new HashSet<Control>();
+        private static readonly HashSet<DataGridView> StyledGrids = new HashSet<DataGridView>();
         private static string _mode = "adaptivo";
         private static bool _dark;
 
@@ -65,6 +66,7 @@ namespace FacturasRapidas.Windows
             foreach (Control child in control.Controls) DetachTree(child);
             Hooked.Remove(control);
             Rounded.Remove(control);
+            if (control is DataGridView) StyledGrids.Remove((DataGridView)control);
         }
 
 
@@ -225,8 +227,30 @@ namespace FacturasRapidas.Windows
             return label.Font != null && label.Font.Size < 10F;
         }
 
+        private static void TuneGridColumns(DataGridView grid)
+        {
+            foreach (DataGridViewColumn column in grid.Columns)
+            {
+                var heading = (column.HeaderText ?? "").ToLowerInvariant();
+                if (heading.Contains("cliente") || heading.Contains("descrip") || heading.Contains("nombre") || heading.Contains("producto"))
+                { column.FillWeight = 155; column.MinimumWidth = 125; }
+                else if (heading.Contains("fecha") || heading.Contains("vence"))
+                { column.FillWeight = 78; column.MinimumWidth = 82; }
+                else if (heading.Contains("total") || heading.Contains("importe") || heading.Contains("precio") || heading.Contains("recargo"))
+                { column.FillWeight = 82; column.MinimumWidth = 76; }
+                else if (heading.Contains("estado") || heading.Contains("unidad") || heading == "um")
+                { column.FillWeight = 72; column.MinimumWidth = 68; }
+                else if (heading.Contains("número") || heading.Contains("numero") || heading.Contains("código") || heading.Contains("codigo"))
+                { column.FillWeight = 92; column.MinimumWidth = 82; }
+                else
+                { column.FillWeight = 100; column.MinimumWidth = 76; }
+            }
+        }
+
         private static void StyleGrid(DataGridView g)
         {
+            if (StyledGrids.Add(g)) g.DataBindingComplete += delegate { TuneGridColumns(g); };
+            TuneGridColumns(g);
             g.BackgroundColor = Surface;
             g.GridColor = Border;
             g.ForeColor = Ink;
