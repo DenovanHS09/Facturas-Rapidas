@@ -136,7 +136,7 @@ object PdfExporter {
             }
             y += 4f
         }
-        if (y > 675f) nextPage()
+        if (y + 100f > 700f) nextTextPage("Totales")
         y += 8f; line(y); y += 17f
         val subtotal = invoice?.subtotal ?: offer?.subtotal ?: details.lines.sumOf { it.lineTotal.toBigDecimal() }.toString()
         val surcharge = invoice?.surchargeTotal ?: offer?.surchargeTotal ?: details.lines.sumOf { it.surchargeAmount.toBigDecimal() }.toString()
@@ -145,7 +145,6 @@ object PdfExporter {
         text("Subtotal", 390f, y, normal); text(money(subtotal), 500f, y, normal); y += 14f
         text("Rec./Desc.", 390f, y, normal); text(money(surcharge), 500f, y, normal); y += 17f
         text("Total Factura CUP", 390f, y, bold); text(money(total), 500f, y, bold); y += 22f
-        if (y + 85f > 700f) nextTextPage("Totales")
         val words = SpanishAmountWords.cup(total)
         y += wrappedText("Total en CUP: $words", LEFT, y, 520f, bold) * 13f + 9f
         val bank = listOf(company?.bankPayee, company?.bankAccount?.let { "Cuenta: $it" }, company?.bankBranch?.let { "Sucursal: $it" })
