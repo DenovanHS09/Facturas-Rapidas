@@ -47,11 +47,11 @@ namespace FacturasRapidas.Windows
             var navigationToolTip=new ToolTip();
             var shortNames=new System.Collections.Generic.Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)
             {
-                {"Inicio","IN"},{"Facturas","FAC"},{"Ofertas","OFE"},{"C3","C3"},{"Clientes","CLI"},{"Productos","PRO"},{"Empresa","EMP"},{"Configuración","CONF"},{"Respaldos","RESP"}
+                {"Inicio","IN"},{"Facturas","FAC"},{"Ofertas","OFE"},{"C3","C3"},{"Clientes","CLI"},{"Productos","PRO"},{"Empresa","EMP"},{"Configuración","CONF"},{"Respaldos","RESP"},{"Acerca de","INFO"}
             };
-            foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos"})
+            foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos","Acerca de"})
             {
-                var b=new Button{Text="   "+item,Tag=item,AccessibleName=item,Width=160,Height=42,FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(225,234,242),BackColor=nav.BackColor,Font=new Font("Segoe UI",9.5F),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
+                var b=new Button{Text=NavigationGlyph(item)+"  "+item,Tag=item,AccessibleName=item,Width=160,Height=42,FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(225,234,242),BackColor=nav.BackColor,Font=new Font("Segoe UI",9.5F),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
                 navigationToolTip.SetToolTip(b,item);
                 b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=Color.FromArgb(52,70,88);b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};_navigationButtons.Add(b);menu.Controls.Add(b);
             }
@@ -95,7 +95,7 @@ namespace FacturasRapidas.Windows
         {
             _title.Text=page;_subtitle.Text=page=="Inicio"?"Resumen de actividad y documentos":"Administración local · Sin conexión";foreach(Control old in _content.Controls.Cast<Control>().ToArray()){_content.Controls.Remove(old);old.Dispose();}
             foreach(var item in _navigationButtons){var active=String.Equals(Convert.ToString(item.Tag),page,StringComparison.OrdinalIgnoreCase);item.BackColor=active?Color.FromArgb(36,198,217):Color.FromArgb(24,34,46);item.ForeColor=active?Color.FromArgb(16,43,51):Color.FromArgb(225,234,242);item.Font=new Font("Segoe UI",9.5F,active?FontStyle.Bold:FontStyle.Regular);item.Padding=new Padding(active?7:3,0,0,0);}
-            if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="Configuración")ShowSettings();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
+            if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="Configuración")ShowSettings();else if(page=="Acerca de")ShowAbout();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
         }
         private void Dashboard()
         {
@@ -191,10 +191,32 @@ namespace FacturasRapidas.Windows
             g.DataBindingComplete+=delegate{foreach(DataGridViewColumn column in g.Columns){var key=(column.Name+" "+column.HeaderText).ToLowerInvariant();if(key.Contains("precio")||key.Contains("unitprice")||key.Contains("total")||key.Contains("importe")){column.FillWeight=55;column.MinimumWidth=76;}else if(key.Contains("fecha")){column.FillWeight=65;column.MinimumWidth=88;}else if(key.Contains("código")||key.Contains("codigo")||key.Contains("taxcode")||key.Contains("um")||key.Contains("recargo")){column.FillWeight=50;column.MinimumWidth=58;}else if(key.Contains("descripción")||key.Contains("descripcion")||key.Contains("dirección")||key.Contains("direccion")||key.Contains("cliente")||key.Contains("nombre")){column.FillWeight=150;column.MinimumWidth=110;}else{column.FillWeight=85;column.MinimumWidth=72;}}};
             g.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(247,250,252);g.GridColor=Color.FromArgb(232,238,243);g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);g.ColumnHeadersDefaultCellStyle.ForeColor=_ink;g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9F,FontStyle.Bold);g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);g.DefaultCellStyle.SelectionForeColor=_ink;return g;
         }
+        private static string NavigationGlyph(string item)
+        {
+            switch(item)
+            {
+                case "Inicio":return "⌂";case "Facturas":return "▤";case "Ofertas":return "▧";case "C3":return "▦";
+                case "Clientes":return "♙";case "Productos":return "▣";case "Empresa":return "▥";case "Configuración":return "⚙";
+                case "Respaldos":return "⇄";case "Acerca de":return "ⓘ";default:return "•";
+            }
+        }
+        private static string ActionGlyph(string text)
+        {
+            string value=(text??"").ToLowerInvariant();
+            if(value.Contains("nuevo")||value.Contains("añadir")||value.Contains("crear"))return "＋";
+            if(value.Contains("editar"))return "✎";
+            if(value.Contains("eliminar")||value.Contains("quitar")||value.Contains("cancelar"))return "×";
+            if(value.Contains("actualizar"))return "↻";
+            if(value.Contains("guardar"))return "✓";
+            if(value.Contains("importar"))return "⇩";
+            if(value.Contains("exportar"))return "⇧";
+            if(value.Contains("pdf"))return "▤";
+            return "•";
+        }
         private Button Button(string text,bool primary,Action action)
         {
-            var b=new Button{Text=text,Width=118,Height=35,FlatStyle=FlatStyle.Flat,BackColor=primary?_cyan:Color.FromArgb(232,240,245),ForeColor=primary?Color.FromArgb(15,48,57):_ink,Font=new Font("Segoe UI",9F,FontStyle.Bold),Cursor=Cursors.Hand,Margin=new Padding(0,3,8,3)};
-            b.FlatAppearance.BorderSize=0;b.Click+=delegate{action();};return b;
+            var b=new Button{Text=ActionGlyph(text)+"  "+text,Width=142,Height=38,FlatStyle=FlatStyle.Flat,BackColor=primary?_cyan:Color.FromArgb(232,240,245),ForeColor=primary?Color.FromArgb(15,48,57):_ink,Font=new Font("Segoe UI",10F,FontStyle.Bold),Cursor=Cursors.Hand,Margin=new Padding(0,3,8,3),UseCompatibleTextRendering=true,Padding=new Padding(8,2,8,2)};
+            b.FlatAppearance.BorderSize=1;b.FlatAppearance.BorderColor=primary?_cyan:Color.FromArgb(205,215,225);b.Click+=delegate{action();};return b;
         }
         private void Toolbar(DataGridView grid,params Button[] buttons){var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=52,WrapContents=false,AutoScroll=true,BackColor=Color.Transparent,Padding=new Padding(0,2,0,2)};foreach(var b in buttons)bar.Controls.Add(b);_content.Controls.Add(grid);_content.Controls.Add(bar);}
         private string Selected(DataGridView g){return g.CurrentRow==null||!g.Columns.Contains("id")?null:Convert.ToString(g.CurrentRow.Cells["id"].Value);}
@@ -444,6 +466,32 @@ namespace FacturasRapidas.Windows
                 if(save.ShowDialog(this)==DialogResult.OK)try{new PdfService(_db).ExportC3(id,save.FileName);Process.Start(save.FileName);}catch(Exception ex){MessageBox.Show(ex.Message,"No se pudo generar el PDF del C3");}
         }
 
+        private void ShowAbout()
+        {
+            var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=_background,Padding=new Padding(4)};
+            var heading=new Label{Text="Acerca de Facturas Rápidas",Dock=DockStyle.Top,Height=38,Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=_ink};
+            var intro=new Panel{Dock=DockStyle.Top,Height=160,BackColor=_surface,Padding=new Padding(20)};
+            intro.Controls.Add(new Label{Dock=DockStyle.Top,Height=34,Text="Facturas Rápidas",Font=new Font("Segoe UI",16F,FontStyle.Bold),ForeColor=_ink});
+            intro.Controls.Add(new Label{Dock=DockStyle.Top,Height=72,Text="Aplicación local y sin conexión para gestionar facturas, ofertas, comprobantes C3, clientes y productos, además de generar documentos PDF e intercambiar copias de seguridad entre Android y Windows.",ForeColor=_muted});
+            intro.Controls.Add(new Label{Dock=DockStyle.Top,Height=28,Text="Creado por: Daniel Antonio García Gutiérrez",Font=new Font("Segoe UI",10F,FontStyle.Bold),ForeColor=_ink});
+            var licenseTitle=new Label{Text="Licencias de código abierto",Dock=DockStyle.Top,Height=38,Font=new Font("Segoe UI",14F,FontStyle.Bold),ForeColor=_ink};
+            var licenses=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(14),BackColor=_surface};
+            licenses.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            AddLicense(licenses,"Apache License 2.0","Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.");
+            AddLicense(licenses,"Eclipse Public License 1.0","JUnit 4.");
+            AddLicense(licenses,"MIT License","PDFsharp para la generación de documentos PDF en Windows.");
+            AddLicense(licenses,"Dominio público","SQLite y System.Data.SQLite.");
+            var note=new Label{Text="Se mantienen los avisos y condiciones de las bibliotecas de terceros. Las marcas y componentes externos pertenecen a sus respectivos titulares.",Dock=DockStyle.Top,Height=44,ForeColor=_muted};
+            page.Controls.Add(licenses);page.Controls.Add(note);page.Controls.Add(licenseTitle);page.Controls.Add(intro);page.Controls.Add(heading);_content.Controls.Add(page);
+        }
+        private static void AddLicense(TableLayoutPanel parent,string title,string description)
+        {
+            int row=parent.RowCount++;parent.RowStyles.Add(new RowStyle(SizeType.Absolute,58));
+            var card=new Panel{Dock=DockStyle.Fill,Padding=new Padding(8,4,8,4),BackColor=Color.FromArgb(239,243,248)};
+            card.Controls.Add(new Label{Text=description,Dock=DockStyle.Fill,ForeColor=Color.FromArgb(104,116,132)});
+            card.Controls.Add(new Label{Text=title,Dock=DockStyle.Top,Height=22,Font=new Font("Segoe UI",9.5F,FontStyle.Bold),ForeColor=Color.FromArgb(31,41,55)});
+            parent.Controls.Add(card,0,row);
+        }
         private void ShowBackups()
         {
             var panel=new Panel{Dock=DockStyle.Top,Height=220,BackColor=_surface,Padding=new Padding(22)};panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=56,Text="Respaldo SQLite · Copias de Android",Font=new Font("Segoe UI",14F,FontStyle.Bold),ForeColor=_ink});
