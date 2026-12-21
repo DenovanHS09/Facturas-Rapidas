@@ -25,6 +25,9 @@ namespace FacturasRapidas.Windows
             var precise = BillingRules.Calculate(3m, 1.235m, 8m, false);
             Assert(precise.Subtotal == 3.71m, "Conservación de precisión de precio");
             Assert(BillingRules.Parse("12,50", "Prueba") == 12.50m, "Parseo decimal con coma");
+            Assert(PdfService.ResolveStoredAmount("125.40", 125.39m) == 125.40m, "PDF respeta el subtotal almacenado del documento");
+            Assert(PdfService.ResolveStoredAmount("2.15", 2.14m) == 2.15m, "PDF respeta el recargo almacenado del documento");
+            Assert(PdfService.ResolveStoredAmount("", 127.55m) == 127.55m, "PDF calcula el total cuando el encabezado no lo contiene");
             var rejected = false;
             try { BillingRules.Calculate(0m, 1m, 0m, true); } catch (ArgumentOutOfRangeException) { rejected = true; }
             Assert(rejected, "Rechazo de cantidad cero");
