@@ -201,13 +201,14 @@ namespace FacturasRapidas.Windows
             {
                 int row=i/2,col=(i%2)*2;
                 if(col==0)fields.RowStyles.Add(new RowStyle(SizeType.Absolute,54));
-                fields.Controls.Add(new Label{Text=labels[i],Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=_muted},col,row);
+                var fieldLabel=labels[i];
+                fields.Controls.Add(new Label{Text=fieldLabel,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=_muted},col,row);
                 controls[i]=new TextBox{Dock=DockStyle.Fill,Text=values[i],Margin=new Padding(4,8,10,8)};
                 if(i>=15)
                 {
                     var holder=new Panel{Dock=DockStyle.Fill,Margin=new Padding(4,5,8,5)};
                     var browse=new Button{Text="Examinar…",Dock=DockStyle.Right,Width=88};
-                    var field=controls[i];browse.Click+=delegate{using(var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar "+labels[i].ToLowerInvariant()})if(picker.ShowDialog(this)==DialogResult.OK)field.Text=picker.FileName;};
+                    var field=controls[i];browse.Click+=delegate{using(var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar "+fieldLabel.ToLowerInvariant()})if(picker.ShowDialog(this)==DialogResult.OK)field.Text=picker.FileName;};
                     holder.Controls.Add(field);holder.Controls.Add(browse);fields.Controls.Add(holder,col+1,row);
                 }
                 else fields.Controls.Add(controls[i],col+1,row);
