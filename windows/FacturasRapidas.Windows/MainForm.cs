@@ -314,8 +314,8 @@ namespace FacturasRapidas.Windows
         private readonly TextBox[] _fields;public string[] Values{get{return _fields.Select(x=>x.Text.Trim()).ToArray();}}
         public TextRecordDialog(string title,string[] labels,string[] initial)
         {
-            Text=title;StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=false;ShowInTaskbar=false;Width=600;Height=Math.Max(300,150+labels.Length*38);Font=new Font("Segoe UI",9F);
-            var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=2,RowCount=labels.Length+1};root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,175));root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));_fields=new TextBox[labels.Length];
+            Text=title;StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;ShowInTaskbar=false;Width=600;Height=Math.Min(760,Math.Max(300,150+labels.Length*38));MinimumSize=new Size(380,280);AutoScaleMode=AutoScaleMode.Dpi;Font=new Font("Segoe UI",9F);
+            var root=new TableLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,Padding=new Padding(16),ColumnCount=2,RowCount=labels.Length+1};root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,145));root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));_fields=new TextBox[labels.Length];
             for(int i=0;i<labels.Length;i++)
             {
                 root.RowStyles.Add(new RowStyle(SizeType.Absolute,36));
@@ -344,7 +344,7 @@ namespace FacturasRapidas.Windows
         public string ClientId{get{return Convert.ToString(_client.SelectedValue);}}public string IssueDate{get{return _date.Text.Trim();}}public string BatchName{get{return _name.Text.Trim();}}
         public C3Dialog(DataTable clients)
         {
-            Text="Nuevo comprobante C3";StartPosition=FormStartPosition.CenterParent;Width=470;Height=260;FormBorderStyle=FormBorderStyle.FixedDialog;_client.DataSource=clients;_client.DisplayMember="name";_client.ValueMember="id";_client.Dock=DockStyle.Fill;_date.Text=DateTime.Today.ToString("yyyy-MM-dd");
+            Text="Nuevo comprobante C3";StartPosition=FormStartPosition.CenterParent;Width=520;Height=300;MinimumSize=new Size(380,250);FormBorderStyle=FormBorderStyle.Sizable;AutoScaleMode=AutoScaleMode.Dpi;MaximizeBox=true;MinimizeBox=false;_client.DataSource=clients;_client.DisplayMember="name";_client.ValueMember="id";_client.Dock=DockStyle.Fill;_date.Text=DateTime.Today.ToString("yyyy-MM-dd");
             var grid=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(18),ColumnCount=2,RowCount=4};grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,120));grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));Add(grid,"Cliente",_client,0);Add(grid,"Fecha AAAA-MM-DD",_date,1);Add(grid,"Nombre",_name,2);
             var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new Button{Text="Crear C3",DialogResult=DialogResult.OK};var cancel=new Button{Text="Cancelar",DialogResult=DialogResult.Cancel};buttons.Controls.Add(ok);buttons.Controls.Add(cancel);grid.Controls.Add(buttons,0,3);grid.SetColumnSpan(buttons,2);Controls.Add(grid);AcceptButton=ok;CancelButton=cancel;
         }
@@ -372,7 +372,7 @@ namespace FacturasRapidas.Windows
             _db=db;_id=id;_roundPrices=roundPrices;
             Text="Detalle del grupo C3";StartPosition=FormStartPosition.CenterParent;
             FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;
-            MinimumSize=new Size(760,500);Size=new Size(1050,700);
+            MinimumSize=new Size(420,320);Size=new Size(920,620);
             BackColor=Color.FromArgb(244,247,250);Font=new Font("Segoe UI",9F);
             var header=new Panel{Dock=DockStyle.Top,Height=94,Padding=new Padding(20,14,20,10),BackColor=Color.White};
             var title=new Label{Dock=DockStyle.Top,Height=34,Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.FromArgb(31,42,54),Text="Grupo C3"};
