@@ -123,7 +123,7 @@ namespace FacturasRapidas.Windows
                 string reference = (string)cell.Attribute("r");
                 if (String.IsNullOrWhiteSpace(reference)) continue;
                 string type = (string)cell.Attribute("t") ?? "";
-                string value = cell.Elements().Where(x => x.Name.LocalName == "v" || x.Name.LocalName == "t")
+                string value = cell.Descendants().Where(x => x.Name.LocalName == "v" || x.Name.LocalName == "t")
                     .Select(x => x.Value).Aggregate("", (current, next) => current + next);
                 if (type == "s")
                 {
