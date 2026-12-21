@@ -222,6 +222,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 val imported = withContext(Dispatchers.IO) { C3XlsxImporter.read(context, uri) }
                 var created = 0
                 var skipped = 0
+                var unmatched = 0
+                val importedBatches = mutableMapOf<String, C3BatchEntity>()
                 imported.forEach { item ->
                     val reference = "C3 ${item.c3Number} · ${item.warehouse} · ${item.productCode}".trim()
                     if (db.invoiceDao().findByC3Reference(reference) != null) {
@@ -229,12 +231,21 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     } else {
                         val client = clients.firstOrNull { item.clientName.isNotBlank() && it.name.trim().equals(item.clientName.trim(), ignoreCase = true) }
                             ?: clients.firstOrNull { item.accountCode.isNotBlank() && it.taxCode.trim() == item.accountCode.trim() }
+                        if (client == null || item.c3Number.isBlank()) {
+                            unmatched++
+                            return@forEach
+                        }
+                        val batchKey = listOf(item.c3Number.trim(), client.id, item.issueDate).joinToString("|")
+                        val batch = importedBatches[batchKey] ?: repository.findOrCreateImportedC3(
+                            item.c3Number, client.id, item.issueDate
+                        ).also { importedBatches[batchKey] = it }
                         val product = products.firstOrNull {
                             (item.productCode.isNotBlank() && it.code.equals(item.productCode, ignoreCase = true)) ||
                                 it.name.equals(item.productName, ignoreCase = true)
                         }
                         repository.saveDocument(false, null, DocumentDraft(
-                            clientId = client?.id,
+                            clientId = client.id,
+                            c3Id = batch.id,
                             lines = listOf(DraftLine(
                                 productId = product?.id,
                                 description = item.productName,
@@ -246,13 +257,13 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                 surchargePercent = item.surchargePercent
                             )),
                             issueDate = item.issueDate,
-                            notes = listOf(item.comment, item.accountCode.takeIf { it.isNotBlank() }?.let { "Cuenta C3: $it" }).filterNotNull().joinToString("\\n"),
+                            notes = listOf(item.comment, item.accountCode.takeIf { it.isNotBlank() }?.let { "Cuenta C3: $it" }).filterNotNull().joinToString("\n"),
                             c3Reference = reference
                         ), roundToTwoDecimals)
                         created++
                     }
                 }
-                "Importación C3 terminada: $created factura(s) creada(s), $skipped ya existían."
+                "Importación C3 terminada: $created factura(s) creada(s), $skipped ya existían y $unmatched sin cliente o número C3 válido."
             }.onSuccess { notice = it }.onFailure { error = it.message ?: "No se pudo importar el archivo C3." }
         }
     }
