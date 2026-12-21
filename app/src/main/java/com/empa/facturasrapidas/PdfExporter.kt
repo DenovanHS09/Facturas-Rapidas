@@ -107,18 +107,9 @@ object PdfExporter {
 
         startPage()
         details.lines.forEach { item ->
-            val descriptionWords = item.description.split(Regex("\\s+"))
-            val wrapped = mutableListOf<String>()
-            var current = ""
-            descriptionWords.forEach { word ->
-                val candidate = if (current.isEmpty()) word else "$current $word"
-                if (normal.measureText(candidate) > 175f && current.isNotEmpty()) { wrapped.add(current); current = word }
-                else current = candidate
-            }
-            if (current.isNotEmpty()) wrapped.add(current)
-            val rowHeight = maxOf(15f, wrapped.size * 11f)
-            if (y + rowHeight > 690f) nextPage()
+            val wrapped = wrapPdfText(item.description, 175f) { candidate -> small.measureText(candidate) }
             wrapped.forEachIndexed { index, part ->
+                if (y + 11f > 690f) nextPage()
                 text(if (index == 0) item.productCode else "", LEFT, y, small)
                 text(part, 88f, y, small)
                 if (index == 0) {
