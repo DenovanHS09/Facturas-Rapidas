@@ -262,12 +262,11 @@ namespace FacturasRapidas.Windows
             var card=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=2,Padding=new Padding(18),BackColor=_surface};
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42));card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58));
             var modes=new FlowLayoutPanel{Dock=DockStyle.Fill,Height=92,WrapContents=false};
-            var choices=new System.Collections.Generic.Dictionary<string,RadioButton>();
             foreach(var item in new[]{new[]{"adaptivo","Adaptativo"},new[]{"claro","Claro"},new[]{"oscuro","Oscuro"}})
             {
                 var radio=new RadioButton{Appearance=Appearance.Button,Text=item[1],TextAlign=ContentAlignment.MiddleCenter,Width=112,Height=58,Checked=_themeMode==item[0],Tag=item[0],FlatStyle=FlatStyle.Flat,Margin=new Padding(4)};
                 radio.CheckedChanged+=delegate{if(radio.Checked){_themeMode=Convert.ToString(radio.Tag);MaterialYouTheme.SetMode(_themeMode);ApplyPalette();page.BackColor=_background;card.BackColor=_surface;}};
-                choices[item[0]]=radio;modes.Controls.Add(radio);
+                modes.Controls.Add(radio);
             }
             AddSettingRow(card,"Tema visual",modes,0);
             var round=new CheckBox{Text="Redondear los precios de productos a dos decimales",Checked=_roundToTwoDecimals,AutoSize=true};
@@ -383,7 +382,7 @@ namespace FacturasRapidas.Windows
             var invoicePage=new TabPage("Facturas");var offerPage=new TabPage("Ofertas");
             StyleGrid(_invoices);StyleGrid(_offers);
             invoicePage.Controls.Add(_invoices);offerPage.Controls.Add(_offers);tabs.TabPages.Add(invoicePage);tabs.TabPages.Add(offerPage);
-            var footer=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=54,Padding=new Padding(12,7,12,5),FlowDirection=FlowDirection.LeftToRight,WrapContents=false,BackColor=Color.White};
+            var footer=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=54,Padding=new Padding(12,7,12,5),FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoScroll=true,BackColor=Color.White};
             footer.Controls.Add(ActionButton("＋ Añadir factura",true,delegate{AddDocument(false);}));
             footer.Controls.Add(ActionButton("＋ Añadir oferta",false,delegate{AddDocument(true);}));
             footer.Controls.Add(ActionButton("Editar documento",false,delegate{EditSelected();}));
