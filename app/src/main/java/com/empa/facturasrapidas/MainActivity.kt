@@ -475,7 +475,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 onDelete = { pendingDelete = it }
             )
             "Ofertas" -> DocumentList(
-                Modifier.padding(padding), offers.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
+                Modifier.padding(padding), offers.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate) },
                 clients, true, dateFormat, onOpen = { openDetails(it, true) },
                 onEdit = { editDocument(it, true) }, onDuplicate = { duplicateDocument(it, true) },
                 onDelete = { pendingDelete = it }
