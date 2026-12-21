@@ -299,16 +299,12 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         scope.launch {
             runCatching { repository.getDetails(id, isOffer) }
                 .onSuccess { document ->
-                    val status = document.invoice?.status ?: document.offer?.status
-                    if (status != "BORRADOR") error = "Solo se pueden editar documentos en borrador."
-                    else {
-                        editorOffer = isOffer
-                        editorDetails = document
-                        val c3Id = document.invoice?.c3Id ?: document.offer?.c3Id
-                        editorC3 = c3Id?.let { value -> c3Batches.firstOrNull { it.id == value } }
-                        details = null
-                        showEditor = true
-                    }
+                    editorOffer = isOffer
+                    editorDetails = document
+                    val c3Id = document.invoice?.c3Id ?: document.offer?.c3Id
+                    editorC3 = c3Id?.let { value -> c3Batches.firstOrNull { it.id == value } }
+                    details = null
+                    showEditor = true
                 }
                 .onFailure { error = it.message ?: "No se pudo abrir el editor." }
         }
@@ -325,7 +321,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     editorC3 = c3Id?.let { value -> c3Batches.firstOrNull { it.id == value } }
                     details = null
                     showEditor = true
-                    notice = "Copia creada como nuevo borrador. Modifica lo necesario y guarda."
+                    notice = "Copia creada. Modifica lo necesario y guarda."
                 }
                 .onFailure { error = it.message ?: "No se pudo duplicar el documento." }
         }
@@ -770,7 +766,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     }
 
     pendingDelete?.let { (id, isOffer) ->
-        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Eliminar documento") }, text = { Text("Esta acción eliminará definitivamente el borrador y sus conceptos. ¿Continuar?") }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDraft(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el borrador" } } }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } })
+        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Eliminar documento") }, text = { Text("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?") }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDraft(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el documento" } } }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } })
     }
     if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text("Salir de Facturas Rápidas") }, text = { Text("¿Deseas cerrar la aplicación?") }, confirmButton = { TextButton(onClick = { confirmExit = false; (context as? ComponentActivity)?.finish() }) { Text("Salir") } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Seguir trabajando") } })
 
@@ -1186,16 +1182,13 @@ private fun DocumentList(
 ) {
     var searchText by remember { mutableStateOf("") }
     var selectedClientId by remember { mutableStateOf<String?>(null) }
-    var statusFilter by remember { mutableStateOf("TODOS") }
     var clientMenu by remember { mutableStateOf(false) }
-    var statusMenu by remember { mutableStateOf(false) }
-    val filteredDocuments = remember(documents, clients, searchText, selectedClientId, statusFilter) {
+    val filteredDocuments = remember(documents, clients, searchText, selectedClientId) {
         val query = searchText.trim().lowercase()
         documents.filter { document ->
             val clientName = clients.firstOrNull { it.id == document.clientId }?.name.orEmpty()
             (query.isBlank() || document.number.lowercase().contains(query) || clientName.lowercase().contains(query)) &&
-                (selectedClientId == null || document.clientId == selectedClientId) &&
-                (statusFilter == "TODOS" || document.status == statusFilter)
+                (selectedClientId == null || document.clientId == selectedClientId)
         }
     }
     val grouped = filteredDocuments.groupBy { it.date.take(7) }.toSortedMap(compareByDescending { it })
@@ -1219,22 +1212,13 @@ private fun DocumentList(
                     }
                 }
             }
-            Box(Modifier.weight(1f)) {
-                OutlinedButton(onClick = { statusMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(when(statusFilter) { "BORRADOR" -> "Borradores"; "EMITIDA" -> "Emitidas"; else -> "Todos los estados" }, maxLines = 1)
-                }
-                DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
-                    listOf("TODOS" to "Todos los estados", "BORRADOR" to "Borradores", "EMITIDA" to "Emitidas").forEach { (value, label) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = { statusFilter = value; statusMenu = false })
-                    }
-                }
-            }
+
         }
         if (documents.isEmpty()) {
             Text(if (isOffer) "Todavía no hay ofertas. Pulsa + para crear la primera." else "Todavía no hay facturas. Pulsa + para crear la primera.", style = MaterialTheme.typography.bodyMedium)
         } else if (filteredDocuments.isEmpty()) {
             Text("No hay documentos que coincidan con esos filtros.", style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { searchText = ""; selectedClientId = null; statusFilter = "TODOS" }) { Text("Limpiar filtros") }
+            TextButton(onClick = { searchText = ""; selectedClientId = null;  }) { Text("Limpiar filtros") }
         } else {
             Text("${filteredDocuments.size} resultado(s)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1249,16 +1233,15 @@ private fun DocumentList(
                             Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Text(document.number, style = MaterialTheme.typography.titleMedium)
-                                    Text(document.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
                                 Text("Fecha: ${formatDocumentDate(document.date, dateFormat)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
                                 Row {
                                     TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
-                                    if (document.status == "BORRADOR") TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
+                                    TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
                                     TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
-                                    if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
+                                    TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
                                 }
                             }
                         }
@@ -1464,7 +1447,7 @@ private fun DocumentDetailDialog(
     val number = invoice?.number ?: offer?.number.orEmpty()
     val clientId = invoice?.clientId ?: offer?.clientId
     val total = invoice?.total ?: offer?.total.orEmpty()
-    val canEdit = (offer?.status ?: invoice?.status) == "BORRADOR"
+    val canEdit = true
     val canConvert = offer != null && offer.convertedInvoiceId == null
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
 
@@ -1494,7 +1477,6 @@ private fun DocumentDetailDialog(
                 ) {
                     Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
                     Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
-                    Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
                     if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}")
                     if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}")
                     Text("Conceptos", style = MaterialTheme.typography.titleMedium)
