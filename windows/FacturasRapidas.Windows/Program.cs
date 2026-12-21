@@ -1,5 +1,7 @@
 using System;
+using System.Data;
 using System.Windows.Forms;
+using FacturasRapidas.Windows.Data;
 
 namespace FacturasRapidas.Windows
 {
@@ -15,6 +17,14 @@ namespace FacturasRapidas.Windows
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            string theme = "adaptivo";
+            try
+            {
+                var settings = new Database().Query("SELECT value FROM desktop_settings WHERE key='theme_mode'");
+                if (settings.Rows.Count > 0) theme = Convert.ToString(settings.Rows[0][0]);
+            }
+            catch { }
+            MaterialYouTheme.Initialize(theme);
             Application.Run(new MainForm());
         }
     }
