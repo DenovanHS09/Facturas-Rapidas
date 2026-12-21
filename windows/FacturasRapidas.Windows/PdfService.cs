@@ -45,7 +45,7 @@ namespace FacturasRapidas.Windows
                     var companyLine=(Value(profile,"companyCode")+"  "+Value(profile,"legalName")).Trim();
                     if(!String.IsNullOrWhiteSpace(companyLine)){Draw(gfx,"Empresa: "+companyLine,35,y,bold,brush,420);y+=13;}
                     if(!String.IsNullOrWhiteSpace(Value(profile,"unitName"))){Draw(gfx,Value(profile,"unitName"),35,y,bold,brush,420);y+=12;}
-                    if(!String.IsNullOrWhiteSpace(Value(profile,"address"))){Draw(gfx,"Dirección: "+Value(profile,"address"),35,y,small,brush,420);y+=12;}
+                    if(!String.IsNullOrWhiteSpace(Value(profile,"address")))y+=DrawWrapped(gfx,"Dirección: "+Value(profile,"address"),35,y,small,brush,420,11);
                     DrawLogo(gfx,profile);
                 }
                 y+=5;gfx.DrawLine(XPens.Gray,35,y,560,y);y+=22;
@@ -56,10 +56,10 @@ namespace FacturasRapidas.Windows
                 if(!offer&&!String.IsNullOrWhiteSpace(Value(h,"dueDate")))Draw(gfx,"Vence: "+FormatDate(Value(h,"dueDate"),dateFormat),35,y+15,small,brush,300);
                 y+=42;
                 Draw(gfx,"NIT: "+Value(profile,"nit")+"    Contrato: "+Value(h,"contract"),35,y,normal,brush,520);y+=14;
-                Draw(gfx,"Código cliente: —    Cliente: "+(customer==null?"VENTA SIN CLIENTE":Value(customer,"name")),35,y,bold,brush,520);y+=13;
+                y+=DrawWrapped(gfx,"Código cliente: —    Cliente: "+(customer==null?"VENTA SIN CLIENTE":Value(customer,"name")),35,y,bold,brush,520,12);
                 if(customer!=null)
                 {
-                    Draw(gfx,"Dirección: "+Value(customer,"address"),35,y,small,brush,520);y+=12;
+                    if(!String.IsNullOrWhiteSpace(Value(customer,"address")))y+=DrawWrapped(gfx,"Dirección: "+Value(customer,"address"),35,y,small,brush,520,11);
                     Draw(gfx,"NIT: "+Value(customer,"taxCode")+"    Número Ins. RCC: "+Value(customer,"registrationNumber"),35,y,small,brush,520);y+=12;
                     Draw(gfx,"Cuenta bancaria: "+Value(customer,"bankAccount"),35,y,small,brush,520);y+=12;
                 }
@@ -103,20 +103,20 @@ namespace FacturasRapidas.Windows
                 Draw(gfx,"Total Factura CUP",370,y,bold,brush,130);Draw(gfx,Money(total),500,y,bold,brush,55);y+=20;
                 var words=Value(h,"totalInWords");
                 if(String.IsNullOrWhiteSpace(words))words=AmountWords(total);
-                Draw(gfx,"Total en CUP: "+words,35,y,bold,brush,520);y+=20;
+                y+=DrawWrapped(gfx,"Total en CUP: "+words,35,y,bold,brush,520,12)+8;
                 if(profile!=null)
                 {
                     var bank=String.Join("  ",new[]{Value(profile,"bankPayee"),String.IsNullOrWhiteSpace(Value(profile,"bankAccount"))?"":"Cuenta: "+Value(profile,"bankAccount"),String.IsNullOrWhiteSpace(Value(profile,"bankBranch"))?"":"Sucursal: "+Value(profile,"bankBranch")});
-                    if(!String.IsNullOrWhiteSpace(bank.Trim())){Draw(gfx,"Páguese CUP a "+bank,35,y,small,brush,520);y+=20;}
+                    if(!String.IsNullOrWhiteSpace(bank.Trim()))y+=DrawWrapped(gfx,"Páguese CUP a "+bank,35,y,small,brush,520,11)+8;
                 }
                 var notes=Value(h,"notes");
                 if(!String.IsNullOrWhiteSpace(notes))
                 {
                     Draw(gfx,"Comentario / Observaciones:",35,y,bold,brush,520);y+=13;
                     foreach(var paragraph in notes.Replace("\r","").Split('\n'))
-                        foreach(var part in Chunk(paragraph,90))
+                        foreach(var part in WrapText(gfx,paragraph,small,520))
                         {
-                            if(y>760){page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=38;}
+                            if(y>760){page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=38;Draw(gfx,type+" "+Value(h,"number")+" (continuación)",35,y,bold,brush,520);y+=22;}
                             Draw(gfx,part,35,y,small,brush,520);y+=11;
                         }
                     y+=8;
@@ -186,6 +186,12 @@ namespace FacturasRapidas.Windows
         {
             gfx.DrawString(value??"",font,brush,new XRect(x,y,width,14),XStringFormats.TopLeft);
         }
+        private double DrawWrapped(XGraphics gfx,string value,double x,double y,XFont font,XBrush brush,double width,double lineHeight)
+        {
+            var lines=WrapText(gfx,value,font,width);
+            for(int i=0;i<lines.Count;i++)Draw(gfx,lines[i],x,y+i*lineHeight,font,brush,width);
+            return Math.Max(1,lines.Count)*lineHeight;
+        }
 
         private void DrawLogo(XGraphics gfx,DataRow profile)
         {
@@ -226,15 +232,30 @@ namespace FacturasRapidas.Windows
             return Decimal.TryParse(storedValue,NumberStyles.Number,CultureInfo.InvariantCulture,out result)?result:calculated;
         }
         private static string Money(decimal value){return Decimal.Round(value,2,MidpointRounding.AwayFromZero).ToString("0.00",CultureInfo.InvariantCulture);}
-        private static List<string> WrapText(XGraphics gfx,string value,XFont font,double maxWidth)
+        internal static List<string> WrapText(XGraphics gfx,string value,XFont font,double maxWidth)
         {
-            var result=new List<string>();var current="";
-            foreach(var word in (value??"").Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries))
+            var result=new List<string>();
+            foreach(var paragraph in (value??"").Replace("\r","").Split('\n'))
             {
-                var candidate=String.IsNullOrEmpty(current)?word:current+" "+word;
-                if(gfx.MeasureString(candidate,font).Width>maxWidth&&current.Length>0){result.Add(current);current=word;}else current=candidate;
+                var current="";
+                foreach(var word in paragraph.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var candidate=String.IsNullOrEmpty(current)?word:current+" "+word;
+                    if(gfx.MeasureString(candidate,font).Width<=maxWidth){current=candidate;continue;}
+                    if(!String.IsNullOrEmpty(current)){result.Add(current);current="";}
+                    var remaining=word;
+                    while(remaining.Length>0&&gfx.MeasureString(remaining,font).Width>maxWidth)
+                    {
+                        var cut=1;
+                        while(cut<remaining.Length&&gfx.MeasureString(remaining.Substring(0,cut+1),font).Width<=maxWidth)cut++;
+                        result.Add(remaining.Substring(0,cut));
+                        remaining=remaining.Substring(cut);
+                    }
+                    current=remaining;
+                }
+                if(current.Length>0)result.Add(current);
+                if(paragraph.Length==0)result.Add("");
             }
-            if(current.Length>0)result.Add(current);
             if(result.Count==0)result.Add("");
             return result;
         }
