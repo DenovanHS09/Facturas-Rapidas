@@ -31,7 +31,7 @@ namespace FacturasRapidas.Windows
         public DocumentEditor(Database db, bool offer, string documentId, string c3Id, bool roundPrices)
         {
             _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;
-            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=720; MinimumSize=new Size(420,320); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font("Segoe UI",9);
+            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=720; MinimumSize=new Size(360,280); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font("Segoe UI",9);
             Build();
             LoadData();
         }
@@ -46,9 +46,9 @@ namespace FacturasRapidas.Windows
             _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código"); _lines.Columns.Add("unit","UM"); _lines.Columns.Add("lineTotal","Importe"); _lines.Columns["lineTotal"].ReadOnly=true;
             var productCol=new DataGridViewComboBoxColumn{HeaderText="Producto",Name="product",DisplayStyle=DataGridViewComboBoxDisplayStyle.ComboBox,FlatStyle=FlatStyle.Flat,Width=280,MinimumWidth=150,AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,FillWeight=125};
             var products=_db.Query("SELECT id,code,name,CASE WHEN TRIM(COALESCE(code,''))='' THEN name ELSE code || ' · ' || name END AS displayName FROM products ORDER BY name");
-            productCol.DataSource=products; productCol.ValueMember="id"; productCol.DisplayMember="displayName";
+            productCol.ValueMember="id"; productCol.DisplayMember="displayName"; productCol.DataSource=products; productCol.DisplayStyleForCurrentCellOnly=true;
             _lines.Columns.Insert(0,productCol);
-            _lines.Columns["description"].FillWeight=150; _lines.Columns["quantity"].FillWeight=55; _lines.Columns["unitPrice"].FillWeight=65; _lines.Columns["surcharge"].FillWeight=55; _lines.Columns["code"].FillWeight=65; _lines.Columns["unit"].FillWeight=35; _lines.Columns["lineTotal"].FillWeight=70;
+            _lines.Columns["description"].FillWeight=145; _lines.Columns["description"].MinimumWidth=120; _lines.Columns["quantity"].FillWeight=55; _lines.Columns["quantity"].MinimumWidth=58; _lines.Columns["unitPrice"].FillWeight=65; _lines.Columns["unitPrice"].MinimumWidth=68; _lines.Columns["surcharge"].FillWeight=55; _lines.Columns["surcharge"].MinimumWidth=62; _lines.Columns["code"].FillWeight=65; _lines.Columns["code"].MinimumWidth=72; _lines.Columns["unit"].FillWeight=35; _lines.Columns["unit"].MinimumWidth=42; _lines.Columns["lineTotal"].FillWeight=70; _lines.Columns["lineTotal"].MinimumWidth=76;
             _lines.DataError+=delegate(object sender,DataGridViewDataErrorEventArgs e){e.ThrowException=false;e.Cancel=true;}; _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
             root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
             var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(0,6,0,0)}; bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,68)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,32));
@@ -75,7 +75,7 @@ namespace FacturasRapidas.Windows
                     row.Cells["description"].Value=p["name"];
                     if(String.IsNullOrWhiteSpace(Convert.ToString(row.Cells["quantity"].Value)))row.Cells["quantity"].Value="1";
                     row.Cells["unitPrice"].Value=p["unitPrice"];
-                    row.Cells["surcharge"].Value=Convert.ToString(p["surchargePercent"])=="-1"?"0":Convert.ToString(p["surchargePercent"]);
+                    var storedSurcharge=Convert.ToString(p["surchargePercent"]);row.Cells["surcharge"].Value=storedSurcharge=="-1"||storedSurcharge=="0"?"":storedSurcharge;
                     row.Cells["code"].Value=p["code"];row.Cells["unit"].Value=p["unit"];
                 }
             }
