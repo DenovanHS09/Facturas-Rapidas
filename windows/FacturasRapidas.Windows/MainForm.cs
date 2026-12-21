@@ -39,7 +39,7 @@ namespace FacturasRapidas.Windows
             catch { }
             ApplyPalette();
             MaterialYouTheme.SetAccent(_accentMode);
-            Text="Facturas Rápidas"; try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { } StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(620,420); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
+            Text="Facturas Rápidas"; try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { } StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(560,360); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
             Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
             var nav=new Panel{Dock=DockStyle.Left,Width=184,MinimumSize=new Size(76,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(8,12,8,8)};
             var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
