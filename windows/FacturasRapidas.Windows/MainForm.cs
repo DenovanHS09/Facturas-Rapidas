@@ -22,7 +22,7 @@ namespace FacturasRapidas.Windows
         private string _themeMode="adaptivo";
         public MainForm()
         {
-            Text="Facturas Rápidas"; StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(1024,680); Size=new Size(1280,820);
+            Text="Facturas Rápidas"; StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(780,520); Size=new Size(1280,820); AutoScaleMode=AutoScaleMode.Font; AutoScroll=false;
             Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
             var nav=new Panel{Dock=DockStyle.Left,Width=220,BackColor=Color.FromArgb(24,34,46),Padding=new Padding(12,16,12,12)};
             var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
@@ -134,8 +134,15 @@ namespace FacturasRapidas.Windows
         private void ShowC3()
         {
             var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT b.id,b.number,b.name,b.issueDate,c.name AS client,(SELECT COUNT(*) FROM invoices i WHERE i.c3Id=b.id) AS invoices,(SELECT COUNT(*) FROM offers o WHERE o.c3Id=b.id) AS offers FROM c3_batches b LEFT JOIN clients c ON c.id=b.clientId ORDER BY b.rowid DESC");g.Columns["id"].Visible=false;string[] h={"Número","Nombre","Fecha","Cliente","Facturas","Ofertas"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            g.CellDoubleClick+=delegate(object sender,DataGridViewCellEventArgs e){if(e.RowIndex>=0){var id=Selected(g);if(id!=null)OpenC3Detail(id);}};
             Toolbar(g,Button("＋ Nuevo C3",true,delegate{CreateC3();reload();}),Button("Editar C3",false,delegate{var id=Selected(g);if(id!=null){EditC3(id);reload();}}),Button("Añadir factura",true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("Añadir oferta",false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button("PDF C3",false,delegate{var id=Selected(g);if(id!=null)ExportC3(id);}),Button("Eliminar grupo",false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show("El C3 contiene documentos. Elimina primero sus documentos.");else if(MessageBox.Show("¿Eliminar el grupo C3?","Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button("Actualizar",false,reload));reload();
         }
+        private void OpenC3Detail(string id)
+        {
+            using(var dialog=new C3DetailDialog(_db,id,_roundToTwoDecimals))
+                dialog.ShowDialog(this);
+        }
+
         private void EditC3(string id)
         {
             var batch=_db.Query("SELECT * FROM c3_batches WHERE id=@id",Database.P("@id",id));
@@ -289,5 +296,104 @@ namespace FacturasRapidas.Windows
             _name.Text=Convert.ToString(existing["name"]);
         }
         private static void Add(TableLayoutPanel p,string label,Control c,int row){p.Controls.Add(new Label{Text=label,TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},0,row);c.Dock=DockStyle.Fill;p.Controls.Add(c,1,row);}
+    
+    internal sealed class C3DetailDialog : Form
+    {
+        private readonly Database _db;
+        private readonly string _id;
+        private readonly bool _roundPrices;
+        private readonly DataGridView _invoices = new DataGridView();
+        private readonly DataGridView _offers = new DataGridView();
+        private readonly Label _summary = new Label();
+
+        public C3DetailDialog(Database db,string id,bool roundPrices)
+        {
+            _db=db;_id=id;_roundPrices=roundPrices;
+            Text="Detalle del grupo C3";StartPosition=FormStartPosition.CenterParent;
+            FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;
+            MinimumSize=new Size(760,500);Size=new Size(1050,700);
+            BackColor=Color.FromArgb(244,247,250);Font=new Font("Segoe UI",9F);
+            var header=new Panel{Dock=DockStyle.Top,Height=94,Padding=new Padding(20,14,20,10),BackColor=Color.White};
+            var title=new Label{Dock=DockStyle.Top,Height=34,Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.FromArgb(31,42,54),Text="Grupo C3"};
+            _summary.Dock=DockStyle.Fill;_summary.ForeColor=Color.FromArgb(105,120,135);
+            header.Controls.Add(_summary);header.Controls.Add(title);
+            var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(14,5)};
+            var invoicePage=new TabPage("Facturas");var offerPage=new TabPage("Ofertas");
+            StyleGrid(_invoices);StyleGrid(_offers);
+            invoicePage.Controls.Add(_invoices);offerPage.Controls.Add(_offers);tabs.TabPages.Add(invoicePage);tabs.TabPages.Add(offerPage);
+            var footer=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=54,Padding=new Padding(12,7,12,5),FlowDirection=FlowDirection.LeftToRight,WrapContents=false,BackColor=Color.White};
+            footer.Controls.Add(ActionButton("＋ Añadir factura",true,delegate{AddDocument(false);}));
+            footer.Controls.Add(ActionButton("＋ Añadir oferta",false,delegate{AddDocument(true);}));
+            footer.Controls.Add(ActionButton("Editar documento",false,delegate{EditSelected();}));
+            footer.Controls.Add(ActionButton("Exportar PDF C3",false,ExportBatch));
+            footer.Controls.Add(ActionButton("Cerrar",false,delegate{Close();}));
+            Controls.Add(tabs);Controls.Add(footer);Controls.Add(header);
+            _invoices.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex>=0)EditSelected(false);};
+            _offers.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex>=0)EditSelected(true);};
+            Reload();
+        }
+        private static void StyleGrid(DataGridView g)
+        {
+            g.Dock=DockStyle.Fill;g.ReadOnly=true;g.AllowUserToAddRows=false;g.AllowUserToDeleteRows=false;
+            g.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;g.SelectionMode=DataGridViewSelectionMode.FullRowSelect;
+            g.MultiSelect=false;g.RowHeadersVisible=false;g.BorderStyle=BorderStyle.None;g.BackgroundColor=Color.White;
+            g.EnableHeadersVisualStyles=false;g.ColumnHeadersHeight=38;g.RowTemplate.Height=34;
+            g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);
+            g.ColumnHeadersDefaultCellStyle.ForeColor=Color.FromArgb(31,42,54);
+            g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9F,FontStyle.Bold);
+            g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);
+            g.DefaultCellStyle.SelectionForeColor=Color.FromArgb(31,42,54);
+        }
+        private Button ActionButton(string text,bool primary,Action action)
+        {
+            var b=new Button{Text=text,AutoSize=true,Height=34,FlatStyle=FlatStyle.Flat,
+                BackColor=primary?Color.FromArgb(36,198,217):Color.FromArgb(232,240,245),
+                ForeColor=Color.FromArgb(31,42,54),Font=new Font("Segoe UI",9F,FontStyle.Bold),
+                Padding=new Padding(10,2,10,2),Margin=new Padding(4)};
+            b.FlatAppearance.BorderSize=0;b.Click+=delegate{action();};return b;
+        }
+        private string BatchClient()
+        {
+            var t=_db.Query("SELECT clientId FROM c3_batches WHERE id=@id",Database.P("@id",_id));
+            return t.Rows.Count==0?null:Convert.ToString(t.Rows[0][0]);
+        }
+        private void Reload()
+        {
+            var b=_db.Query("SELECT b.number,b.name,b.issueDate,c.name AS client FROM c3_batches b LEFT JOIN clients c ON c.id=b.clientId WHERE b.id=@id",Database.P("@id",_id));
+            if(b.Rows.Count==0){Close();return;}
+            var r=b.Rows[0];Text="C3 "+Convert.ToString(r["number"]);
+            _summary.Text=Convert.ToString(r["number"])+"   ·   "+Convert.ToString(r["name"])+"   ·   "+Convert.ToString(r["issueDate"])+"   ·   "+Convert.ToString(r["client"]);
+            Bind(_invoices,"SELECT i.id,i.number AS Número,i.issueDate AS Fecha,i.status AS Estado,i.total AS Total FROM invoices i WHERE i.c3Id=@id ORDER BY i.rowid DESC");
+            Bind(_offers,"SELECT o.id,o.number AS Número,o.issueDate AS Fecha,o.status AS Estado,o.total AS Total FROM offers o WHERE o.c3Id=@id ORDER BY o.rowid DESC");
+        }
+        private void Bind(DataGridView g,string sql)
+        {
+            g.DataSource=_db.Query(sql,Database.P("@id",_id));
+            if(g.Columns.Contains("id"))g.Columns["id"].Visible=false;
+        }
+        private void AddDocument(bool offer)
+        {
+            using(var editor=new DocumentEditor(_db,offer,null,_id,_roundPrices))
+                if(editor.ShowDialog(this)==DialogResult.OK)Reload();
+        }
+        private void EditSelected(bool? offer=null)
+        {
+            bool isOffer=offer??(Controls.OfType<TabControl>().First().SelectedIndex==1);
+            var g=isOffer?_offers:_invoices;
+            if(g.CurrentRow==null||!g.Columns.Contains("id"))return;
+            var documentId=Convert.ToString(g.CurrentRow.Cells["id"].Value);
+            using(var editor=new DocumentEditor(_db,isOffer,documentId,null,_roundPrices))
+                if(editor.ShowDialog(this)==DialogResult.OK)Reload();
+        }
+        private void ExportBatch()
+        {
+            var number=_db.Query("SELECT number FROM c3_batches WHERE id=@id",Database.P("@id",_id));
+            if(number.Rows.Count==0)return;
+            using(var save=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=Convert.ToString(number.Rows[0][0])+".pdf"})
+                if(save.ShowDialog(this)==DialogResult.OK)
+                    try{new PdfService(_db).ExportC3(_id,save.FileName);Process.Start(save.FileName);}
+                    catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo generar el PDF C3",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+        }
     }
+}
 }
