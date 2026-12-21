@@ -51,6 +51,7 @@ namespace FacturasRapidas.Windows
         {
             Attached.Add(form);
             form.ControlAdded += OnControlAdded;
+            form.Disposed += delegate { DetachTree(form); Attached.Remove(form); };
             Apply(form);
         }
 
@@ -58,6 +59,14 @@ namespace FacturasRapidas.Windows
         {
             ApplyControl(e.Control);
         }
+        private static void DetachTree(Control control)
+        {
+            if (control == null) return;
+            foreach (Control child in control.Controls) DetachTree(child);
+            Hooked.Remove(control);
+            Rounded.Remove(control);
+        }
+
 
         private static void Apply(Form form)
         {
