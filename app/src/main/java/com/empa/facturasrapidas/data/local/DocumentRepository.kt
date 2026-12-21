@@ -109,8 +109,8 @@ class DocumentRepository(private val db: AppDatabase) {
         check(db.c3BatchDao().delete(id) == 1) { "No se pudo eliminar el C3." }
     }
 
-    private suspend fun nextInvoiceNumber(): String = nextInvoiceNumber(db.invoiceDao().allNumbers())
-    suspend fun nextInvoiceNumberPreview(): String = nextInvoiceNumber()
+    private suspend fun nextInvoiceNumber(issueDate: String = currentDate()): String = nextInvoiceNumber(db.invoiceDao().numbersForMonth(issueDate.take(7)))
+    suspend fun nextInvoiceNumberPreview(issueDate: String = currentDate()): String = nextInvoiceNumber(issueDate)
 
     suspend fun createDocument(isOffer: Boolean, clientId: String?, description: String, quantityText: String, priceText: String, notes: String): String =
         saveDocument(isOffer, null, DocumentDraft(clientId, listOf(DraftLine(description = description, quantity = quantityText, unitPrice = priceText)), notes = notes))
@@ -122,10 +122,6 @@ class DocumentRepository(private val db: AppDatabase) {
         val existingOffer = if (isOffer && documentId != null) db.offerDao().findById(documentId) else null
         if (documentId != null) {
             require(if (isOffer) existingOffer != null else existingInvoice != null) { "El documento no existe" }
-            require((existingOffer?.status ?: existingInvoice?.status) == "BORRADOR") {
-                "Solo se pueden editar documentos que sigan en borrador."
-            }
-            require(existingOffer?.convertedInvoiceId == null) { "No se puede editar una oferta ya convertida" }
         }
         val id = documentId ?: UUID.randomUUID().toString()
         val type = if (isOffer) "OFERTA" else "FACTURA"
@@ -160,8 +156,8 @@ class DocumentRepository(private val db: AppDatabase) {
             )
         }
         val amounts = BillingRules.amounts(normalizedLines)
-        val number = if (isOffer) existingOffer?.number?.takeIf { draft.number.isBlank() } ?: draft.number.trim().ifBlank { nextOfferNumber(db.offerDao().allNumbers()) }
-            else draft.number.trim().ifBlank { existingInvoice?.number ?: nextInvoiceNumber() }
+        val number = if (isOffer) existingOffer?.number?.takeIf { draft.number.isBlank() } ?: draft.number.trim().ifBlank { nextOfferNumber(db.offerDao().numbersForMonth(effectiveIssueDate.take(7))) }
+            else draft.number.trim().ifBlank { existingInvoice?.number ?: nextInvoiceNumber(effectiveIssueDate) }
         if (!isOffer) {
             val sameInvoice = db.invoiceDao().findByNumber(number)
             require(sameInvoice == null || sameInvoice.id == id) { "Ya existe una factura con ese número." }
@@ -175,7 +171,7 @@ class DocumentRepository(private val db: AppDatabase) {
         if (isOffer) {
             db.offerDao().save(OfferEntity(
                 id = id, number = number, clientId = effectiveClientId, issueDate = effectiveIssueDate,
-                validUntil = draft.validUntil, status = existingOffer?.status ?: "BORRADOR",
+                validUntil = draft.validUntil, status = existingOffer?.status ?: "EMITIDA",
                 total = amounts.total.toPlainString(), convertedInvoiceId = existingOffer?.convertedInvoiceId,
                 notes = draft.notes, paymentTerms = draft.paymentTerms, subtotal = amounts.subtotal.toPlainString(),
                 surchargeTotal = amounts.surcharge.toPlainString(), paymentMethod = draft.paymentMethod,
@@ -184,7 +180,7 @@ class DocumentRepository(private val db: AppDatabase) {
         } else {
             db.invoiceDao().save(InvoiceEntity(
                 id = id, number = number, clientId = effectiveClientId, issueDate = effectiveIssueDate,
-                status = existingInvoice?.status ?: "BORRADOR", subtotal = amounts.subtotal.toPlainString(),
+                status = "EMITIDA", subtotal = amounts.subtotal.toPlainString(),
                 total = amounts.total.toPlainString(), notes = draft.notes, dueDate = draft.dueDate,
                 paymentTerms = draft.paymentTerms, surchargeTotal = amounts.surcharge.toPlainString(),
                 paymentMethod = draft.paymentMethod, operation = draft.operation,
@@ -196,16 +192,13 @@ class DocumentRepository(private val db: AppDatabase) {
         id
     }
 
-    suspend fun deleteDraft(documentId: String, isOffer: Boolean) = db.withTransaction {
+    suspend fun deleteDocument(documentId: String, isOffer: Boolean) = db.withTransaction {
         val existing = if (isOffer) db.offerDao().findById(documentId) else null
         val invoice = if (!isOffer) db.invoiceDao().findById(documentId) else null
         require(if (isOffer) existing != null else invoice != null) { "El documento no existe." }
-        require((existing?.status ?: invoice?.status) == "BORRADOR") {
-            "Solo se pueden eliminar documentos que sigan en borrador."
-        }
         require(existing?.convertedInvoiceId == null) { "No se puede eliminar una oferta ya convertida." }
-        val deleted = if (isOffer) db.offerDao().deleteDraft(documentId) else db.invoiceDao().deleteDraft(documentId)
-        check(deleted == 1) { "No se pudo eliminar el borrador." }
+        val deleted = if (isOffer) db.offerDao().deleteDocument(documentId) else db.invoiceDao().deleteDocument(documentId)
+        check(deleted == 1) { "No se pudo eliminar el documento." }
         db.documentLineDao().deleteForDocument(documentId, if (isOffer) "OFERTA" else "FACTURA")
     }
 
@@ -247,7 +240,7 @@ class DocumentRepository(private val db: AppDatabase) {
         val offer = db.offerDao().findById(offerId) ?: throw IllegalArgumentException("La oferta no existe")
         require(offer.convertedInvoiceId == null) { "La oferta ya fue convertida" }
         require(runCatching { java.time.LocalDate.parse(issueDate) }.isSuccess) { "Fecha de factura no válida." }
-        val number = invoiceNumber.trim().ifBlank { nextInvoiceNumber() }
+        val number = invoiceNumber.trim().ifBlank { nextInvoiceNumber(issueDate) }
         require(db.invoiceDao().findByNumber(number) == null) { "Ya existe una factura con ese número." }
         require(db.offerDao().findByNumber(number) == null) { "El número ya está utilizado por una oferta." }
         val id = UUID.randomUUID().toString()

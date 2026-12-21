@@ -66,10 +66,12 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -172,7 +174,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class DocumentRow(val id: String, val number: String, val total: String, val clientId: String?, val date: String, val status: String)
+private data class DocumentRow(val id: String, val number: String, val total: String, val clientId: String?, val date: String)
 
 private data class LineForm(
     val id: String = UUID.randomUUID().toString(),
@@ -299,16 +301,12 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         scope.launch {
             runCatching { repository.getDetails(id, isOffer) }
                 .onSuccess { document ->
-                    val status = document.invoice?.status ?: document.offer?.status
-                    if (status != "BORRADOR") error = "Solo se pueden editar documentos en borrador."
-                    else {
-                        editorOffer = isOffer
-                        editorDetails = document
-                        val c3Id = document.invoice?.c3Id ?: document.offer?.c3Id
-                        editorC3 = c3Id?.let { value -> c3Batches.firstOrNull { it.id == value } }
-                        details = null
-                        showEditor = true
-                    }
+                    editorOffer = isOffer
+                    editorDetails = document
+                    val c3Id = document.invoice?.c3Id ?: document.offer?.c3Id
+                    editorC3 = c3Id?.let { value -> c3Batches.firstOrNull { it.id == value } }
+                    details = null
+                    showEditor = true
                 }
                 .onFailure { error = it.message ?: "No se pudo abrir el editor." }
         }
@@ -325,7 +323,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     editorC3 = c3Id?.let { value -> c3Batches.firstOrNull { it.id == value } }
                     details = null
                     showEditor = true
-                    notice = "Copia creada como nuevo borrador. Modifica lo necesario y guarda."
+                    notice = "Copia creada. Modifica lo necesario y guarda."
                 }
                 .onFailure { error = it.message ?: "No se pudo duplicar el documento." }
         }
@@ -349,6 +347,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                 "Ofertas" -> "Propuestas para tus clientes"
                                 "C3" -> "Listados agrupados"
                                 "Configuración" -> "Personaliza tu experiencia"
+                                "Acerca de" -> "Información del proyecto y licencias"
                                 else -> "Gestiona tu información"
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -386,7 +385,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             val destinations = listOf(
                                 Triple("Inicio", Icons.Default.Home, section == "Inicio"),
                                 Triple("Documentos", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
-                                Triple("Ajustes", Icons.Default.Settings, section == "Configuración")
+                                Triple("Ajustes", Icons.Default.Settings, section == "Configuración"), Triple("Acerca de", Icons.Default.Info, section == "Acerca de")
                             )
                             destinations.forEachIndexed { index, destination ->
                                 val active = destination.third
@@ -411,7 +410,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                                 when (index) {
                                                     0 -> section = "Inicio"
                                                     1 -> section = "Facturas"
-                                                    else -> section = "Configuración"
+                                                    2 -> section = "Configuración"
+                                                    else -> section = "Acerca de"
                                                 }
                                             },
                                         shape = RoundedCornerShape(26.dp),
@@ -473,13 +473,13 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         when (targetSection) {
             "Inicio" -> DashboardScreen(Modifier.padding(padding), onImportC3 = { c3Picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }, onBackup = { backupSavePicker.launch("Facturas-Rapidas-Respaldo.frbk") }, onRestore = { backupOpenPicker.launch(arrayOf("application/octet-stream", "application/x-sqlite3", "*/*")) }) { section = it }
             "Facturas" -> DocumentList(
-                Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
+                Modifier.padding(padding), invoices.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate) },
                 clients, false, dateFormat, onOpen = { openDetails(it, false) },
                 onEdit = { editDocument(it, false) }, onDuplicate = { duplicateDocument(it, false) },
                 onDelete = { pendingDelete = it }
             )
             "Ofertas" -> DocumentList(
-                Modifier.padding(padding), offers.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate, it.status) },
+                Modifier.padding(padding), offers.map { DocumentRow(it.id, it.number, it.total, it.clientId, it.issueDate) },
                 clients, true, dateFormat, onOpen = { openDetails(it, true) },
                 onEdit = { editDocument(it, true) }, onDuplicate = { duplicateDocument(it, true) },
                 onDelete = { pendingDelete = it }
@@ -552,6 +552,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 }.onFailure { error = it.message ?: "No se pudo eliminar el producto" } } })
             "Empresa" -> CompanyProfileScreen(Modifier.padding(padding), companyProfile ?: com.empa.facturasrapidas.data.local.CompanyProfileEntity(),
                 onSave = { profile -> scope.launch { runCatching { db.companyProfileDao().save(profile) }.onFailure { error = it.message ?: "No se pudo guardar el perfil" } } })
+             "Acerca de" -> AboutScreen(Modifier.padding(padding))
             "Configuración" -> BillingSettingsScreen(
                 Modifier.padding(padding),
                 roundToTwoDecimals = roundToTwoDecimals,
@@ -728,6 +729,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         var displayedDate by remember(offerDetails.id, dateFormat) {
             mutableStateOf(formatDocumentDate(conversionDate, dateFormat))
         }
+        var suggestedNumber by remember(offerDetails.id) { mutableStateOf(conversionNumber) }
         AlertDialog(
             onDismissRequest = { convertingOffer = null },
             title = { Text("Convertir a factura") },
@@ -735,7 +737,17 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("La oferta original se conservará. Revisa los datos de la nueva factura.")
                     OutlinedTextField(conversionNumber, { conversionNumber = it }, label = { Text("Número de factura") }, supportingText = { Text("Número recomendado; puedes modificarlo.") }, singleLine = true)
-                    DateInputField(displayedDate, dateFormat, "Fecha de emisión") { displayedDate = it }
+                    DateInputField(displayedDate, dateFormat, "Fecha de emisión") {
+                        displayedDate = it
+                        val rawDate = parseDocumentDate(it, dateFormat)
+                        if (rawDate != null) scope.launch {
+                            runCatching { repository.nextInvoiceNumberPreview(rawDate) }
+                                .onSuccess { next ->
+                                    if (conversionNumber == suggestedNumber) conversionNumber = next
+                                    suggestedNumber = next
+                                }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -759,7 +771,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     }
 
     pendingDelete?.let { (id, isOffer) ->
-        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Eliminar documento") }, text = { Text("Esta acción eliminará definitivamente el borrador y sus conceptos. ¿Continuar?") }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDraft(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el borrador" } } }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } })
+        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Eliminar documento") }, text = { Text("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?") }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDocument(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el documento" } } }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } })
     }
     if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text("Salir de Facturas Rápidas") }, text = { Text("¿Deseas cerrar la aplicación?") }, confirmButton = { TextButton(onClick = { confirmExit = false; (context as? ComponentActivity)?.finish() }) { Text("Salir") } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Seguir trabajando") } })
 
@@ -1175,16 +1187,13 @@ private fun DocumentList(
 ) {
     var searchText by remember { mutableStateOf("") }
     var selectedClientId by remember { mutableStateOf<String?>(null) }
-    var statusFilter by remember { mutableStateOf("TODOS") }
     var clientMenu by remember { mutableStateOf(false) }
-    var statusMenu by remember { mutableStateOf(false) }
-    val filteredDocuments = remember(documents, clients, searchText, selectedClientId, statusFilter) {
+    val filteredDocuments = remember(documents, clients, searchText, selectedClientId) {
         val query = searchText.trim().lowercase()
         documents.filter { document ->
             val clientName = clients.firstOrNull { it.id == document.clientId }?.name.orEmpty()
             (query.isBlank() || document.number.lowercase().contains(query) || clientName.lowercase().contains(query)) &&
-                (selectedClientId == null || document.clientId == selectedClientId) &&
-                (statusFilter == "TODOS" || document.status == statusFilter)
+                (selectedClientId == null || document.clientId == selectedClientId)
         }
     }
     val grouped = filteredDocuments.groupBy { it.date.take(7) }.toSortedMap(compareByDescending { it })
@@ -1208,22 +1217,12 @@ private fun DocumentList(
                     }
                 }
             }
-            Box(Modifier.weight(1f)) {
-                OutlinedButton(onClick = { statusMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(when(statusFilter) { "BORRADOR" -> "Borradores"; "EMITIDA" -> "Emitidas"; else -> "Todos los estados" }, maxLines = 1)
-                }
-                DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
-                    listOf("TODOS" to "Todos los estados", "BORRADOR" to "Borradores", "EMITIDA" to "Emitidas").forEach { (value, label) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = { statusFilter = value; statusMenu = false })
-                    }
-                }
-            }
         }
         if (documents.isEmpty()) {
             Text(if (isOffer) "Todavía no hay ofertas. Pulsa + para crear la primera." else "Todavía no hay facturas. Pulsa + para crear la primera.", style = MaterialTheme.typography.bodyMedium)
         } else if (filteredDocuments.isEmpty()) {
             Text("No hay documentos que coincidan con esos filtros.", style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { searchText = ""; selectedClientId = null; statusFilter = "TODOS" }) { Text("Limpiar filtros") }
+            TextButton(onClick = { searchText = ""; selectedClientId = null }) { Text("Limpiar filtros") }
         } else {
             Text("${filteredDocuments.size} resultado(s)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1238,16 +1237,15 @@ private fun DocumentList(
                             Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Text(document.number, style = MaterialTheme.typography.titleMedium)
-                                    Text(document.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
                                 Text("Fecha: ${formatDocumentDate(document.date, dateFormat)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
                                 Row {
                                     TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
-                                    if (document.status == "BORRADOR") TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
+                                    TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
                                     TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
-                                    if (document.status == "BORRADOR") TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
+                                    TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
                                 }
                             }
                         }
@@ -1318,11 +1316,18 @@ private fun DocumentEditor(
     var c3Reference by remember(initial) { mutableStateOf(initialHeader?.c3Reference ?: "") }
     var clientMenu by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) if (isOffer) "Nueva oferta" else "Nueva factura" else "Editar ${if (isOffer) "oferta" else "factura"}") },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp - 72).coerceAtLeast(240).dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (initial == null) if (isOffer) "Nueva oferta" else "Nueva factura" else "Editar ${if (isOffer) "oferta" else "factura"}", style = MaterialTheme.typography.titleLarge)
+                        Text("Edición de documento", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = "Cerrar editor") }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = if (isOffer) offerNumber else invoiceNumber,
                     onValueChange = { if (isOffer) offerNumber = it else invoiceNumber = it },
@@ -1404,28 +1409,58 @@ private fun DocumentEditor(
                 OutlinedTextField(paymentTerms, { paymentTerms = it }, label = { Text("Condiciones de pago") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(notes, { notes = it }, label = { Text(if (isOffer) "Comentario / Observaciones de la oferta" else "Comentario / Observaciones de la factura") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                onSave(DocumentDraft(
-                    clientId = clientId,
-                    lines = lines.map { DraftLine(it.productId, it.description, it.quantity, it.unitPrice, it.productCode, it.unit, it.warehouse, it.surchargePercent.trim().ifBlank { "0" }) },
-                    issueDate = parseDocumentDate(issueDate.trim(), dateFormat) ?: issueDate.trim(),
-                    dueDate = dueDate.trim().takeIf { it.isNotBlank() }?.let { parseDocumentDate(it, dateFormat) ?: it }.orEmpty(),
-                    validUntil = validUntil.trim().takeIf { it.isNotBlank() }?.let { parseDocumentDate(it, dateFormat) ?: it }.orEmpty(),
-                    notes = notes.trim(),
-                    paymentTerms = paymentTerms.trim(),
-                    paymentMethod = paymentMethod.trim(),
-                    operation = operation.trim(),
-                    contract = contract.trim(),
-                    c3Reference = c3Reference.trim(),
-                    c3Id = initialC3?.id ?: initialHeader?.c3Id ?: initialOffer?.c3Id,
-                    number = if (isOffer) offerNumber.trim() else invoiceNumber.trim()
-                ))
-            }) { Text("Guardar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
-    )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                    Button(onClick = {
+                        onSave(DocumentDraft(
+                            clientId = clientId,
+                            lines = lines.map { DraftLine(it.productId, it.description, it.quantity, it.unitPrice, it.productCode, it.unit, it.warehouse, it.surchargePercent.trim().ifBlank { "0" }) },
+                            issueDate = parseDocumentDate(issueDate.trim(), dateFormat) ?: issueDate.trim(),
+                            dueDate = dueDate.trim().takeIf { it.isNotBlank() }?.let { parseDocumentDate(it, dateFormat) ?: it }.orEmpty(),
+                            validUntil = validUntil.trim().takeIf { it.isNotBlank() }?.let { parseDocumentDate(it, dateFormat) ?: it }.orEmpty(),
+                            notes = notes.trim(), paymentTerms = paymentTerms.trim(), paymentMethod = paymentMethod.trim(),
+                            operation = operation.trim(), contract = contract.trim(), c3Reference = c3Reference.trim(),
+                            c3Id = initialC3?.id ?: initialHeader?.c3Id ?: initialOffer?.c3Id,
+                            number = if (isOffer) offerNumber.trim() else invoiceNumber.trim()
+                        ))
+                    }, modifier = Modifier.weight(1f)) { Text("Guardar") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutScreen(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Facturas Rápidas", style = MaterialTheme.typography.headlineSmall)
+                Text("Herramienta de facturación local y sin conexión para organizar facturas, ofertas, comprobantes C3, clientes, productos y documentos PDF. Los datos se guardan en el dispositivo y pueden intercambiarse mediante copias de seguridad con la edición de Windows.")
+                HorizontalDivider()
+                Text("Creado por", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text("Daniel Antonio García Gutiérrez", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        Text("Licencias de código abierto", style = MaterialTheme.typography.titleLarge)
+        Text("El proyecto utiliza componentes de terceros bajo sus respectivas licencias. Se conservan sus avisos y condiciones en las distribuciones correspondientes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val licenses = listOf(
+            "Apache License 2.0" to "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.",
+            "Eclipse Public License 1.0" to "JUnit 4.",
+            "MIT License" to "PDFsharp para la generación de documentos PDF en Windows.",
+            "Dominio público" to "SQLite y System.Data.SQLite."
+        )
+        licenses.forEach { (name, details) ->
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Text("Facturas Rápidas es un proyecto independiente. Las marcas y bibliotecas de terceros pertenecen a sus respectivos titulares.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 internal fun lineTotal(quantity: String, price: String, roundToTwoDecimals: Boolean = true): String = runCatching {
@@ -1453,7 +1488,7 @@ private fun DocumentDetailDialog(
     val number = invoice?.number ?: offer?.number.orEmpty()
     val clientId = invoice?.clientId ?: offer?.clientId
     val total = invoice?.total ?: offer?.total.orEmpty()
-    val canEdit = (offer?.status ?: invoice?.status) == "BORRADOR"
+    val canEdit = true
     val canConvert = offer != null && offer.convertedInvoiceId == null
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
 
@@ -1483,7 +1518,6 @@ private fun DocumentDetailDialog(
                 ) {
                     Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
                     Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
-                    Text("Estado: ${invoice?.status ?: offer?.status.orEmpty()}")
                     if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}")
                     if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}")
                     Text("Conceptos", style = MaterialTheme.typography.titleMedium)
@@ -1542,8 +1576,6 @@ private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>,
                     Column(Modifier.padding(14.dp)) {
                         Text(client.name, style = MaterialTheme.typography.titleMedium)
                         if (client.taxCode.isNotBlank()) Text("Identificación: ${client.taxCode}")
-                        if (client.phone.isNotBlank()) Text("Teléfono: ${client.phone}")
-                        if (client.email.isNotBlank()) Text(client.email)
                         if (client.address.isNotBlank()) Text(client.address)
                         Row {
                             TextButton(onClick = { editing = client; creating = true }) { Text("Editar") }

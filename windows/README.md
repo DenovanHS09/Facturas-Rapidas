@@ -9,7 +9,7 @@ La edición de escritorio mantiene WinForms sobre .NET Framework 4.8 y x86 para 
 - La navegación lateral se contrae automáticamente a una barra compacta en ventanas estrechas; cada acceso conserva su nombre accesible y muestra una ayuda emergente.
 - El ancho de las tarjetas del inicio se recalcula al redimensionar la ventana para aprovechar el espacio disponible.
 - La importación de C3 desde libros XLSX de Versat está disponible tanto en Inicio como en el módulo C3. Cada hoja con datos de producto genera una factura independiente, conserva fecha, producto, código, unidad, cantidad, precio, bodega, comentario y recargo; intenta asociar el cliente y producto con los registros locales y evita duplicar referencias C3 ya importadas.
-- Los registros sin cliente coincidente se informan por separado para que puedan corregirse en Clientes antes de repetir la importación. Los documentos importados quedan como borradores editables.
+- Los registros sin cliente coincidente se informan por separado para que puedan corregirse en Clientes antes de repetir la importación. Los documentos importados quedan disponibles para edición.
 
 ## Consistencia de documentos PDF
 
@@ -41,3 +41,7 @@ Se revisaron estas alternativas antes de añadir dependencias:
 - [MaterialSkin.2 en NuGet](https://www.nuget.org/packages/MaterialSkin.2/)
 - [Krypton.Toolkit en NuGet](https://www.nuget.org/packages/Krypton.Toolkit/)
 - [Requisitos de .NET Framework 4.8](https://learn.microsoft.com/dotnet/framework/get-started/system-requirements)
+
+## Acerca de
+
+La aplicación incluye una sección **Acerca de** en la navegación de Windows con la descripción del proyecto, la autoría de Daniel Antonio García Gutiérrez y el resumen de licencias de código abierto utilizadas. Los editores de facturas y ofertas presentan acciones en dos filas, con botones de mayor legibilidad y símbolos de acceso rápido compatibles con fuentes estándar de Windows 7.

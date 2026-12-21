@@ -20,14 +20,14 @@ namespace FacturasRapidas.Windows
 
         public PdfLayoutEditorForm(Database db)
         {
-            _db=db;Text="Ubicación y tamaño de firma y cuño";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;Width=560;Height=680;MinimumSize=new Size(460,440);AutoScaleMode=AutoScaleMode.Dpi;AutoScroll=true;Font=new Font("Segoe UI",9F);BackColor=Color.FromArgb(242,246,249);
-            var instructions=new Label{Dock=DockStyle.Top,Height=48,Text="Arrastra los elementos para moverlos. Arrastra la esquina inferior derecha para cambiar su tamaño.",Padding=new Padding(12,10,12,0),ForeColor=Color.FromArgb(75,90,105)};
-            _page.Size=new Size(420,594);_page.BackColor=Color.White;_page.BorderStyle=BorderStyle.FixedSingle;_page.Location=new Point(Math.Max(12,(ClientSize.Width-420)/2),62);_page.Anchor=AnchorStyles.Top;
+            _db=db;Text="Ubicación y tamaño de firma y cuño";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;Width=640;Height=760;MinimumSize=new Size(520,560);AutoScaleMode=AutoScaleMode.Dpi;AutoScroll=true;Font=new Font("Segoe UI",9F);BackColor=Color.FromArgb(242,246,249);
+            var instructions=new Label{Dock=DockStyle.Top,Height=58,Text="MOVER: arrastra el interior del recuadro.\r\nREDIMENSIONAR: arrastra el tirador azul grande de la esquina inferior derecha.",Padding=new Padding(14,9,12,0),ForeColor=Color.FromArgb(45,58,72),Font=new Font("Segoe UI",9.5F,FontStyle.Bold)};
+            _page.Size=new Size(420,594);_page.BackColor=Color.White;_page.BorderStyle=BorderStyle.FixedSingle;_page.Location=new Point(Math.Max(12,(ClientSize.Width-420)/2),72);_page.Anchor=AnchorStyles.Top;
             _page.Paint+=DrawSamplePage;
             _signature=CreateBox("FIRMA",Color.FromArgb(100,103,80,190),"signature",GetInt("signature_x",45),GetInt("signature_y",735),GetInt("signature_width",110),GetInt("signature_height",45));
             _stamp=CreateBox("CUÑO",Color.FromArgb(105,190,145,45),"stamp",GetInt("stamp_x",170),GetInt("stamp_y",720),GetInt("stamp_width",75),GetInt("stamp_height",75));
             _page.Controls.Add(_signature);_page.Controls.Add(_stamp);
-            _coordinates.Dock=DockStyle.Bottom;_coordinates.Height=28;_coordinates.TextAlign=ContentAlignment.MiddleCenter;_coordinates.ForeColor=Color.DimGray;
+            _coordinates.Dock=DockStyle.Bottom;_coordinates.Height=42;_coordinates.TextAlign=ContentAlignment.MiddleCenter;_coordinates.ForeColor=Color.FromArgb(25,42,58);_coordinates.BackColor=Color.FromArgb(225,235,242);_coordinates.Font=new Font("Segoe UI",9F,FontStyle.Bold);
             var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=48,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8)};
             var save=new Button{Text="Guardar posición",DialogResult=DialogResult.OK,Width=130};var cancel=new Button{Text="Cancelar",DialogResult=DialogResult.Cancel,Width=95};buttons.Controls.Add(save);buttons.Controls.Add(cancel);
             Controls.Add(_page);Controls.Add(_coordinates);Controls.Add(buttons);Controls.Add(instructions);AcceptButton=save;CancelButton=cancel;
@@ -37,10 +37,10 @@ namespace FacturasRapidas.Windows
         private LayoutBox CreateBox(string title,Color color,string prefix,int x,int y,int width,int height)
         {
             var box=new LayoutBox(title,color){Size=new Size(Px(width),Px(height)),Location=new Point(Px(x),Px(y)),Cursor=Cursors.SizeAll,MinimumSize=new Size(38,24)};
-            box.MouseDown+=delegate(object sender,MouseEventArgs e){_active=box;_offset=e.Location;_resizing=e.X>=box.Width-14&&e.Y>=box.Height-14;};
+            box.MouseDown+=delegate(object sender,MouseEventArgs e){_active=box;_offset=e.Location;_resizing=e.X>=box.Width-30&&e.Y>=box.Height-30;box.BringToFront();};
             box.MouseMove+=delegate(object sender,MouseEventArgs e)
             {
-                if(_active!=box||e.Button!=MouseButtons.Left)return;
+                if(_active!=box||e.Button!=MouseButtons.Left){box.Cursor=e.X>=box.Width-30&&e.Y>=box.Height-30?Cursors.SizeNWSE:Cursors.SizeAll;return;}
                 if(_resizing){box.Width=Math.Max(38,e.X);box.Height=Math.Max(24,e.Y);}
                 else{box.Left=Math.Max(0,Math.Min(_page.ClientSize.Width-box.Width,box.Left+e.X-_offset.X));box.Top=Math.Max(0,Math.Min(_page.ClientSize.Height-box.Height,box.Top+e.Y-_offset.Y));}
                 UpdateCoordinates();
@@ -101,11 +101,18 @@ namespace FacturasRapidas.Windows
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            using(var font=new Font("Segoe UI",8F,FontStyle.Bold))using(var brush=new SolidBrush(Color.FromArgb(35,45,55)))
-            using(var pen=new Pen(Color.FromArgb(65,55,55),1.5F))
+            using(var font=new Font("Segoe UI",9F,FontStyle.Bold))
+            using(var brush=new SolidBrush(Color.FromArgb(24,38,52)))
+            using(var outline=new Pen(Color.FromArgb(28,92,125),3F))
+            using(var handleBrush=new SolidBrush(Color.FromArgb(0,145,190)))
+            using(var handlePen=new Pen(Color.White,2F))
             {
+                e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                e.Graphics.DrawRectangle(outline,2,2,Width-5,Height-5);
                 var size=e.Graphics.MeasureString(_title,font);e.Graphics.DrawString(_title,font,brush,(Width-size.Width)/2,(Height-size.Height)/2);
-                e.Graphics.DrawRectangle(pen,Width-10,Height-10,7,7);
+                var handle=new Rectangle(Math.Max(0,Width-27),Math.Max(0,Height-27),24,24);
+                e.Graphics.FillRectangle(handleBrush,handle);e.Graphics.DrawRectangle(handlePen,handle);
+                for(int offset=7;offset<=17;offset+=5)e.Graphics.DrawLine(handlePen,handle.Right-offset,handle.Bottom-3,handle.Right-3,handle.Bottom-offset);
             }
         }
     }

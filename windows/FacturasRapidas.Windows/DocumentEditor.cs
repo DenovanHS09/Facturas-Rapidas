@@ -18,6 +18,7 @@ namespace FacturasRapidas.Windows
         private readonly bool _roundPrices;
         private readonly ComboBox _client = new ComboBox();
         private readonly TextBox _number = new TextBox();
+        private string _lastSuggestedNumber;
         private readonly TextBox _date = new TextBox();
         private readonly TextBox _due = new TextBox();
         private readonly TextBox _notes = new TextBox();
@@ -34,6 +35,7 @@ namespace FacturasRapidas.Windows
             _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;
             Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=760; MinimumSize=new Size(680,520); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font("Segoe UI",9);
             Build();
+            _date.TextChanged+=delegate{if(_documentId==null&&!String.IsNullOrEmpty(_lastSuggestedNumber)&&_number.Text==_lastSuggestedNumber){_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;}};
             LoadData();
         }
 
@@ -49,7 +51,7 @@ namespace FacturasRapidas.Windows
             _products=_db.Query("SELECT id,code,name,CASE WHEN TRIM(COALESCE(code,''))='' THEN name ELSE code || ' · ' || name END AS displayName FROM products ORDER BY name");
             productCol.ValueMember="id"; productCol.DisplayMember="displayName"; productCol.DataSource=_products; productCol.DisplayStyleForCurrentCellOnly=true; productCol.DropDownWidth=380; productCol.MaxDropDownItems=18;
             _lines.Columns.Insert(0,productCol);
-            _lines.Columns["description"].FillWeight=145; _lines.Columns["description"].MinimumWidth=120; _lines.Columns["quantity"].FillWeight=55; _lines.Columns["quantity"].MinimumWidth=58; _lines.Columns["unitPrice"].FillWeight=65; _lines.Columns["unitPrice"].MinimumWidth=68; _lines.Columns["surcharge"].FillWeight=55; _lines.Columns["surcharge"].MinimumWidth=62; _lines.Columns["code"].FillWeight=65; _lines.Columns["code"].MinimumWidth=72; _lines.Columns["unit"].FillWeight=35; _lines.Columns["unit"].MinimumWidth=42; _lines.Columns["lineTotal"].FillWeight=70; _lines.Columns["lineTotal"].MinimumWidth=76;
+            _lines.Columns["description"].FillWeight=145; _lines.Columns["description"].MinimumWidth=120; _lines.Columns["quantity"].FillWeight=55; _lines.Columns["quantity"].MinimumWidth=58; _lines.Columns["unitPrice"].FillWeight=48; _lines.Columns["unitPrice"].MinimumWidth=68; _lines.Columns["surcharge"].FillWeight=42; _lines.Columns["surcharge"].MinimumWidth=62; _lines.Columns["code"].FillWeight=48; _lines.Columns["code"].MinimumWidth=72; _lines.Columns["unit"].FillWeight=35; _lines.Columns["unit"].MinimumWidth=42; _lines.Columns["lineTotal"].FillWeight=52; _lines.Columns["lineTotal"].MinimumWidth=76;
             _lines.DataError+=delegate(object sender,DataGridViewDataErrorEventArgs e){e.ThrowException=false;e.Cancel=true;};
             _lines.CellFormatting+=delegate(object sender,DataGridViewCellFormattingEventArgs e){if(e.RowIndex>=0&&e.ColumnIndex==_lines.Columns["product"].Index&&e.Value!=null){var productId=Convert.ToString(e.Value);var match=_products.Select("id='"+productId.Replace("'","''")+"'");if(match.Length>0){e.Value=Convert.ToString(match[0]["displayName"]);e.FormattingApplied=true;}else{e.Value="Producto no disponible";e.FormattingApplied=true;}}}; _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
             root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
@@ -94,10 +96,22 @@ namespace FacturasRapidas.Windows
             bottom.Resize+=delegate{adaptBottom();};
             adaptBottom();
             root.Controls.Add(bottom,0,4); root.SetColumnSpan(bottom,4);
-            var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=42,FlowDirection=FlowDirection.RightToLeft};
-            var save=new Button{Text="Guardar documento",Width=145,Height=34,DialogResult=DialogResult.None}; save.Click+=delegate{try{SaveDocument(); DialogResult=DialogResult.OK; Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
-            var cancel=new Button{Text="Cancelar",Width=95,Height=34}; cancel.Click+=delegate{Close();}; buttons.Controls.Add(save); buttons.Controls.Add(cancel);
-            Controls.Add(buttons); Controls.Add(root);
+            var footer=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=82,Padding=new Padding(10,3,10,6),ColumnCount=1,RowCount=2,BackColor=Color.FromArgb(239,243,248)};
+            footer.RowStyles.Add(new RowStyle(SizeType.Absolute,36));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            var editActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoScroll=true,Padding=new Padding(0,1,0,1)};
+            var addLine=new Button{Text="＋ Añadir concepto",Width=160,Height=32,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(3)};
+            addLine.Click+=delegate{int index=_lines.Rows.Add();if(index>=0&&_lines.Columns.Contains("description"))_lines.CurrentCell=_lines.Rows[index].Cells["description"];};
+            var removeLine=new Button{Text="− Quitar seleccionado",Width=175,Height=32,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(3)};
+            removeLine.Click+=delegate{if(_lines.CurrentRow!=null&&!_lines.CurrentRow.IsNewRow)_lines.Rows.Remove(_lines.CurrentRow);};
+            editActions.Controls.Add(addLine);editActions.Controls.Add(removeLine);
+            var saveActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=false,Padding=new Padding(0,2,0,0)};
+            var save=new Button{Text="Guardar documento",Width=166,Height=36,DialogResult=DialogResult.None,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(4,1,3,1)};
+            save.Click+=delegate{try{SaveDocument(); DialogResult=DialogResult.OK; Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
+            var cancel=new Button{Text="Cancelar",Width=112,Height=36,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(4,1,3,1)};
+            cancel.Click+=delegate{Close();};
+            saveActions.Controls.Add(save);saveActions.Controls.Add(cancel);
+            footer.Controls.Add(editActions,0,0);footer.Controls.Add(saveActions,0,1);
+            Controls.Add(footer); Controls.Add(root);
             _client.DataSource=_db.Query("SELECT id,name FROM clients ORDER BY name"); _client.DisplayMember="name"; _client.ValueMember="id";
         }
 
@@ -137,7 +151,7 @@ namespace FacturasRapidas.Windows
         private void LoadData()
         {
             _date.Text=DateTime.Today.ToString("yyyy-MM-dd");
-            if(_documentId==null){_number.Text=NextNumber(); if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException("El C3 ya no existe.");_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=Convert.ToString(batch.Rows[0]["issueDate"]);_date.ReadOnly=true;} return;}
+            if(_documentId==null){if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException("El C3 ya no existe.");_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=Convert.ToString(batch.Rows[0]["issueDate"]);_date.ReadOnly=true;}_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;return;}
             var h=_db.Query(_offer?"SELECT * FROM offers WHERE id=@id":"SELECT * FROM invoices WHERE id=@id",Database.P("@id",_documentId));
             if(h.Rows.Count==0)throw new InvalidOperationException("El documento no existe.");
             var r=h.Rows[0]; _number.Text=Convert.ToString(r["number"]); _date.Text=Convert.ToString(r["issueDate"]); _due.Text=Convert.ToString(r[_offer?"validUntil":"dueDate"]); _notes.Text=Convert.ToString(r["notes"]); _terms.Text=Convert.ToString(r["paymentTerms"]); _payment.Text=Convert.ToString(r["paymentMethod"]); _operation.Text=Convert.ToString(r["operation"]); _contract.Text=Convert.ToString(r["contract"]);
@@ -158,7 +172,7 @@ namespace FacturasRapidas.Windows
 
         private string NextNumber()
         {
-            var table=_db.Query(_offer?"SELECT number FROM offers":"SELECT number FROM invoices");
+            var table=_db.Query(_offer?"SELECT number FROM offers WHERE substr(issueDate,1,7)=@month":"SELECT number FROM invoices WHERE substr(issueDate,1,7)=@month",Database.P("@month",_date.Text.Length>=7?_date.Text.Substring(0,7):DateTime.Today.ToString("yyyy-MM")));
             var prefix=_offer?"OF-":"FA-"; long max=0;
             foreach(DataRow row in table.Rows){var n=Convert.ToString(row["number"]); long value; var digits=new string(n.Reverse().TakeWhile(Char.IsDigit).Reverse().ToArray()); if(Int64.TryParse(digits,out value)&&value>max)max=value;}
             return prefix+(max+1).ToString("D6",CultureInfo.InvariantCulture);
@@ -213,8 +227,8 @@ namespace FacturasRapidas.Windows
                 using(var cmd=new SQLiteCommand(connection))
                 {
                     cmd.Transaction=transaction;
-                    if(_offer)cmd.CommandText="INSERT OR REPLACE INTO offers(id,number,clientId,issueDate,validUntil,status,total,convertedInvoiceId,notes,paymentTerms,subtotal,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Id) VALUES(@id,@number,@client,@date,@due,'BORRADOR',@total,NULL,@notes,@terms,@subtotal,@surcharge,@payment,@operation,@contract,'',@c3)";
-                    else cmd.CommandText="INSERT OR REPLACE INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'BORRADOR',@subtotal,@total,@notes,@due,@terms,@surcharge,@payment,@operation,@contract,'','',@c3)";
+                    if(_offer)cmd.CommandText="INSERT OR REPLACE INTO offers(id,number,clientId,issueDate,validUntil,status,total,convertedInvoiceId,notes,paymentTerms,subtotal,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Id) VALUES(@id,@number,@client,@date,@due,'EMITIDA',@total,NULL,@notes,@terms,@subtotal,@surcharge,@payment,@operation,@contract,'',@c3)";
+                    else cmd.CommandText="INSERT OR REPLACE INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'EMITIDA',@subtotal,@total,@notes,@due,@terms,@surcharge,@payment,@operation,@contract,'','',@c3)";
                     cmd.Parameters.AddWithValue("@id",id);cmd.Parameters.AddWithValue("@number",_number.Text.Trim());cmd.Parameters.AddWithValue("@client",clientId);cmd.Parameters.AddWithValue("@date",_date.Text);cmd.Parameters.AddWithValue("@due",_due.Text);cmd.Parameters.AddWithValue("@notes",_notes.Text);cmd.Parameters.AddWithValue("@terms",_terms.Text);cmd.Parameters.AddWithValue("@payment",_payment.Text);cmd.Parameters.AddWithValue("@operation",_operation.Text);cmd.Parameters.AddWithValue("@contract",_contract.Text);cmd.Parameters.AddWithValue("@subtotal",BillingRules.Store(subtotal));cmd.Parameters.AddWithValue("@surcharge",BillingRules.Store(surTotal));cmd.Parameters.AddWithValue("@total",BillingRules.Store(subtotal+surTotal));cmd.Parameters.AddWithValue("@c3",_c3Id==null?(object)DBNull.Value:_c3Id);cmd.ExecuteNonQuery();
                     cmd.Parameters.Clear();cmd.CommandText="DELETE FROM document_lines WHERE documentId=@id AND documentType=@type";cmd.Parameters.AddWithValue("@id",id);cmd.Parameters.AddWithValue("@type",type);cmd.ExecuteNonQuery();
                     foreach(var line in normalized){cmd.Parameters.Clear();cmd.CommandText="INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) VALUES(@id,@doc,@type,@product,@description,@quantity,@price,@total,@code,@unit,@percent,@surcharge,'')";cmd.Parameters.AddWithValue("@id",line[0]);cmd.Parameters.AddWithValue("@doc",line[1]);cmd.Parameters.AddWithValue("@type",line[2]);cmd.Parameters.AddWithValue("@product",line[3]??(object)DBNull.Value);cmd.Parameters.AddWithValue("@description",line[4]);cmd.Parameters.AddWithValue("@quantity",line[5]);cmd.Parameters.AddWithValue("@price",line[6]);cmd.Parameters.AddWithValue("@total",line[7]);cmd.Parameters.AddWithValue("@code",line[8]);cmd.Parameters.AddWithValue("@unit",line[9]);cmd.Parameters.AddWithValue("@percent",line[10]);cmd.Parameters.AddWithValue("@surcharge",line[11]);cmd.ExecuteNonQuery();}

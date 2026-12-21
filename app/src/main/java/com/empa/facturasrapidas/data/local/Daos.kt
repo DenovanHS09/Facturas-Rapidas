@@ -22,10 +22,11 @@ import kotlinx.coroutines.flow.Flow
  @Query("SELECT COUNT(*) FROM document_lines WHERE productId = :id") suspend fun documentReferences(id: String): Int
 }
 @Dao interface InvoiceDao {
- @Query("DELETE FROM invoices WHERE id = :id AND status = 'BORRADOR'") suspend fun deleteDraft(id: String): Int
+ @Query("DELETE FROM invoices WHERE id = :id") suspend fun deleteDocument(id: String): Int
  @Query("SELECT * FROM invoices ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<InvoiceEntity>>
  @Query("SELECT * FROM invoices WHERE id = :id LIMIT 1") suspend fun findById(id: String): InvoiceEntity?
  @Query("SELECT COUNT(*) FROM invoices") suspend fun count(): Int
+ @Query("SELECT number FROM invoices WHERE substr(issueDate, 1, 7) = :month") suspend fun numbersForMonth(month: String): List<String>
  @Query("SELECT number FROM invoices") suspend fun allNumbers(): List<String>
  @Query("SELECT * FROM invoices WHERE number = :number LIMIT 1") suspend fun findByNumber(number: String): InvoiceEntity?
  @Query("SELECT * FROM invoices WHERE c3Reference = :reference LIMIT 1") suspend fun findByC3Reference(reference: String): InvoiceEntity?
@@ -36,10 +37,11 @@ import kotlinx.coroutines.flow.Flow
  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(invoice: InvoiceEntity)
 }
 @Dao interface OfferDao {
- @Query("DELETE FROM offers WHERE id = :id AND status = 'BORRADOR' AND convertedInvoiceId IS NULL") suspend fun deleteDraft(id: String): Int
+ @Query("DELETE FROM offers WHERE id = :id AND convertedInvoiceId IS NULL") suspend fun deleteDocument(id: String): Int
  @Query("SELECT * FROM offers ORDER BY issueDate DESC, number DESC") fun observeAll(): Flow<List<OfferEntity>>
  @Query("SELECT * FROM offers WHERE id = :id LIMIT 1") suspend fun findById(id: String): OfferEntity?
  @Query("SELECT COUNT(*) FROM offers") suspend fun count(): Int
+ @Query("SELECT number FROM offers WHERE substr(issueDate, 1, 7) = :month") suspend fun numbersForMonth(month: String): List<String>
  @Query("SELECT number FROM offers") suspend fun allNumbers(): List<String>
  @Query("SELECT * FROM offers WHERE c3Id = :c3Id ORDER BY number") fun observeForC3(c3Id: String): Flow<List<OfferEntity>>
  @Query("SELECT * FROM offers WHERE c3Id = :c3Id") suspend fun findForC3(c3Id: String): List<OfferEntity>
