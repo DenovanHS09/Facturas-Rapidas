@@ -51,7 +51,12 @@ object PdfExporter {
         var y = 0f
 
         fun text(value: String, x: Float, baseline: Float, paint: Paint = normal) {
-            canvas?.drawText(value.take(100), x, baseline, paint)
+            canvas?.drawText(value, x, baseline, paint)
+        }
+        fun wrappedText(value: String, x: Float, baseline: Float, width: Float, paint: Paint = normal): Int {
+            val parts = wrapPdfText(value, width) { candidate -> paint.measureText(candidate) }
+            parts.forEachIndexed { index, part -> canvas?.drawText(part, x, baseline + index * 11f, paint) }
+            return parts.size
         }
         fun line(yLine: Float) { canvas?.drawLine(LEFT, yLine, RIGHT, yLine, normal) }
         fun startPage() {
@@ -314,6 +319,34 @@ object PdfExporter {
             }
         }, PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300)).setMinMargins(PrintAttributes.Margins.NO_MARGINS).build())
     }
+}
+
+internal fun wrapPdfText(value: String, maxWidth: Float, measureText: (String) -> Float): List<String> {
+    if (maxWidth <= 0f) return listOf(value)
+    val result = mutableListOf<String>()
+    value.replace("\\r", "").split('\\n').forEach { paragraph ->
+        if (paragraph.isEmpty()) result.add("")
+        else {
+            var line = ""
+            paragraph.split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
+                val candidate = if (line.isEmpty()) word else "$line $word"
+                if (measureText(candidate) <= maxWidth) line = candidate
+                else {
+                    if (line.isNotEmpty()) { result.add(line); line = "" }
+                    var remaining = word
+                    while (remaining.isNotEmpty() && measureText(remaining) > maxWidth) {
+                        var cut = 1
+                        while (cut < remaining.length && measureText(remaining.substring(0, cut + 1)) <= maxWidth) cut++
+                        result.add(remaining.substring(0, cut))
+                        remaining = remaining.substring(cut)
+                    }
+                    line = remaining
+                }
+            }
+            if (line.isNotEmpty()) result.add(line)
+        }
+    }
+    return result.ifEmpty { listOf("") }
 }
 
 private object SpanishAmountWords {
