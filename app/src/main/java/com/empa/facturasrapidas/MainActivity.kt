@@ -1643,6 +1643,7 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
 @Composable
 private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasrapidas.data.local.CompanyProfileEntity, onSave: (com.empa.facturasrapidas.data.local.CompanyProfileEntity) -> Unit) {
     val context = LocalContext.current
+    var imageError by remember { mutableStateOf<String?>(null) }
     var legalName by remember(profile) { mutableStateOf(profile.legalName) }
     var address by remember(profile) { mutableStateOf(profile.address) }
     var ministry by remember(profile) { mutableStateOf(profile.ministry) }
@@ -1679,21 +1680,22 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         }.onSuccess { (encoded, bytes) ->
             logoUri = encoded
             logoBytes = bytes
-        }.onFailure { error = it.message ?: "No se pudo guardar el logotipo." }
+        }.onFailure { imageError = it.message ?: "No se pudo guardar el logotipo." }
     }
     val signaturePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching { persistImage(uri) }
             .onSuccess { signatureUri = it }
-            .onFailure { error = it.message ?: "No se pudo guardar la firma." }
+            .onFailure { imageError = it.message ?: "No se pudo guardar la firma." }
     }
     val stampPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching { persistImage(uri) }
             .onSuccess { stampUri = it }
-            .onFailure { error = it.message ?: "No se pudo guardar el cuño." }
+            .onFailure { imageError = it.message ?: "No se pudo guardar el cuño." }
     }
     Column(modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Perfil de empresa", style = MaterialTheme.typography.titleLarge)
         Text("Estos datos se utilizarán como encabezado y pie de los documentos PDF.")
+        imageError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         OutlinedTextField(ministry, { ministry = it }, label = { Text("Organismo (MINCIN)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(legalName, { legalName = it }, label = { Text("Empresa") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(companyCode, { companyCode = it }, label = { Text("Código de empresa") }, modifier = Modifier.fillMaxWidth())
