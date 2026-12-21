@@ -70,7 +70,6 @@ object DatabaseBackup {
                 "No se encontró la base de datos actual para proteger la restauración."
             }
             validateDatabase(target)
-            target.copyTo(rollback, overwrite = true)
             database.close()
             try {
                 deleteSidecars(target)
@@ -87,7 +86,8 @@ object DatabaseBackup {
                 validateDatabase(target)
                 rollback.delete()
             } catch (restoreError: Exception) {
-                if (!target.exists() && rollback.exists()) {
+                if (rollback.exists()) {
+                    target.delete()
                     if (!rollback.renameTo(target)) {
                         preserveRollback = true
                         throw IllegalStateException(
@@ -95,6 +95,11 @@ object DatabaseBackup {
                             restoreError
                         )
                     }
+                    validateDatabase(target)
+                    throw IllegalStateException(
+                        "No se pudo completar la restauración. Se recuperó la base de datos anterior.",
+                        restoreError
+                    )
                 }
                 throw restoreError
             }
