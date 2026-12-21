@@ -77,7 +77,7 @@ object DatabaseBackup {
             source, 0, source.size, BitmapFactory.Options().apply { inSampleSize = sample }
         ) ?: throw IllegalArgumentException("No se pudo procesar la imagen seleccionada.")
         try {
-            repeat(8) {
+            for (attempt in 0 until 8) {
                 val output = ByteArrayOutputStream()
                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
                     "No se pudo optimizar la imagen seleccionada."
