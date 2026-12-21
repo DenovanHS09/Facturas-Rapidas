@@ -32,7 +32,7 @@ namespace FacturasRapidas.Windows
         public DocumentEditor(Database db, bool offer, string documentId, string c3Id, bool roundPrices)
         {
             _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;
-            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=720; MinimumSize=new Size(700,520); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font("Segoe UI",9);
+            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=760; MinimumSize=new Size(680,520); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font("Segoe UI",9);
             Build();
             LoadData();
         }
@@ -41,7 +41,7 @@ namespace FacturasRapidas.Windows
         {
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=4,RowCount=5};
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,8)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,210));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,36)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,8)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,252));
             AddField(root,"Cliente",_client,0,0); AddField(root,"Número",_number,2,0); AddField(root,"Fecha",_date,0,1); AddField(root,_offer?"Válida hasta":"Vence",_due,2,1);
             _client.DropDownStyle=ComboBoxStyle.DropDownList;
             _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código"); _lines.Columns.Add("unit","UM"); _lines.Columns.Add("lineTotal","Importe"); _lines.Columns["lineTotal"].ReadOnly=true;
@@ -53,23 +53,46 @@ namespace FacturasRapidas.Windows
             _lines.DataError+=delegate(object sender,DataGridViewDataErrorEventArgs e){e.ThrowException=false;e.Cancel=true;};
             _lines.CellFormatting+=delegate(object sender,DataGridViewCellFormattingEventArgs e){if(e.RowIndex>=0&&e.ColumnIndex==_lines.Columns["product"].Index&&e.Value!=null){var productId=Convert.ToString(e.Value);var match=_products.Select("id='"+productId.Replace("'","''")+"'");if(match.Length>0){e.Value=Convert.ToString(match[0]["displayName"]);e.FormattingApplied=true;}else{e.Value="Producto no disponible";e.FormattingApplied=true;}}}; _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
             root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
-            var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(0,7,0,0),BackColor=Color.Transparent};
-            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,54)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,46));
-            _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.MinimumSize=new Size(120,100); _notes.Font=new Font("Segoe UI",9F); _notes.AcceptsReturn=true;
-            var notesPanel=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Padding=new Padding(0,0,10,0)};
-            notesPanel.RowStyles.Add(new RowStyle(SizeType.Absolute,23)); notesPanel.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            var notesLabel=new Label{Text="Observaciones / Comentario",Dock=DockStyle.Fill,ForeColor=Color.FromArgb(100,115,130),Font=new Font("Segoe UI",9F,FontStyle.Bold),TextAlign=ContentAlignment.MiddleLeft};
-            notesPanel.Controls.Add(notesLabel,0,0); notesPanel.Controls.Add(_notes,0,1); bottom.Controls.Add(notesPanel,0,0);
-            _terms.Text="";
-            var extra=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=3,Padding=new Padding(4,0,0,0)};
-            extra.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); extra.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            extra.RowStyles.Add(new RowStyle(SizeType.Percent,38)); extra.RowStyles.Add(new RowStyle(SizeType.Percent,38)); extra.RowStyles.Add(new RowStyle(SizeType.Percent,24));
-            extra.Controls.Add(CreateExtraField("Condiciones de pago",_terms),0,0);
-            extra.Controls.Add(CreateExtraField("Forma de pago",_payment),1,0);
-            extra.Controls.Add(CreateExtraField("Tipo de operación",_operation),0,1);
-            extra.Controls.Add(CreateExtraField("Contrato",_contract),1,1);
-            _totals.Dock=DockStyle.Fill; _totals.AutoSize=false; _totals.Font=new Font("Segoe UI",10F,FontStyle.Bold); _totals.TextAlign=ContentAlignment.MiddleLeft; _totals.AutoEllipsis=true;
-            extra.Controls.Add(_totals,0,2); extra.SetColumnSpan(_totals,2); bottom.Controls.Add(extra,1,0);
+            var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(0,8,0,0)};
+            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42));
+            var notesPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,2,12,2)};
+            var notesLabel=new Label{Text="Observaciones / Comentario",Dock=DockStyle.Top,Height=24,ForeColor=Color.FromArgb(100,115,130),Font=new Font("Segoe UI",9F,FontStyle.Bold)};
+            _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.Font=new Font("Segoe UI",9F); _notes.AcceptsReturn=true;
+            notesPanel.Controls.Add(_notes); notesPanel.Controls.Add(notesLabel);
+            var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=3,Padding=new Padding(4,0,0,0)};
+            details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+            details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            AddExtraField(details,"Condiciones de pago",_terms,0,0);
+            AddExtraField(details,"Forma de pago",_payment,1,0);
+            AddExtraField(details,"Tipo de operación",_operation,0,1);
+            AddExtraField(details,"Contrato",_contract,1,1);
+            var totalsPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(8,5,4,3),BackColor=Color.FromArgb(240,244,248)};
+            _totals.Dock=DockStyle.Fill; _totals.AutoSize=false; _totals.TextAlign=ContentAlignment.MiddleLeft; _totals.Font=new Font("Segoe UI",10F,FontStyle.Bold); _totals.AutoEllipsis=true;
+            totalsPanel.Controls.Add(_totals); details.Controls.Add(totalsPanel,0,2); details.SetColumnSpan(totalsPanel,2);
+            bottom.Controls.Add(notesPanel,0,0); bottom.Controls.Add(details,1,0);
+            Action adaptBottom=delegate
+            {
+                bool narrow=ClientSize.Width<820;
+                bottom.SuspendLayout(); details.SuspendLayout();
+                bottom.Controls.Clear(); bottom.ColumnStyles.Clear(); bottom.RowStyles.Clear();
+                if(narrow)
+                {
+                    bottom.ColumnCount=1; bottom.RowCount=2;
+                    bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,112)); bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+                    bottom.Controls.Add(notesPanel,0,0); bottom.Controls.Add(details,0,1);
+                }
+                else
+                {
+                    bottom.ColumnCount=2; bottom.RowCount=1;
+                    bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42));
+                    bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+                    bottom.Controls.Add(notesPanel,0,0); bottom.Controls.Add(details,1,0);
+                }
+                details.ResumeLayout(true); bottom.ResumeLayout(true);
+            };
+            bottom.Resize+=delegate{adaptBottom();};
+            adaptBottom();
             root.Controls.Add(bottom,0,4); root.SetColumnSpan(bottom,4);
             var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=42,FlowDirection=FlowDirection.RightToLeft};
             var save=new Button{Text="Guardar documento",Width=145,Height=34,DialogResult=DialogResult.None}; save.Click+=delegate{try{SaveDocument(); DialogResult=DialogResult.OK; Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
@@ -97,14 +120,12 @@ namespace FacturasRapidas.Windows
             Recalculate();
         }
 
-        private static Control CreateExtraField(string label,TextBox field)
+        private static void AddExtraField(TableLayoutPanel parent,string label,TextBox field,int column,int row)
         {
-            var group=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=new Padding(2,1,4,2),Padding=new Padding(0)};
-            group.RowStyles.Add(new RowStyle(SizeType.Absolute,18)); group.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            var caption=new Label{Text=label,Dock=DockStyle.Fill,ForeColor=Color.FromArgb(100,115,130),TextAlign=ContentAlignment.MiddleLeft};
-            field.Dock=DockStyle.Fill; field.Margin=new Padding(0,0,0,1);
-            group.Controls.Add(caption,0,0); group.Controls.Add(field,0,1);
-            return group;
+            var group=new Panel{Dock=DockStyle.Fill,Padding=new Padding(3,1,5,3),Margin=new Padding(0)};
+            var caption=new Label{Text=label,Dock=DockStyle.Top,Height=20,ForeColor=Color.FromArgb(100,115,130),AutoEllipsis=true};
+            field.Dock=DockStyle.Bottom;field.Height=28;field.Margin=new Padding(0);
+            group.Controls.Add(field);group.Controls.Add(caption);parent.Controls.Add(group,column,row);
         }
 
         private static void AddField(TableLayoutPanel root,string label,Control field,int col,int row)
