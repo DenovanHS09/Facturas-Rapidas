@@ -32,49 +32,75 @@ object DatabaseBackup {
         }
     }
 
+    /**
+     * Recovers an interrupted atomic restore before Room opens the database.
+     * If the old database was moved aside but the replacement was not installed,
+     * restore the old file. If a database is already present, the swap completed
+     * and the stale rollback can safely be removed.
+     */
+    fun recoverInterruptedRestore(context: Context) {
+        val target = context.getDatabasePath(DATABASE_NAME)
+        val parent = target.parentFile ?: return
+        val temporary = File(parent, "$DATABASE_NAME.restore.tmp")
+        val rollback = File(parent, "$DATABASE_NAME.restore.previous")
+        if (!target.exists() && rollback.exists()) {
+            if (!rollback.renameTo(target)) {
+                throw IllegalStateException("No se pudo recuperar la base de datos anterior tras una restauración interrumpida.")
+            }
+        } else if (target.exists()) {
+            rollback.delete()
+        }
+        temporary.delete()
+    }
+
     fun restore(context: Context, database: AppDatabase, sourceUri: Uri) {
+        val target = context.getDatabasePath(DATABASE_NAME)
+        val parent = target.parentFile ?: throw IllegalStateException("No se pudo localizar la carpeta de la base de datos.")
+        val temporary = File(parent, "$DATABASE_NAME.restore.tmp")
+        val rollback = File(parent, "$DATABASE_NAME.restore.previous")
         var preserveRollback = false
-        val temporary = File(context.cacheDir, "restore-facturas-rapidas.tmp")
-        val rollback = File(context.cacheDir, "restore-facturas-rapidas-previous.db")
-        context.contentResolver.openInputStream(sourceUri)?.use { input ->
-            temporary.outputStream().use { output -> input.copyTo(output) }
-        } ?: throw IllegalArgumentException("No se pudo leer el archivo seleccionado.")
         try {
+            recoverInterruptedRestore(context)
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                temporary.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IllegalArgumentException("No se pudo leer el archivo seleccionado.")
             validateDatabase(temporary)
-            val target = context.getDatabasePath(DATABASE_NAME)
             checkpoint(database, "No se pudo preparar la base de datos actual para restaurar.")
             require(target.exists() && target.length() > 0L) {
                 "No se encontró la base de datos actual para proteger la restauración."
             }
+            validateDatabase(target)
             target.copyTo(rollback, overwrite = true)
             database.close()
             try {
                 deleteSidecars(target)
-                temporary.copyTo(target, overwrite = true)
-                deleteSidecars(target)
+                if (!target.renameTo(rollback)) {
+                    throw IllegalStateException("No se pudo proteger la base de datos actual antes de restaurar.")
+                }
+                if (!temporary.renameTo(target)) {
+                    if (!rollback.renameTo(target)) {
+                        preserveRollback = true
+                        throw IllegalStateException("No se pudo instalar el respaldo ni recuperar la base anterior. Conserva el archivo .restore.previous.")
+                    }
+                    throw IllegalStateException("No se pudo instalar el respaldo. Se recuperó la base de datos anterior.")
+                }
                 validateDatabase(target)
                 rollback.delete()
             } catch (restoreError: Exception) {
-                try {
-                    target.delete()
-                    if (rollback.exists()) rollback.copyTo(target, overwrite = true)
-                    deleteSidecars(target)
-                    validateDatabase(target)
-                } catch (rollbackError: Exception) {
-                    preserveRollback = true
-                    throw IllegalStateException(
-                        "Falló la restauración y no se pudo verificar la recuperación automática. Conserva la copia anterior para recuperarla.",
-                        rollbackError
-                    )
+                if (!target.exists() && rollback.exists()) {
+                    if (!rollback.renameTo(target)) {
+                        preserveRollback = true
+                        throw IllegalStateException(
+                            "Falló la restauración y no se pudo recuperar automáticamente la base anterior. Conserva el archivo .restore.previous.",
+                            restoreError
+                        )
+                    }
                 }
-                throw IllegalStateException(
-                    "No se pudo completar la restauración. Se recuperó la base de datos anterior.",
-                    restoreError
-                )
+                throw restoreError
             }
         } finally {
             temporary.delete()
-            if (!preserveRollback) rollback.delete()
+            if (!preserveRollback && target.exists()) rollback.delete()
         }
     }
 
