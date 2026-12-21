@@ -60,6 +60,9 @@ namespace FacturasRapidas.Windows
             Assert(Convert.ToString(db.Query("SELECT identity_hash FROM room_master_table WHERE id=42").Rows[0][0]) == Database.RoomIdentityHash, "Room identity hash");
             Assert(Convert.ToString(db.Query("PRAGMA integrity_check").Rows[0][0]) == "ok", "Integridad SQLite");
 
+            var portableImageBytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC");
+            var portableImageUri = "data:image/png;base64," + Convert.ToBase64String(portableImageBytes);
+            db.Execute("INSERT OR REPLACE INTO company_profile(id,legalName,address,ministry,phone,email,footer,logoUri,logoBytes,organism,companyCode,unitName,nit,bankPayee,bankAccount,bankBranch,preparedBy,preparedByRole,signatureUri,stampUri) VALUES(1,'Empresa respaldo','','MINCIN','','','',@uri,@bytes,'MINCIN','','','','','','','','',@uri,@uri)", Database.P("@uri", portableImageUri), Database.P("@bytes", portableImageBytes));
             var backupPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".db");
             var corruptPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".db");
             try
@@ -70,6 +73,12 @@ namespace FacturasRapidas.Windows
                 db.Execute("INSERT INTO clients(id,name,taxCode,address,phone,email) VALUES(@id,'Registro posterior al respaldo','','','','')", Database.P("@id", backupSentinel));
                 backups.Import(backupPath);
                 Assert(Convert.ToInt32(db.Query("SELECT COUNT(*) FROM clients WHERE id=@id", Database.P("@id", backupSentinel)).Rows[0][0]) == 0, "Restauración recupera exactamente el estado respaldado");
+                var restoredCompany = db.Query("SELECT logoUri,logoBytes,signatureUri,stampUri FROM company_profile WHERE id=1");
+                Assert(restoredCompany.Rows.Count == 1, "Restauración conserva el perfil de empresa");
+                Assert(Convert.ToString(restoredCompany.Rows[0]["logoUri"]) == portableImageUri, "Respaldo conserva el logotipo portable");
+                Assert(((byte[])restoredCompany.Rows[0]["logoBytes"]).Length == portableImageBytes.Length, "Respaldo conserva los bytes del logotipo");
+                Assert(Convert.ToString(restoredCompany.Rows[0]["signatureUri"]) == portableImageUri, "Respaldo conserva la firma portable");
+                Assert(Convert.ToString(restoredCompany.Rows[0]["stampUri"]) == portableImageUri, "Respaldo conserva el cuño portable");
                 Assert(Convert.ToString(db.Query("PRAGMA integrity_check").Rows[0][0]) == "ok", "Restauración de respaldo SQLite");
                 Assert(db.Query("PRAGMA foreign_key_check").Rows.Count == 0, "Integridad de relaciones tras restaurar");
                 File.WriteAllText(corruptPath, "not a sqlite database");
