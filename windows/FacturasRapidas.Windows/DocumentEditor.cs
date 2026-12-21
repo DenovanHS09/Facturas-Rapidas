@@ -18,6 +18,7 @@ namespace FacturasRapidas.Windows
         private readonly bool _roundPrices;
         private readonly ComboBox _client = new ComboBox();
         private readonly TextBox _number = new TextBox();
+        private string _lastSuggestedNumber;
         private readonly TextBox _date = new TextBox();
         private readonly TextBox _due = new TextBox();
         private readonly TextBox _notes = new TextBox();
@@ -34,6 +35,7 @@ namespace FacturasRapidas.Windows
             _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;
             Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=760; MinimumSize=new Size(680,520); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font("Segoe UI",9);
             Build();
+            _date.TextChanged+=delegate{if(_documentId==null&&!String.IsNullOrEmpty(_lastSuggestedNumber)&&_number.Text==_lastSuggestedNumber){_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;}};
             LoadData();
         }
 
@@ -137,7 +139,7 @@ namespace FacturasRapidas.Windows
         private void LoadData()
         {
             _date.Text=DateTime.Today.ToString("yyyy-MM-dd");
-            if(_documentId==null){if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException("El C3 ya no existe.");_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=Convert.ToString(batch.Rows[0]["issueDate"]);_date.ReadOnly=true;}_number.Text=NextNumber();return;}
+            if(_documentId==null){if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException("El C3 ya no existe.");_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=Convert.ToString(batch.Rows[0]["issueDate"]);_date.ReadOnly=true;}_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;return;}
             var h=_db.Query(_offer?"SELECT * FROM offers WHERE id=@id":"SELECT * FROM invoices WHERE id=@id",Database.P("@id",_documentId));
             if(h.Rows.Count==0)throw new InvalidOperationException("El documento no existe.");
             var r=h.Rows[0]; _number.Text=Convert.ToString(r["number"]); _date.Text=Convert.ToString(r["issueDate"]); _due.Text=Convert.ToString(r[_offer?"validUntil":"dueDate"]); _notes.Text=Convert.ToString(r["notes"]); _terms.Text=Convert.ToString(r["paymentTerms"]); _payment.Text=Convert.ToString(r["paymentMethod"]); _operation.Text=Convert.ToString(r["operation"]); _contract.Text=Convert.ToString(r["contract"]);
