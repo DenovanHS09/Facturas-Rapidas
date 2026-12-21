@@ -45,3 +45,18 @@ El workflow **APK Release** se ejecuta manualmente desde Actions o al publicar u
 7. Respaldo y restauración de la base SQLite, con comprobación de integridad antes de sustituir los datos.
 
 La importación se ha contrastado con los libros C3 de ejemplo disponibles (hojas con campos Fecha, C3, Cuenta, Cliente, Producto, Código, Precio Unitario, Bodega, Cantidad y Comentario, así como el formato Campo/Valor). Los manuales de Versat Facturación servirán como referencia funcional; no se copiará código propietario.\n\n**Validación física pendiente:** probar la importación y separación por bodega con libros C3 actuales y completar una restauración en el teléfono. Las imágenes nuevas del perfil de empresa se guardan incrustadas como datos portables en SQLite (logotipo, firma y cuño), por lo que viajan con el respaldo entre Android y Windows. Si una instalación antigua conserva una referencia externa `content://` que ya no puede leerse, vuelve a seleccionar esa imagen antes de crear el respaldo.
+
+## Acerca de y licencias
+
+**Creado por:** Daniel Antonio García Gutiérrez.
+
+Facturas Rápidas es una aplicación local y sin conexión para gestionar facturas, ofertas, comprobantes C3, clientes y productos, generar documentos PDF e intercambiar copias de seguridad entre Android y Windows.
+
+Bibliotecas y componentes de código abierto utilizados:
+
+- **Apache License 2.0:** Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.
+- **Eclipse Public License 1.0:** JUnit 4.
+- **MIT License:** PDFsharp.
+- **Dominio público:** SQLite y System.Data.SQLite.
+
+Se mantienen los avisos y condiciones de cada biblioteca de terceros. Las marcas y componentes externos pertenecen a sus respectivos titulares.
