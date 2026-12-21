@@ -132,6 +132,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        DatabaseBackup.recoverInterruptedRestore(applicationContext)
         val database = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "facturas-rapidas.db")
             .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .build()
@@ -1642,6 +1643,7 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
 @Composable
 private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasrapidas.data.local.CompanyProfileEntity, onSave: (com.empa.facturasrapidas.data.local.CompanyProfileEntity) -> Unit) {
     val context = LocalContext.current
+    var imageError by remember { mutableStateOf<String?>(null) }
     var legalName by remember(profile) { mutableStateOf(profile.legalName) }
     var address by remember(profile) { mutableStateOf(profile.address) }
     var ministry by remember(profile) { mutableStateOf(profile.ministry) }
@@ -1663,25 +1665,37 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
     fun persistImage(uri: android.net.Uri?): String? {
         if (uri == null) return null
         runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-        if (bytes != null && bytes.isNotEmpty()) {
-            val mime = context.contentResolver.getType(uri) ?: "image/png"
-            val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-            return "data:$mime;base64,$encoded"
-        }
-        return uri.toString()
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IllegalStateException("No se pudo leer la imagen seleccionada. Elige un archivo local accesible.")
+        require(bytes.isNotEmpty()) { "La imagen seleccionada está vacía." }
+        val mime = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: "image/png"
+        val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+        return "data:$mime;base64,$encoded"
     }
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            logoUri = persistImage(uri)
-            logoBytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-        }
+        if (uri != null) runCatching {
+            val encoded = persistImage(uri)
+            val bytes = android.util.Base64.decode(encoded!!.substringAfter("base64,"), android.util.Base64.DEFAULT)
+            encoded to bytes
+        }.onSuccess { (encoded, bytes) ->
+            logoUri = encoded
+            logoBytes = bytes
+        }.onFailure { imageError = it.message ?: "No se pudo guardar el logotipo." }
     }
-    val signaturePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> signatureUri = persistImage(uri) }
-    val stampPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> stampUri = persistImage(uri) }
+    val signaturePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching { persistImage(uri) }
+            .onSuccess { signatureUri = it }
+            .onFailure { imageError = it.message ?: "No se pudo guardar la firma." }
+    }
+    val stampPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching { persistImage(uri) }
+            .onSuccess { stampUri = it }
+            .onFailure { imageError = it.message ?: "No se pudo guardar el cuño." }
+    }
     Column(modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Perfil de empresa", style = MaterialTheme.typography.titleLarge)
         Text("Estos datos se utilizarán como encabezado y pie de los documentos PDF.")
+        imageError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         OutlinedTextField(ministry, { ministry = it }, label = { Text("Organismo (MINCIN)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(legalName, { legalName = it }, label = { Text("Empresa") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(companyCode, { companyCode = it }, label = { Text("Código de empresa") }, modifier = Modifier.fillMaxWidth())
