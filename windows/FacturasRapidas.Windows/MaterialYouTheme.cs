@@ -234,13 +234,13 @@ namespace FacturasRapidas.Windows
                 var heading = (column.HeaderText ?? "").ToLowerInvariant();
                 if (heading.Contains("cliente") || heading.Contains("descrip") || heading.Contains("nombre") || heading.Contains("producto"))
                 { column.FillWeight = 155; column.MinimumWidth = 125; }
-                else if (heading.Contains("fecha") || heading.Contains("vence"))
+                else if (heading.Contains("fecha") || heading.Contains("vence") || heading.Contains("issuedate"))
                 { column.FillWeight = 78; column.MinimumWidth = 82; }
                 else if (heading.Contains("total") || heading.Contains("importe") || heading.Contains("precio") || heading.Contains("recargo"))
                 { column.FillWeight = 82; column.MinimumWidth = 76; }
-                else if (heading.Contains("estado") || heading.Contains("unidad") || heading == "um")
+                else if (heading.Contains("estado") || heading.Contains("status") || heading.Contains("unidad") || heading == "um")
                 { column.FillWeight = 72; column.MinimumWidth = 68; }
-                else if (heading.Contains("número") || heading.Contains("numero") || heading.Contains("código") || heading.Contains("codigo"))
+                else if (heading.Contains("número") || heading.Contains("numero") || heading.Contains("código") || heading.Contains("codigo") || heading.Contains("taxcode") || heading == "code")
                 { column.FillWeight = 92; column.MinimumWidth = 82; }
                 else
                 { column.FillWeight = 100; column.MinimumWidth = 76; }
