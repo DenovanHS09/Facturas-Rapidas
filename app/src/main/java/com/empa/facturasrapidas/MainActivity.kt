@@ -766,7 +766,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     }
 
     pendingDelete?.let { (id, isOffer) ->
-        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Eliminar documento") }, text = { Text("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?") }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDraft(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el documento" } } }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } })
+        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Eliminar documento") }, text = { Text("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?") }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDocument(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el documento" } } }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } })
     }
     if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text("Salir de Facturas Rápidas") }, text = { Text("¿Deseas cerrar la aplicación?") }, confirmButton = { TextButton(onClick = { confirmExit = false; (context as? ComponentActivity)?.finish() }) { Text("Salir") } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Seguir trabajando") } })
 
