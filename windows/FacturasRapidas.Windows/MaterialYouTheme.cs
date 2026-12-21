@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace FacturasRapidas.Windows
@@ -10,6 +11,7 @@ namespace FacturasRapidas.Windows
     internal static class MaterialYouTheme
     {
         private static readonly HashSet<Form> Attached = new HashSet<Form>();
+        private static readonly HashSet<Control> Rounded = new HashSet<Control>();
         private static string _mode = "adaptivo";
         private static bool _dark;
 
@@ -107,6 +109,7 @@ namespace FacturasRapidas.Windows
                     b.BackColor = SurfaceAlt; b.ForeColor = Ink;
                 }
                 b.Cursor = Cursors.Hand;
+                ApplyRounded(b, navigationItem ? 18 : 12);
             }
             else if (c is TextBox)
             {
@@ -129,21 +132,41 @@ namespace FacturasRapidas.Windows
             }
             else if (c is Label)
             {
-                c.ForeColor = IsMutedLabel((Label)c) ? Muted : Ink;
+                c.ForeColor = c.Parent is Panel && c.Parent.Dock == DockStyle.Left ? Color.White : (IsMutedLabel((Label)c) ? Muted : Ink);
                 if (c.BackColor != Color.Transparent) c.BackColor = Color.Transparent;
             }
             else if (c is Panel || c is GroupBox || c is TableLayoutPanel || c is FlowLayoutPanel)
             {
                 bool navigation = c is Panel && c.Dock == DockStyle.Left && c.Width >= 170 && c.Width <= 260;
+                bool navigationMenu = c is FlowLayoutPanel && c.Parent is Panel && c.Parent.Dock == DockStyle.Left;
                 if (c.BackColor != Color.Transparent && c.BackColor != Color.Empty)
-                    c.BackColor = navigation ? (_dark ? Color.FromArgb(17, 27, 39) : Color.FromArgb(24, 34, 46)) : Surface;
-                c.ForeColor = navigation ? Color.White : Ink;
+                    c.BackColor = (navigation || navigationMenu) ? (_dark ? Color.FromArgb(17, 27, 39) : Color.FromArgb(24, 34, 46)) : Surface;
+                c.ForeColor = (navigation || navigationMenu) ? Color.White : Ink;
             }
             else
             {
                 c.ForeColor = Ink;
             }
+            if (c is Panel && c.Dock != DockStyle.Fill && c.Dock != DockStyle.Left) ApplyRounded(c, 16);
             ApplyChildren(c);
+        }
+
+        private static void ApplyRounded(Control control, int radius)
+        {
+            if (control.Width < 4 || control.Height < 4) return;
+            if (Rounded.Add(control)) control.Resize += delegate { ApplyRounded(control, radius); };
+            int d = Math.Min(radius * 2, Math.Min(control.Width, control.Height));
+            using (var path = new GraphicsPath())
+            {
+                path.AddArc(0, 0, d, d, 180, 90);
+                path.AddArc(control.Width - d - 1, 0, d, d, 270, 90);
+                path.AddArc(control.Width - d - 1, control.Height - d - 1, d, d, 0, 90);
+                path.AddArc(0, control.Height - d - 1, d, d, 90, 90);
+                path.CloseFigure();
+                var previous = control.Region;
+                control.Region = new Region(path);
+                if (previous != null) previous.Dispose();
+            }
         }
 
         private static bool IsPrimaryText(string text)
