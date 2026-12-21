@@ -1535,8 +1535,6 @@ private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>,
                     Column(Modifier.padding(14.dp)) {
                         Text(client.name, style = MaterialTheme.typography.titleMedium)
                         if (client.taxCode.isNotBlank()) Text("Identificación: ${client.taxCode}")
-                        if (client.phone.isNotBlank()) Text("Teléfono: ${client.phone}")
-                        if (client.email.isNotBlank()) Text(client.email)
                         if (client.address.isNotBlank()) Text(client.address)
                         Row {
                             TextButton(onClick = { editing = client; creating = true }) { Text("Editar") }
