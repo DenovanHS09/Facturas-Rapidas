@@ -121,6 +121,7 @@ namespace FacturasRapidas.Windows
                 try { imported=C3XlsxImporter.Read(picker.FileName); }
                 catch(Exception ex) { MessageBox.Show(ex.Message,"No se pudo leer el C3",MessageBoxButtons.OK,MessageBoxIcon.Error);return; }
                 int created=0,skipped=0,unmatched=0;
+                var importedBatches=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
                 foreach(var item in imported)
                 {
                     try
@@ -128,7 +129,29 @@ namespace FacturasRapidas.Windows
                         string reference=("C3 "+item.C3Number+" · "+item.Warehouse+" · "+item.ProductCode).Trim();
                         if(Convert.ToInt32(_db.Query("SELECT COUNT(*) FROM invoices WHERE c3Reference=@reference",Database.P("@reference",reference)).Rows[0][0])>0){skipped++;continue;}
                         var client=_db.Query("SELECT id FROM clients WHERE (@name<>'' AND lower(trim(name))=lower(trim(@name))) OR (@account<>'' AND trim(taxCode)=trim(@account)) ORDER BY CASE WHEN @name<>'' AND lower(trim(name))=lower(trim(@name)) THEN 0 ELSE 1 END LIMIT 1",Database.P("@name",item.ClientName),Database.P("@account",item.AccountCode));
-                        if(client.Rows.Count==0){unmatched++;continue;}
+                        if(client.Rows.Count==0||String.IsNullOrWhiteSpace(item.C3Number)){unmatched++;continue;}
+                        string clientId=Convert.ToString(client.Rows[0]["id"]);
+                        string batchKey=item.C3Number.Trim()+"|"+clientId+"|"+item.IssueDate;
+                        string c3Id;
+                        if(!importedBatches.TryGetValue(batchKey,out c3Id))
+                        {
+                            var existingBatch=_db.Query("SELECT id FROM c3_batches WHERE name=@name AND clientId=@client AND issueDate=@date ORDER BY rowid LIMIT 1",Database.P("@name",item.C3Number.Trim()),Database.P("@client",clientId),Database.P("@date",item.IssueDate));
+                            if(existingBatch.Rows.Count>0)c3Id=Convert.ToString(existingBatch.Rows[0]["id"]);
+                            else
+                            {
+                                long maxC3=0;
+                                foreach(DataRow row in _db.Query("SELECT number FROM c3_batches").Rows)
+                                {
+                                    var digits=new string(Convert.ToString(row[0]).Reverse().TakeWhile(Char.IsDigit).Reverse().ToArray());
+                                    long parsed;if(Int64.TryParse(digits,out parsed)&&parsed>maxC3)maxC3=parsed;
+                                }
+                                c3Id=Guid.NewGuid().ToString();
+                                _db.Execute("INSERT INTO c3_batches(id,number,clientId,issueDate,name) VALUES(@id,@number,@client,@date,@name)",
+                                    Database.P("@id",c3Id),Database.P("@number","C3-"+(maxC3+1).ToString("D6",CultureInfo.InvariantCulture)),
+                                    Database.P("@client",clientId),Database.P("@date",item.IssueDate),Database.P("@name",item.C3Number.Trim()));
+                            }
+                            importedBatches[batchKey]=c3Id;
+                        }
                         var product=_db.Query("SELECT id,code,unit FROM products WHERE (@code<>'' AND lower(trim(code))=lower(trim(@code))) OR lower(trim(name))=lower(trim(@product)) ORDER BY CASE WHEN @code<>'' AND lower(trim(code))=lower(trim(@code)) THEN 0 ELSE 1 END LIMIT 1",Database.P("@code",item.ProductCode),Database.P("@product",item.ProductName));
                         decimal quantity=BillingRules.Parse(item.Quantity,"Cantidad");
                         decimal price=BillingRules.Parse(item.UnitPrice,"Precio unitario");
@@ -143,9 +166,9 @@ namespace FacturasRapidas.Windows
                         string unit=String.IsNullOrWhiteSpace(item.Unit)&&product.Rows.Count>0?Convert.ToString(product.Rows[0]["unit"]):item.Unit;
                         _db.Transaction((connection,transaction)=>
                         {
-                            using(var command=new SQLiteCommand("INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'BORRADOR',@subtotal,@total,@notes,'','','','','','','',@reference,NULL)",connection,transaction))
+                            using(var command=new SQLiteCommand("INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'BORRADOR',@subtotal,@total,@notes,'','','','','','','',@reference,@c3)",connection,transaction))
                             {
-                                command.Parameters.AddWithValue("@id",invoiceId);command.Parameters.AddWithValue("@number",invoiceNumber);command.Parameters.AddWithValue("@client",Convert.ToString(client.Rows[0]["id"]));command.Parameters.AddWithValue("@date",item.IssueDate);command.Parameters.AddWithValue("@subtotal",BillingRules.Store(amounts.Subtotal));command.Parameters.AddWithValue("@total",BillingRules.Store(amounts.Total));command.Parameters.AddWithValue("@notes",notes);command.Parameters.AddWithValue("@reference",reference);command.ExecuteNonQuery();
+                                command.Parameters.AddWithValue("@id",invoiceId);command.Parameters.AddWithValue("@number",invoiceNumber);command.Parameters.AddWithValue("@client",clientId);command.Parameters.AddWithValue("@date",item.IssueDate);command.Parameters.AddWithValue("@subtotal",BillingRules.Store(amounts.Subtotal));command.Parameters.AddWithValue("@total",BillingRules.Store(amounts.Total));command.Parameters.AddWithValue("@notes",notes);command.Parameters.AddWithValue("@reference",reference);command.Parameters.AddWithValue("@c3",c3Id);command.ExecuteNonQuery();
                             }
                             using(var command=new SQLiteCommand("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) VALUES(@id,@doc,'FACTURA',@product,@description,@quantity,@price,@total,@code,@unit,@percent,@surcharge,@warehouse)",connection,transaction))
                             {
