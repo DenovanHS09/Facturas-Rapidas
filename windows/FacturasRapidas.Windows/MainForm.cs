@@ -298,7 +298,8 @@ namespace FacturasRapidas.Windows
             _name.Text=Convert.ToString(existing["name"]);
         }
         private static void Add(TableLayoutPanel p,string label,Control c,int row){p.Controls.Add(new Label{Text=label,TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},0,row);c.Dock=DockStyle.Fill;p.Controls.Add(c,1,row);}
-    
+    }
+
     internal sealed class C3DetailDialog : Form
     {
         private readonly Database _db;
@@ -397,5 +398,4 @@ namespace FacturasRapidas.Windows
                     catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo generar el PDF C3",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
         }
     }
-}
 }
