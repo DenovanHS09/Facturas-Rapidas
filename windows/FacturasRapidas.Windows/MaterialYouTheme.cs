@@ -57,6 +57,13 @@ namespace FacturasRapidas.Windows
             RefreshForms();
         }
 
+        public static void ApplyTo(Form form)
+        {
+            if (form == null || form.IsDisposed) return;
+            if (Attached.Contains(form)) Apply(form);
+            else Attach(form);
+        }
+
         private static void ApplyMaterialTheme()
         {
             Color seed = AccentColor(_accentName);
