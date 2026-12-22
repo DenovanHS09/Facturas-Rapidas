@@ -134,6 +134,7 @@ object DatabaseBackup {
         val rollback = File(parent, "$DATABASE_NAME.restore.previous")
         if (rollback.exists()) {
             if (!target.exists()) {
+                deleteSidecars(target)
                 if (!rollback.renameTo(target)) {
                     throw IllegalStateException("No se pudo recuperar la base de datos anterior tras una restauración interrumpida.")
                 }
