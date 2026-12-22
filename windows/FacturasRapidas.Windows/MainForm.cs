@@ -614,9 +614,10 @@ namespace FacturasRapidas.Windows
         }
         private Button ActionButton(string text,bool primary,Action action)
         {
-            var b=new MaterialButton{Text=text,Glyph=ActionGlyph(text),AutoSize=false,Width=142,Height=32,ButtonHeight=32,CornerRadius=8,
+            var actionFont=new Font("Segoe UI",9F,FontStyle.Bold);int actionWidth=Math.Max(112,Math.Min(174,TextRenderer.MeasureText(text,actionFont).Width+46));
+            var b=new MaterialButton{Text=text,Glyph=ActionGlyph(text),AutoSize=false,Width=actionWidth,Height=32,ButtonHeight=32,CornerRadius=8,
                 Variant=primary?MaterialButtonVariant.Filled:MaterialButtonVariant.Tonal,
-                Font=new Font("Segoe UI",9F,FontStyle.Bold),Padding=new Padding(8,0,8,0),Margin=new Padding(4)};
+                Font=actionFont,Padding=new Padding(8,0,8,0),Margin=new Padding(4)};
             b.Click+=delegate{action();};return b;
         }
         private string BatchClient()
