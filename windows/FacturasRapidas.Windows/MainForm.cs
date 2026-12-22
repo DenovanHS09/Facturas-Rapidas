@@ -51,7 +51,7 @@ namespace FacturasRapidas.Windows
             var navigationToolTip=new ToolTip();
             foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos","Acerca de"})
             {
-                var b=new MaterialButton{Text=item,Glyph=NavigationGlyph(item),Tag=item,AccessibleName=item,Width=160,Height=38,ButtonHeight=36,CornerRadius=10,Variant=MaterialButtonVariant.Text,TextAlign=ContentAlignment.MiddleLeft,Font=new Font("Segoe UI",9.25F),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
+                var b=new MaterialButton{Text=item,Glyph=NavigationGlyph(item),Tag=item,AccessibleName=item,Width=160,Height=38,ButtonHeight=36,CornerRadius=10,Variant=MaterialButtonVariant.Text,TextAlign=ContentAlignment.MiddleLeft,Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
                 navigationToolTip.SetToolTip(b,item);
                 b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};_navigationButtons.Add(b);menu.Controls.Add(b);
             }
@@ -227,8 +227,8 @@ namespace FacturasRapidas.Windows
         }
         private Button Button(string text,bool primary,Action action)
         {
-            var buttonFont=new Font("Segoe UI",9.25F,FontStyle.Bold);int buttonWidth=Math.Max(116,Math.Min(176,TextRenderer.MeasureText(text,buttonFont).Width+48));
-            var b=new MaterialButton{Text=text,Glyph=ActionGlyph(text),Width=buttonWidth,Height=34,ButtonHeight=34,CornerRadius=8,Variant=primary?MaterialButtonVariant.Filled:MaterialButtonVariant.Tonal,Font=buttonFont,Cursor=Cursors.Hand,Margin=new Padding(0,3,8,3)};
+            int buttonWidth=Math.Max(116,Math.Min(176,TextRenderer.MeasureText(text,TypeScale.LabelLarge).Width+48));
+            var b=new MaterialButton{Text=text,Glyph=ActionGlyph(text),Width=buttonWidth,Height=34,ButtonHeight=34,CornerRadius=8,Variant=primary?MaterialButtonVariant.Filled:MaterialButtonVariant.Tonal,Cursor=Cursors.Hand,Margin=new Padding(0,3,8,3)};
             b.Click+=delegate{action();};return b;
         }
         private void Toolbar(DataGridView grid,params Button[] buttons){var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=52,WrapContents=false,AutoScroll=true,BackColor=Color.Transparent,Padding=new Padding(0,2,0,2)};foreach(var b in buttons)bar.Controls.Add(b);_content.Controls.Add(grid);_content.Controls.Add(bar);}
@@ -614,10 +614,10 @@ namespace FacturasRapidas.Windows
         }
         private Button ActionButton(string text,bool primary,Action action)
         {
-            var actionFont=new Font("Segoe UI",9F,FontStyle.Bold);int actionWidth=Math.Max(112,Math.Min(174,TextRenderer.MeasureText(text,actionFont).Width+46));
+            int actionWidth=Math.Max(112,Math.Min(174,TextRenderer.MeasureText(text,TypeScale.LabelLarge).Width+46));
             var b=new MaterialButton{Text=text,Glyph=ActionGlyph(text),AutoSize=false,Width=actionWidth,Height=32,ButtonHeight=32,CornerRadius=8,
                 Variant=primary?MaterialButtonVariant.Filled:MaterialButtonVariant.Tonal,
-                Font=actionFont,Padding=new Padding(8,0,8,0),Margin=new Padding(4)};
+                Padding=new Padding(8,0,8,0),Margin=new Padding(4)};
             b.Click+=delegate{action();};return b;
         }
         private string BatchClient()
