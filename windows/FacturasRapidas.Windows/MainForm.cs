@@ -470,7 +470,7 @@ namespace FacturasRapidas.Windows
 
         private static void AddSettingRow(TableLayoutPanel card,string label,Control control,int row)
         {
-            card.RowStyles.Add(new RowStyle(SizeType.Absolute,82));
+            card.RowStyles.Add(new RowStyle(SizeType.Absolute,control is FlowLayoutPanel?112:82));
             card.Controls.Add(new Label{Text=label,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(110,125,140)},0,row);
             control.Dock=DockStyle.Fill;card.Controls.Add(control,1,row);
         }
