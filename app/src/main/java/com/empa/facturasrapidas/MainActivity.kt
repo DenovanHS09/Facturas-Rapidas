@@ -366,77 +366,96 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         },
         bottomBar = {
             if (!showEditor && details == null) {
+                val destinations = listOf(
+                    Triple("Inicio", Icons.Default.Home, section == "Inicio"),
+                    Triple("Documentos", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
+                    Triple("Ajustes", Icons.Default.Settings, section == "Configuración"),
+                    Triple("Acerca de", Icons.Default.Info, section == "Acerca de")
+                )
+                val selectedIndex = destinations.indexOfFirst { it.third }.coerceAtLeast(0)
+                val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
                 Box(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp),
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                     contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
-                    Surface(
-                        modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 320.dp),
-                        shape = RoundedCornerShape(32.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        shadowElevation = 0.dp,
-                        tonalElevation = 0.dp,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().height(64.dp).padding(5.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    BoxWithConstraints(Modifier.widthIn(max = 368.dp).fillMaxWidth()) {
+                        val slotWidth = maxWidth / destinations.size
+                        val indicatorWidth = minOf(132.dp, slotWidth * 1.72f)
+                        val targetOffset = (slotWidth * selectedIndex + (slotWidth - indicatorWidth) / 2)
+                            .coerceIn(0.dp, maxWidth - indicatorWidth)
+                        val indicatorOffset by androidx.compose.animation.core.animateDpAsState(
+                            targetValue = targetOffset,
+                            animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+                            ),
+                            label = "navigation-indicator-position"
+                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().height(68.dp),
+                            shape = RoundedCornerShape(36.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shadowElevation = 2.dp
                         ) {
-                            val destinations = listOf(
-                                Triple("Inicio", Icons.Default.Home, section == "Inicio"),
-                                Triple("Documentos", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
-                                Triple("Ajustes", Icons.Default.Settings, section == "Configuración"), Triple("Acerca de", Icons.Default.Info, section == "Acerca de")
-                            )
-                            destinations.forEachIndexed { index, destination ->
-                                val active = destination.third
-                                BoxWithConstraints(
-                                    modifier = (if (active) Modifier.weight(1f) else Modifier.width(64.dp)).height(52.dp),
-                                    contentAlignment = androidx.compose.ui.Alignment.Center
-                                ) {
-                                    val pillWidth by androidx.compose.animation.core.animateDpAsState(
-                                        targetValue = if (active) maxWidth * 0.96f else 48.dp,
-                                        animationSpec = tween(durationMillis = 260),
-                                        label = "pill-expand-${index}"
-                                    )
-                                    val labelAlpha by animateFloatAsState(
-                                        targetValue = if (active) 1f else 0f,
-                                        animationSpec = tween(durationMillis = 150),
-                                        label = "pill-label-${index}"
-                                    )
-                                    Surface(
-                                        modifier = Modifier.width(pillWidth).height(52.dp)
-                                            .clip(RoundedCornerShape(26.dp))
-                                            .clickable {
-                                                when (index) {
-                                                    0 -> section = "Inicio"
-                                                    1 -> section = "Facturas"
-                                                    2 -> section = "Configuración"
-                                                    else -> section = "Acerca de"
-                                                }
-                                            },
-                                        shape = RoundedCornerShape(26.dp),
-                                        color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                                            horizontalArrangement = Arrangement.Center,
-                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            Box(Modifier.fillMaxSize().padding(5.dp)) {
+                                Surface(
+                                    modifier = Modifier.offset(x = indicatorOffset).width(indicatorWidth).height(56.dp)
+                                        .align(androidx.compose.ui.Alignment.CenterStart),
+                                    shape = RoundedCornerShape(28.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {}
+                                Row(Modifier.fillMaxSize(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    destinations.forEachIndexed { index, destination ->
+                                        val active = index == selectedIndex
+                                        Box(
+                                            modifier = Modifier.weight(1f).fillMaxSize()
+                                                .clip(RoundedCornerShape(28.dp))
+                                                .clickable {
+                                                    if (index != selectedIndex) haptics.performHapticFeedback(
+                                                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
+                                                    )
+                                                    when (index) {
+                                                        0 -> section = "Inicio"
+                                                        1 -> section = "Facturas"
+                                                        2 -> section = "Configuración"
+                                                        else -> section = "Acerca de"
+                                                    }
+                                                },
+                                            contentAlignment = androidx.compose.ui.Alignment.Center
                                         ) {
-                                            Icon(
-                                                destination.second,
-                                                contentDescription = destination.first,
-                                                tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(23.dp)
-                                            )
-                                            if (active) {
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(
-                                                    destination.first,
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    maxLines = 1,
-                                                    modifier = Modifier.graphicsLayer { alpha = labelAlpha }
+                                            Row(
+                                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                Icon(
+                                                    destination.second,
+                                                    contentDescription = destination.first,
+                                                    tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(23.dp)
                                                 )
+                                                androidx.compose.animation.AnimatedVisibility(
+                                                    visible = active,
+                                                    enter = fadeIn(androidx.compose.animation.core.tween(140)) +
+                                                        androidx.compose.animation.expandHorizontally(
+                                                            animationSpec = androidx.compose.animation.core.spring(
+                                                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy
+                                                            )
+                                                        ),
+                                                    exit = fadeOut(androidx.compose.animation.core.tween(90)) +
+                                                        androidx.compose.animation.shrinkHorizontally()
+                                                ) {
+                                                    Row {
+                                                        Spacer(Modifier.width(6.dp))
+                                                        Text(
+                                                            destination.first,
+                                                            style = MaterialTheme.typography.labelLarge,
+                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                            maxLines = 1
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
