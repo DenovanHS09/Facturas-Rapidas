@@ -109,6 +109,7 @@ namespace FacturasRapidas.Windows
                     else
                     {
                         File.Delete(databasePath);
+                        DeleteSidecars(databasePath);
                         File.Move(rollback, databasePath);
                         Validate(databasePath);
                     }
