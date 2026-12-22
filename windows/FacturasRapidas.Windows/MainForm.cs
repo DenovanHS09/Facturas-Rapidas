@@ -199,9 +199,9 @@ namespace FacturasRapidas.Windows
                 case "Facturas":return MaterialIcons.DeployedCode;
                 case "Ofertas":return MaterialIcons.FolderOpen;
                 case "C3":return MaterialIcons.Layers;
-                case "Clientes":return MaterialIcons.Info;
+                case "Clientes":return MaterialIcons.TravelExplore;
                 case "Productos":return MaterialIcons.Folder;
-                case "Empresa":return MaterialIcons.Cloud;
+                case "Empresa":return MaterialIcons.Info;
                 case "Configuración":return MaterialIcons.Settings;
                 case "Respaldos":return MaterialIcons.Cloud;
                 case "Acerca de":return MaterialIcons.Info;
@@ -212,7 +212,7 @@ namespace FacturasRapidas.Windows
         {
             string value=(text??"").ToLowerInvariant();
             if(value.Contains("nuevo")||value.Contains("añadir")||value.Contains("crear"))return MaterialIcons.Add;
-            if(value.Contains("editar"))return MaterialIcons.Tips;
+            if(value.Contains("editar"))return String.Empty;
             if(value.Contains("eliminar")||value.Contains("quitar")||value.Contains("cancelar")||value.Contains("cerrar"))return MaterialIcons.Close;
             if(value.Contains("actualizar"))return MaterialIcons.Refresh;
             if(value.Contains("guardar"))return MaterialIcons.Check;
@@ -620,7 +620,7 @@ namespace FacturasRapidas.Windows
             if(value.Contains("guardar"))return MaterialIcons.Check;
             if(value.Contains("exportar")||value.Contains("pdf"))return MaterialIcons.OpenInNew;
             if(value.Contains("duplicar"))return MaterialIcons.Copy;
-            if(value.Contains("editar"))return MaterialIcons.Tips;
+            if(value.Contains("editar"))return String.Empty;
             return MaterialIcons.Info;
         }
         private Button ActionButton(string text,bool primary,Action action)
