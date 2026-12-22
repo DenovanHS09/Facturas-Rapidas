@@ -227,7 +227,8 @@ namespace FacturasRapidas.Windows
         }
         private Button Button(string text,bool primary,Action action)
         {
-            var b=new MaterialButton{Text=text,Glyph=ActionGlyph(text),Width=136,Height=34,ButtonHeight=34,CornerRadius=8,Variant=primary?MaterialButtonVariant.Filled:MaterialButtonVariant.Tonal,Font=new Font("Segoe UI",9.25F,FontStyle.Bold),Cursor=Cursors.Hand,Margin=new Padding(0,3,8,3)};
+            var buttonFont=new Font("Segoe UI",9.25F,FontStyle.Bold);int buttonWidth=Math.Max(116,Math.Min(176,TextRenderer.MeasureText(text,buttonFont).Width+48));
+            var b=new MaterialButton{Text=text,Glyph=ActionGlyph(text),Width=buttonWidth,Height=34,ButtonHeight=34,CornerRadius=8,Variant=primary?MaterialButtonVariant.Filled:MaterialButtonVariant.Tonal,Font=buttonFont,Cursor=Cursors.Hand,Margin=new Padding(0,3,8,3)};
             b.Click+=delegate{action();};return b;
         }
         private void Toolbar(DataGridView grid,params Button[] buttons){var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=52,WrapContents=false,AutoScroll=true,BackColor=Color.Transparent,Padding=new Padding(0,2,0,2)};foreach(var b in buttons)bar.Controls.Add(b);_content.Controls.Add(grid);_content.Controls.Add(bar);}
@@ -490,6 +491,8 @@ namespace FacturasRapidas.Windows
             var licenses=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(14),BackColor=_surface};
             licenses.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             AddLicense(licenses,"Apache License 2.0","Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.");
+            AddLicense(licenses,"MIT License","Material3.WinForms y Material3.Core para la interfaz Windows.");
+            AddLicense(licenses,"Apache License 2.0","Material Symbols integrados en Material3.WinForms.");
             AddLicense(licenses,"Eclipse Public License 1.0","JUnit 4.");
             AddLicense(licenses,"MIT License","PDFsharp para la generación de documentos PDF en Windows.");
             AddLicense(licenses,"Dominio público","SQLite y System.Data.SQLite.");
