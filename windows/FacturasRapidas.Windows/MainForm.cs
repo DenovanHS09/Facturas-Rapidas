@@ -46,7 +46,7 @@ namespace FacturasRapidas.Windows
             Text="Facturas Rápidas"; try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { } StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(560,360); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
             Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
             var nav=new Panel{Dock=DockStyle.Left,Width=184,MinimumSize=new Size(76,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(8,12,8,8)};
-            var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
+            var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=TypeScale.TitleLarge,ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
             var menu=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,BackColor=nav.BackColor,Padding=new Padding(0,12,0,0)};
             var navigationToolTip=new ToolTip();
             foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos","Acerca de"})
@@ -102,14 +102,14 @@ namespace FacturasRapidas.Windows
             var counts=_db.Query("SELECT (SELECT COUNT(*) FROM invoices) invoices,(SELECT COUNT(*) FROM offers) offers,(SELECT COUNT(*) FROM clients) clients,(SELECT COUNT(*) FROM products) products,(SELECT COUNT(*) FROM c3_batches) c3");
             var r=counts.Rows[0];var cards=new FlowLayoutPanel{Dock=DockStyle.Top,Height=140,WrapContents=true,AutoScroll=false};
             foreach(var pair in new[]{new[]{"Facturas",r["invoices"].ToString()},new[]{"Ofertas",r["offers"].ToString()},new[]{"C3",r["c3"].ToString()},new[]{"Clientes",r["clients"].ToString()},new[]{"Productos",r["products"].ToString()}})
-            {var card=new MaterialCard(12){Width=190,Height=108,Variant=MaterialCardVariant.Elevated,Margin=new Padding(0,0,12,12),Padding=new Padding(16)};card.Controls.Add(new Label{Dock=DockStyle.Fill,Text=pair[1],Font=new Font("Segoe UI",25F,FontStyle.Bold),ForeColor=_ink});card.Controls.Add(new Label{Dock=DockStyle.Top,Height=22,Text=pair[0],ForeColor=_muted});cards.Controls.Add(card);}
+            {var card=new MaterialCard(12){Width=190,Height=108,Variant=MaterialCardVariant.Elevated,Margin=new Padding(0,0,12,12),Padding=new Padding(16)};card.Controls.Add(new Label{Dock=DockStyle.Fill,Text=pair[1],Font=TypeScale.DisplaySmall,ForeColor=_ink});card.Controls.Add(new Label{Dock=DockStyle.Top,Height=22,Text=pair[0],ForeColor=_muted});cards.Controls.Add(card);}
             Action resizeCards=delegate{int cardWidth=DesktopLayoutMetrics.DashboardCardWidth(cards.ClientSize.Width);foreach(Control card in cards.Controls)card.Width=cardWidth;};
             cards.Resize+=delegate{resizeCards();};
             resizeCards();
             var recent=Grid();recent.DataSource=_db.Query("SELECT number AS Número,issueDate AS Fecha,total AS Total FROM invoices ORDER BY rowid DESC LIMIT 12");
             var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48,WrapContents=false,AutoScroll=true,BackColor=Color.Transparent,Padding=new Padding(0,3,0,3)};
             actions.Controls.Add(Button("Importar C3 XLSX",true,ImportC3Xlsx));
-            _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text="Facturas recientes",Font=new Font("Segoe UI",13F,FontStyle.Bold),ForeColor=_ink});_content.Controls.Add(actions);_content.Controls.Add(cards);
+            _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text="Facturas recientes",Font=TypeScale.TitleMedium,ForeColor=_ink});_content.Controls.Add(actions);_content.Controls.Add(cards);
         }
 
         private void ImportC3Xlsx()
@@ -482,12 +482,12 @@ namespace FacturasRapidas.Windows
         private void ShowAbout()
         {
             var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=_background,Padding=new Padding(4)};
-            var heading=new Label{Text="Acerca de Facturas Rápidas",Dock=DockStyle.Top,Height=38,Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=_ink};
+            var heading=new Label{Text="Acerca de Facturas Rápidas",Dock=DockStyle.Top,Height=38,Font=TypeScale.HeadlineSmall,ForeColor=_ink};
             var intro=new MaterialCard(12){Dock=DockStyle.Top,Height=160,Variant=MaterialCardVariant.Outlined,Padding=new Padding(20)};
-            intro.Controls.Add(new Label{Dock=DockStyle.Top,Height=34,Text="Facturas Rápidas",Font=new Font("Segoe UI",16F,FontStyle.Bold),ForeColor=_ink});
+            intro.Controls.Add(new Label{Dock=DockStyle.Top,Height=34,Text="Facturas Rápidas",Font=TypeScale.TitleLarge,ForeColor=_ink});
             intro.Controls.Add(new Label{Dock=DockStyle.Top,Height=72,Text="Aplicación local y sin conexión para gestionar facturas, ofertas, comprobantes C3, clientes y productos, además de generar documentos PDF e intercambiar copias de seguridad entre Android y Windows.",ForeColor=_muted});
-            intro.Controls.Add(new Label{Dock=DockStyle.Top,Height=28,Text="Creado por: Daniel Antonio García Gutiérrez",Font=new Font("Segoe UI",10F,FontStyle.Bold),ForeColor=_ink});
-            var licenseTitle=new Label{Text="Licencias de código abierto",Dock=DockStyle.Top,Height=38,Font=new Font("Segoe UI",14F,FontStyle.Bold),ForeColor=_ink};
+            intro.Controls.Add(new Label{Dock=DockStyle.Top,Height=28,Text="Creado por: Daniel Antonio García Gutiérrez",Font=TypeScale.TitleSmall,ForeColor=_ink});
+            var licenseTitle=new Label{Text="Licencias de código abierto",Dock=DockStyle.Top,Height=38,Font=TypeScale.TitleMedium,ForeColor=_ink};
             var licenses=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(14),BackColor=_surface};
             licenses.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             AddLicense(licenses,"Apache License 2.0","Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.");
