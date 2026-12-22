@@ -612,6 +612,17 @@ namespace FacturasRapidas.Windows
             g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);
             g.DefaultCellStyle.SelectionForeColor=Color.FromArgb(31,42,54);
         }
+        private static string ActionGlyph(string text)
+        {
+            string value=(text??"").ToLowerInvariant();
+            if(value.Contains("añadir")||value.Contains("nuevo")||value.Contains("crear"))return MaterialIcons.Add;
+            if(value.Contains("eliminar")||value.Contains("quitar")||value.Contains("cancelar")||value.Contains("cerrar"))return MaterialIcons.Close;
+            if(value.Contains("guardar"))return MaterialIcons.Check;
+            if(value.Contains("exportar")||value.Contains("pdf"))return MaterialIcons.OpenInNew;
+            if(value.Contains("duplicar"))return MaterialIcons.Copy;
+            if(value.Contains("editar"))return MaterialIcons.Tips;
+            return MaterialIcons.Info;
+        }
         private Button ActionButton(string text,bool primary,Action action)
         {
             int actionWidth=Math.Max(112,Math.Min(174,TextRenderer.MeasureText(text,TypeScale.LabelLarge).Width+46));
