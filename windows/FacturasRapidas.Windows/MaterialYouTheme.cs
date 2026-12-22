@@ -237,7 +237,10 @@ namespace FacturasRapidas.Windows
         private static void StyleGrid(DataGridView grid)
         {
             if (StyledGrids.Add(grid))
+            {
                 grid.DataBindingComplete += delegate { TuneGridColumns(grid); };
+                grid.Resize += delegate { TuneGridColumns(grid); };
+            }
 
             TuneGridColumns(grid);
             grid.BackgroundColor = MaterialColors.Surface;
@@ -260,21 +263,22 @@ namespace FacturasRapidas.Windows
 
         private static void TuneGridColumns(DataGridView grid)
         {
+            bool compact = grid.ClientSize.Width < 680;
             foreach (DataGridViewColumn column in grid.Columns)
             {
                 string heading = (column.HeaderText ?? "").ToLowerInvariant();
                 if (heading.Contains("cliente") || heading.Contains("descrip") || heading.Contains("nombre") || heading.Contains("producto"))
-                { column.FillWeight = 155; column.MinimumWidth = 125; }
+                { column.FillWeight = compact ? 125 : 155; column.MinimumWidth = compact ? 88 : 125; }
                 else if (heading.Contains("fecha") || heading.Contains("vence") || heading.Contains("issuedate"))
-                { column.FillWeight = 78; column.MinimumWidth = 82; }
+                { column.FillWeight = compact ? 70 : 78; column.MinimumWidth = compact ? 72 : 82; }
                 else if (heading.Contains("total") || heading.Contains("importe") || heading.Contains("precio") || heading.Contains("recargo"))
-                { column.FillWeight = 82; column.MinimumWidth = 76; }
+                { column.FillWeight = compact ? 70 : 82; column.MinimumWidth = compact ? 62 : 76; }
                 else if (heading.Contains("estado") || heading.Contains("status") || heading.Contains("unidad") || heading == "um")
-                { column.FillWeight = 72; column.MinimumWidth = 68; }
+                { column.FillWeight = compact ? 62 : 72; column.MinimumWidth = compact ? 52 : 68; }
                 else if (heading.Contains("número") || heading.Contains("numero") || heading.Contains("código") || heading.Contains("codigo") || heading.Contains("taxcode") || heading == "code")
-                { column.FillWeight = 92; column.MinimumWidth = 82; }
+                { column.FillWeight = compact ? 76 : 92; column.MinimumWidth = compact ? 60 : 82; }
                 else
-                { column.FillWeight = 100; column.MinimumWidth = 76; }
+                { column.FillWeight = compact ? 72 : 100; column.MinimumWidth = compact ? 56 : 76; }
             }
         }
     }

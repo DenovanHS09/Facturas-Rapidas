@@ -188,7 +188,7 @@ namespace FacturasRapidas.Windows
         private DataGridView Grid()
         {
             var g=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,AllowUserToResizeColumns=true,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=_surface,BorderStyle=BorderStyle.None,RowHeadersVisible=false,EnableHeadersVisualStyles=false,ColumnHeadersHeight=40,RowTemplate={Height=34}};
-            g.DataBindingComplete+=delegate{foreach(DataGridViewColumn column in g.Columns){var key=(column.Name+" "+column.HeaderText).ToLowerInvariant();if(key.Contains("precio")||key.Contains("unitprice")||key.Contains("total")||key.Contains("importe")){column.FillWeight=55;column.MinimumWidth=76;}else if(key.Contains("fecha")){column.FillWeight=65;column.MinimumWidth=88;}else if(key.Contains("código")||key.Contains("codigo")||key.Contains("taxcode")||key.Contains("um")||key.Contains("recargo")){column.FillWeight=50;column.MinimumWidth=58;}else if(key.Contains("descripción")||key.Contains("descripcion")||key.Contains("dirección")||key.Contains("direccion")||key.Contains("cliente")||key.Contains("nombre")){column.FillWeight=150;column.MinimumWidth=110;}else{column.FillWeight=85;column.MinimumWidth=72;}}};
+            g.DataBindingComplete+=delegate{bool compact=g.ClientSize.Width<680;foreach(DataGridViewColumn column in g.Columns){var key=(column.Name+" "+column.HeaderText).ToLowerInvariant();if(key.Contains("precio")||key.Contains("unitprice")||key.Contains("total")||key.Contains("importe")){column.FillWeight=compact?62:55;column.MinimumWidth=compact?64:76;}else if(key.Contains("fecha")){column.FillWeight=compact?70:65;column.MinimumWidth=compact?74:88;}else if(key.Contains("código")||key.Contains("codigo")||key.Contains("taxcode")||key.Contains("um")||key.Contains("recargo")){column.FillWeight=compact?58:50;column.MinimumWidth=compact?54:58;}else if(key.Contains("descripción")||key.Contains("descripcion")||key.Contains("dirección")||key.Contains("direccion")||key.Contains("cliente")||key.Contains("nombre")){column.FillWeight=compact?125:150;column.MinimumWidth=compact?88:110;}else{column.FillWeight=compact?78:85;column.MinimumWidth=compact?60:72;}}};
             g.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(247,250,252);g.GridColor=Color.FromArgb(232,238,243);g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);g.ColumnHeadersDefaultCellStyle.ForeColor=_ink;g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9F,FontStyle.Bold);g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);g.DefaultCellStyle.SelectionForeColor=_ink;return g;
         }
         private static string NavigationGlyph(string item)
@@ -353,24 +353,41 @@ namespace FacturasRapidas.Windows
             var intro=new Label{Text="Perfil de empresa",Dock=DockStyle.Top,Height=30,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
             var hint=new Label{Text="Datos fiscales, bancarios y elementos gráficos utilizados en facturas, ofertas y documentos PDF.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
             var fields=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=4,Padding=new Padding(14),BackColor=_surface};
-            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));
             var controls=new TextBox[keys.Length];
+            var fieldLabels=new Label[keys.Length];
+            var fieldEditors=new Control[keys.Length];
             for(int i=0;i<keys.Length;i++)
             {
-                int row=i/2,col=(i%2)*2;
-                if(col==0)fields.RowStyles.Add(new RowStyle(SizeType.Absolute,54));
                 var fieldLabel=labels[i];
-                fields.Controls.Add(new Label{Text=fieldLabel,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=_muted},col,row);
+                fieldLabels[i]=new Label{Text=fieldLabel,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=_muted};
                 controls[i]=new TextBox{Dock=DockStyle.Fill,Text=values[i],Margin=new Padding(4,8,10,8)};
+                Control editor=controls[i];
                 if(i>=15)
                 {
                     var holder=new Panel{Dock=DockStyle.Fill,Margin=new Padding(4,5,8,5)};
                     var browse=new MaterialButton{Text="Examinar…",Glyph=MaterialIcons.FolderOpen,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=32,Height=32,Dock=DockStyle.Right,Width=96};
                     var field=controls[i];browse.Click+=delegate{using(var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar "+fieldLabel.ToLowerInvariant()})if(picker.ShowDialog(this)==DialogResult.OK)field.Text=picker.FileName;};
-                    holder.Controls.Add(field);holder.Controls.Add(browse);fields.Controls.Add(holder,col+1,row);
+                    holder.Controls.Add(field);holder.Controls.Add(browse);editor=holder;
                 }
-                else fields.Controls.Add(controls[i],col+1,row);
+                fieldEditors[i]=editor;
             }
+            Action layoutFields=delegate
+            {
+                bool compact=page.ClientSize.Width<850;
+                fields.SuspendLayout();fields.Controls.Clear();fields.ColumnStyles.Clear();fields.RowStyles.Clear();
+                fields.ColumnCount=compact?2:4;fields.Padding=new Padding(compact?8:14);
+                if(compact){fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,32));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,68));}
+                else{fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));}
+                for(int i=0;i<keys.Length;i++)
+                {
+                    int row=compact?i:i/2,col=compact?0:(i%2)*2;
+                    if(col==0)fields.RowStyles.Add(new RowStyle(SizeType.Absolute,compact?58:54));
+                    fields.Controls.Add(fieldLabels[i],col,row);fields.Controls.Add(fieldEditors[i],col+1,row);
+                }
+                fields.ResumeLayout(true);
+            };
+            page.Resize+=delegate{layoutFields();};
+            layoutFields();
             var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4,8,4,4)};
             var save=Button("Guardar cambios",true,delegate{
                 try{
@@ -431,11 +448,11 @@ namespace FacturasRapidas.Windows
             var heading=new Label{Text="Configuración",Dock=DockStyle.Top,Height=32,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
             var description=new Label{Text="Personaliza la apariencia de escritorio y las opciones de generación de documentos.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
             var card=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=2,Padding=new Padding(18),BackColor=_surface};
-            card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42));card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58));
-            var modes=new FlowLayoutPanel{Dock=DockStyle.Fill,Height=92,WrapContents=false};
+            card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,36));card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,64));
+            var modes=new FlowLayoutPanel{Dock=DockStyle.Fill,Height=96,WrapContents=true,AutoScroll=false};
             foreach(var item in new[]{new[]{"adaptivo","Adaptativo"},new[]{"claro","Claro"},new[]{"oscuro","Oscuro"}})
             {
-                var radio=new RadioButton{Appearance=Appearance.Button,Text=item[1],TextAlign=ContentAlignment.MiddleCenter,Width=112,Height=58,Checked=_themeMode==item[0],Tag=item[0],FlatStyle=FlatStyle.Flat,Margin=new Padding(4)};
+                var radio=new RadioButton{Appearance=Appearance.Button,Text=item[1],TextAlign=ContentAlignment.MiddleCenter,Width=88,Height=44,Checked=_themeMode==item[0],Tag=item[0],FlatStyle=FlatStyle.Flat,Margin=new Padding(4)};
                 radio.CheckedChanged+=delegate{if(radio.Checked){_themeMode=Convert.ToString(radio.Tag);MaterialYouTheme.SetMode(_themeMode);ApplyPalette();page.BackColor=_background;card.BackColor=_surface;}};
                 modes.Controls.Add(radio);
             }
@@ -468,7 +485,7 @@ namespace FacturasRapidas.Windows
 
         private static void AddSettingRow(TableLayoutPanel card,string label,Control control,int row)
         {
-            card.RowStyles.Add(new RowStyle(SizeType.Absolute,82));
+            card.RowStyles.Add(new RowStyle(SizeType.Absolute,control is FlowLayoutPanel?112:82));
             card.Controls.Add(new Label{Text=label,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(110,125,140)},0,row);
             control.Dock=DockStyle.Fill;card.Controls.Add(control,1,row);
         }
@@ -603,7 +620,8 @@ namespace FacturasRapidas.Windows
         {
             g.Dock=DockStyle.Fill;g.ReadOnly=true;g.AllowUserToAddRows=false;g.AllowUserToDeleteRows=false;
             g.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;g.AllowUserToResizeColumns=true;g.SelectionMode=DataGridViewSelectionMode.FullRowSelect;
-            g.DataBindingComplete+=delegate{foreach(DataGridViewColumn column in g.Columns){var key=(column.Name+" "+column.HeaderText).ToLowerInvariant();if(key.Contains("precio")||key.Contains("unitprice")||key.Contains("total")||key.Contains("importe")){column.FillWeight=55;column.MinimumWidth=76;}else if(key.Contains("fecha")){column.FillWeight=65;column.MinimumWidth=88;}else if(key.Contains("código")||key.Contains("codigo")||key.Contains("taxcode")||key.Contains("um")||key.Contains("recargo")){column.FillWeight=50;column.MinimumWidth=58;}else if(key.Contains("descripción")||key.Contains("descripcion")||key.Contains("dirección")||key.Contains("direccion")||key.Contains("cliente")||key.Contains("nombre")){column.FillWeight=150;column.MinimumWidth=110;}else{column.FillWeight=85;column.MinimumWidth=72;}}};
+            Action tuneColumns=delegate{bool compact=g.ClientSize.Width<680;foreach(DataGridViewColumn column in g.Columns){var key=(column.Name+" "+column.HeaderText).ToLowerInvariant();if(key.Contains("precio")||key.Contains("unitprice")||key.Contains("total")||key.Contains("importe")){column.FillWeight=compact?62:55;column.MinimumWidth=compact?64:76;}else if(key.Contains("fecha")){column.FillWeight=compact?70:65;column.MinimumWidth=compact?74:88;}else if(key.Contains("código")||key.Contains("codigo")||key.Contains("taxcode")||key.Contains("um")||key.Contains("recargo")){column.FillWeight=compact?58:50;column.MinimumWidth=compact?54:58;}else if(key.Contains("descripción")||key.Contains("descripcion")||key.Contains("dirección")||key.Contains("direccion")||key.Contains("cliente")||key.Contains("nombre")){column.FillWeight=compact?125:150;column.MinimumWidth=compact?88:110;}else{column.FillWeight=compact?78:85;column.MinimumWidth=compact?60:72;}}};
+            g.DataBindingComplete+=delegate{tuneColumns();};g.Resize+=delegate{tuneColumns();};
             g.MultiSelect=false;g.RowHeadersVisible=false;g.BorderStyle=BorderStyle.None;g.BackgroundColor=Color.White;
             g.EnableHeadersVisualStyles=false;g.ColumnHeadersHeight=38;g.RowTemplate.Height=34;
             g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);
