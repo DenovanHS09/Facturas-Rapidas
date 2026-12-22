@@ -12,7 +12,7 @@ Aplicación Android ligera para agilizar el trabajo diario de facturación de la
 
 ## Aplicación de escritorio Windows
 
-El proyecto incluye una edición WinForms offline para Windows 7 SP1 de 32 bits, basada en .NET Framework 4.8 y SQLite. Permite intercambiar respaldos SQLite con Android; no requiere sincronización por red. La interfaz de escritorio sigue un lenguaje visual inspirado en Material You con tema claro, oscuro y adaptativo.
+El proyecto incluye una edición WinForms offline para Windows 7 SP1 de 32 bits, basada en .NET Framework 4.8 y SQLite. Permite intercambiar respaldos SQLite con Android; no requiere sincronización por red. La interfaz utiliza Material3.WinForms 0.11.0 y Material3.Core 0.10.0 para controles Material You, botones compactos, tarjetas, iconografía Material Symbols y temas claro/oscuro.
 
 Consulta [windows/README.md](windows/README.md) para los criterios de diseño, compatibilidad y evaluación de bibliotecas WinForms abiertas. La compilación CI x86 no sustituye las pruebas en el equipo Windows 7 SP1 real.
 
@@ -56,7 +56,8 @@ Bibliotecas y componentes de código abierto utilizados:
 
 - **Apache License 2.0:** Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.
 - **Eclipse Public License 1.0:** JUnit 4.
-- **MIT License:** PDFsharp.
+- **MIT License:** PDFsharp, Material3.WinForms y Material3.Core.
+- **Apache License 2.0:** Material Symbols incluidos en Material3.WinForms.
 - **Dominio público:** SQLite y System.Data.SQLite.
 
 Se mantienen los avisos y condiciones de cada biblioteca de terceros. Las marcas y componentes externos pertenecen a sus respectivos titulares.
