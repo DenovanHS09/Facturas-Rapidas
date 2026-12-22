@@ -369,7 +369,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
             if (!showEditor && details == null) {
                 val destinations = listOf(
                     Triple("Inicio", Icons.Default.Home, section == "Inicio"),
-                    Triple("Documentos", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
+                    Triple("Docs", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
                     Triple("Ajustes", Icons.Default.Settings, section == "Configuración"),
                     Triple("Acerca de", Icons.Default.Info, section == "Acerca de")
                 )
@@ -387,14 +387,14 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         val indicatorOffset by androidx.compose.animation.core.animateDpAsState(
                             targetValue = targetOffset,
                             animationSpec = androidx.compose.animation.core.spring(
-                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
                             ),
                             label = "navigation-indicator-position"
                         )
                         Surface(
                             modifier = Modifier.fillMaxWidth().height(68.dp),
-                            shape = RoundedCornerShape(36.dp),
+                            shape = RoundedCornerShape(50),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             shadowElevation = 2.dp
@@ -403,7 +403,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                 Surface(
                                     modifier = Modifier.offset(x = indicatorOffset).width(indicatorWidth).height(56.dp)
                                         .align(androidx.compose.ui.Alignment.CenterStart),
-                                    shape = RoundedCornerShape(28.dp),
+                                    shape = CircleShape,
                                     color = MaterialTheme.colorScheme.primaryContainer
                                 ) {}
                                 Row(Modifier.fillMaxSize(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
