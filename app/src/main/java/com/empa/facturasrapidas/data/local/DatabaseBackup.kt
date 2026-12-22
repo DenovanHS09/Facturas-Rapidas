@@ -146,6 +146,7 @@ object DatabaseBackup {
                     rollback.delete()
                 } else {
                     target.delete()
+                    deleteSidecars(target)
                     if (!rollback.renameTo(target)) {
                         throw IllegalStateException("La base restaurada quedó dañada y no se pudo recuperar la copia anterior. Conserva el archivo .restore.previous.")
                     }
