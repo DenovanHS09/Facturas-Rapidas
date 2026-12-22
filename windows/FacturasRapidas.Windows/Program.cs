@@ -25,7 +25,9 @@ namespace FacturasRapidas.Windows
             }
             catch { }
             MaterialYouTheme.Initialize(theme);
-            Application.Run(new MainForm());
+            var mainForm = new MainForm();
+            MaterialYouTheme.ApplyTo(mainForm);
+            Application.Run(mainForm);
         }
     }
 }
