@@ -5,6 +5,8 @@ using System.IO.Compression;
 using System.Text;
 using FacturasRapidas.Windows.Data;
 using PdfSharp.Pdf.IO;
+using Material3.WinForms.Controls;
+using Material3.WinForms.Drawing;
 
 namespace FacturasRapidas.Windows
 {
@@ -12,6 +14,21 @@ namespace FacturasRapidas.Windows
     {
         public static void Run()
         {
+            using (var materialButton = new MaterialButton())
+            {
+                materialButton.Text = "Guardar";
+                materialButton.Glyph = MaterialIcons.Check;
+                materialButton.Variant = MaterialButtonVariant.Filled;
+                materialButton.CornerRadius = 8;
+                materialButton.ButtonHeight = 34;
+                Assert(materialButton.CornerRadius == 8 && materialButton.ButtonHeight == 34, "Botón Material 3 compacto");
+                Assert(materialButton.Glyph == MaterialIcons.Check, "Icono Material Symbols integrado");
+            }
+            using (var materialCard = new MaterialCard(12))
+            {
+                materialCard.Variant = MaterialCardVariant.Outlined;
+                Assert(materialCard.CornerRadius == 12, "Tarjeta Material 3 con radio moderado");
+            }
             Assert(DesktopLayoutMetrics.NavigationWidth(600) == 76, "Navegación compacta");
             Assert(DesktopLayoutMetrics.NavigationWidth(820) == 144, "Navegación intermedia");
             Assert(DesktopLayoutMetrics.NavigationWidth(1100) == 184, "Navegación amplia");
