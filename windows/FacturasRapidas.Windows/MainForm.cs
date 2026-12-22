@@ -352,27 +352,42 @@ namespace FacturasRapidas.Windows
             var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=_background,Padding=new Padding(4)};
             var intro=new Label{Text="Perfil de empresa",Dock=DockStyle.Top,Height=30,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
             var hint=new Label{Text="Datos fiscales, bancarios y elementos gráficos utilizados en facturas, ofertas y documentos PDF.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
-            bool compactFields=_content.ClientSize.Width<850;
-            var fields=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=compactFields?2:4,Padding=new Padding(compactFields?8:14),BackColor=_surface};
-            if(compactFields){fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,32));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,68));}
-            else{fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));}
+            var fields=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=4,Padding=new Padding(14),BackColor=_surface};
             var controls=new TextBox[keys.Length];
+            var fieldLabels=new Label[keys.Length];
+            var fieldEditors=new Control[keys.Length];
             for(int i=0;i<keys.Length;i++)
             {
-                int row=compactFields?i:i/2,col=compactFields?0:(i%2)*2;
-                if(col==0)fields.RowStyles.Add(new RowStyle(SizeType.Absolute,compactFields?58:54));
                 var fieldLabel=labels[i];
-                fields.Controls.Add(new Label{Text=fieldLabel,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=_muted},col,row);
+                fieldLabels[i]=new Label{Text=fieldLabel,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=_muted};
                 controls[i]=new TextBox{Dock=DockStyle.Fill,Text=values[i],Margin=new Padding(4,8,10,8)};
+                Control editor=controls[i];
                 if(i>=15)
                 {
                     var holder=new Panel{Dock=DockStyle.Fill,Margin=new Padding(4,5,8,5)};
                     var browse=new MaterialButton{Text="Examinar…",Glyph=MaterialIcons.FolderOpen,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=32,Height=32,Dock=DockStyle.Right,Width=96};
                     var field=controls[i];browse.Click+=delegate{using(var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar "+fieldLabel.ToLowerInvariant()})if(picker.ShowDialog(this)==DialogResult.OK)field.Text=picker.FileName;};
-                    holder.Controls.Add(field);holder.Controls.Add(browse);fields.Controls.Add(holder,col+1,row);
+                    holder.Controls.Add(field);holder.Controls.Add(browse);editor=holder;
                 }
-                else fields.Controls.Add(controls[i],col+1,row);
+                fieldEditors[i]=editor;
             }
+            Action layoutFields=delegate
+            {
+                bool compact=page.ClientSize.Width<850;
+                fields.SuspendLayout();fields.Controls.Clear();fields.ColumnStyles.Clear();fields.RowStyles.Clear();
+                fields.ColumnCount=compact?2:4;fields.Padding=new Padding(compact?8:14);
+                if(compact){fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,32));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,68));}
+                else{fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,16));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));}
+                for(int i=0;i<keys.Length;i++)
+                {
+                    int row=compact?i:i/2,col=compact?0:(i%2)*2;
+                    if(col==0)fields.RowStyles.Add(new RowStyle(SizeType.Absolute,compact?58:54));
+                    fields.Controls.Add(fieldLabels[i],col,row);fields.Controls.Add(fieldEditors[i],col+1,row);
+                }
+                fields.ResumeLayout(true);
+            };
+            page.Resize+=delegate{layoutFields();};
+            layoutFields();
             var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4,8,4,4)};
             var save=Button("Guardar cambios",true,delegate{
                 try{
