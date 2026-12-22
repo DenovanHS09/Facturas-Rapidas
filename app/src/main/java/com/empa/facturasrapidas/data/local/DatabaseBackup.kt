@@ -132,12 +132,28 @@ object DatabaseBackup {
         val parent = target.parentFile ?: return
         val temporary = File(parent, "$DATABASE_NAME.restore.tmp")
         val rollback = File(parent, "$DATABASE_NAME.restore.previous")
-        if (!target.exists() && rollback.exists()) {
-            if (!rollback.renameTo(target)) {
-                throw IllegalStateException("No se pudo recuperar la base de datos anterior tras una restauración interrumpida.")
+        if (rollback.exists()) {
+            if (!target.exists()) {
+                deleteSidecars(target)
+                if (!rollback.renameTo(target)) {
+                    throw IllegalStateException("No se pudo recuperar la base de datos anterior tras una restauración interrumpida.")
+                }
+            } else {
+                // A crash may leave the replacement at the target path before its
+                // validation completed. Never discard the rollback until the target
+                // has passed the same SQLite/schema checks as an imported backup.
+                val replacementIsValid = runCatching { validateDatabase(target) }.isSuccess
+                if (replacementIsValid) {
+                    rollback.delete()
+                } else {
+                    target.delete()
+                    deleteSidecars(target)
+                    if (!rollback.renameTo(target)) {
+                        throw IllegalStateException("La base restaurada quedó dañada y no se pudo recuperar la copia anterior. Conserva el archivo .restore.previous.")
+                    }
+                    validateDatabase(target)
+                }
             }
-        } else if (target.exists()) {
-            rollback.delete()
         }
         temporary.delete()
     }

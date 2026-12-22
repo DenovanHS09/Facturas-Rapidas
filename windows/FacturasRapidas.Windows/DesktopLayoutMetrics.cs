@@ -20,12 +20,30 @@ namespace FacturasRapidas.Windows
             return clientWidth < 760 ? 8 : 14;
         }
 
+        public static int DashboardColumns(int availableWidth)
+        {
+            int width = Math.Max(132, availableWidth);
+            return Math.Max(1, Math.Min(5, (width + 10) / 142));
+        }
+
+        public static int DashboardRows(int availableWidth, int itemCount)
+        {
+            if (itemCount <= 0) return 0;
+            return (itemCount + DashboardColumns(availableWidth) - 1) / DashboardColumns(availableWidth);
+        }
+
         public static int DashboardCardWidth(int availableWidth)
         {
-            int width = Math.Max(148, availableWidth);
-            int columns = Math.Max(1, Math.Min(5, (width + 12) / 202));
-            int cardWidth = (width - ((columns - 1) * 12)) / columns;
-            return Math.Max(148, Math.Min(220, cardWidth));
+            int width = Math.Max(132, availableWidth);
+            int columns = DashboardColumns(width);
+            return Math.Max(132, Math.Min(196, (width - ((columns - 1) * 10)) / columns));
+        }
+
+        public static int DashboardPanelHeight(int availableWidth, int itemCount)
+        {
+            const int cardHeight = 72;
+            const int rowSpacing = 10;
+            return DashboardRows(availableWidth, itemCount) * (cardHeight + rowSpacing) + 4;
         }
     }
 }

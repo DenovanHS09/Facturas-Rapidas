@@ -35,6 +35,11 @@ namespace FacturasRapidas.Windows
             Assert(DesktopLayoutMetrics.ContentPadding(600) == 8, "Margen compacto");
             Assert(DesktopLayoutMetrics.ContentPadding(900) == 14, "Margen normal");
             Assert(DesktopLayoutMetrics.DashboardCardWidth(520) >= 148 && DesktopLayoutMetrics.DashboardCardWidth(520) <= 220, "Ancho adaptable de tarjetas");
+            Assert(DesktopLayoutMetrics.DashboardColumns(520) >= 1 && DesktopLayoutMetrics.DashboardColumns(520) <= 5, "Columnas adaptables del Inicio");
+            Assert(DesktopLayoutMetrics.DashboardRows(520, 5) * DesktopLayoutMetrics.DashboardColumns(520) >= 5, "Todas las tarjetas del Inicio tienen espacio");
+            Assert(DesktopLayoutMetrics.DashboardPanelHeight(520, 5) >= 72, "Altura dinámica del panel de tarjetas");
+            Assert(DesktopLayoutMetrics.DashboardPanelHeight(1400, 5) < DesktopLayoutMetrics.DashboardPanelHeight(520, 5), "Panel de Inicio compacto en pantalla amplia");
+            Assert(DesktopLayoutMetrics.DashboardCardWidth(1400) <= 196, "Tarjetas del Inicio no crecen excesivamente en pantalla completa");
             var rounded = BillingRules.Calculate(3m, 1.235m, 8m, true);
             Assert(rounded.Subtotal == 3.72m, "Redondeo de precio a dos decimales");
             Assert(rounded.Surcharge == 0.30m, "Recargo porcentual por línea");
@@ -103,6 +108,19 @@ namespace FacturasRapidas.Windows
                 try { backups.Import(corruptPath); } catch (InvalidDataException) { rejectedBackup = true; }
                 Assert(rejectedBackup, "Rechazo de respaldo corrupto");
                 Assert(Convert.ToString(db.Query("PRAGMA integrity_check").Rows[0][0]) == "ok", "Conservación de base activa tras fallo de restauración");
+                var interruptedRollback = db.FilePath + ".restore.previous";
+                try
+                {
+                    File.Copy(db.FilePath, interruptedRollback, true);
+                    File.WriteAllText(db.FilePath, "replacement interrupted before validation");
+                    BackupService.RecoverInterruptedRestore(db.FilePath);
+                    Assert(Convert.ToString(db.Query("PRAGMA integrity_check").Rows[0][0]) == "ok", "Recuperación de restauración interrumpida antes del inicio");
+                    Assert(!File.Exists(interruptedRollback), "Limpieza de rollback después de recuperación correcta");
+                }
+                finally
+                {
+                    if (File.Exists(interruptedRollback)) File.Delete(interruptedRollback);
+                }
             }
             finally
             {
