@@ -36,7 +36,7 @@ namespace FacturasRapidas.Windows
         {
             int width = Math.Max(132, availableWidth);
             int columns = DashboardColumns(width);
-            return Math.Max(132, (width - ((columns - 1) * 10)) / columns);
+            return Math.Max(132, Math.Min(196, (width - ((columns - 1) * 10)) / columns));
         }
 
         public static int DashboardPanelHeight(int availableWidth, int itemCount)
