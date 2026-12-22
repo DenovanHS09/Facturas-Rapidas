@@ -149,23 +149,27 @@ namespace FacturasRapidas.Windows
             {
                 control.BackColor = MaterialColors.SurfaceContainerHighest;
                 control.ForeColor = MaterialColors.OnSurface;
+                control.Font = TypeScale.BodyMedium;
                 ((TextBox)control).BorderStyle = BorderStyle.FixedSingle;
             }
             else if (control is ComboBox)
             {
                 control.BackColor = MaterialColors.SurfaceContainerHighest;
                 control.ForeColor = MaterialColors.OnSurface;
+                control.Font = TypeScale.BodyMedium;
                 ((ComboBox)control).FlatStyle = FlatStyle.Flat;
             }
             else if (control is CheckBox || control is RadioButton)
             {
                 control.ForeColor = MaterialColors.OnSurface;
                 control.BackColor = Color.Transparent;
+                control.Font = TypeScale.BodyMedium;
             }
             else if (control is DateTimePicker || control is NumericUpDown || control is ListBox || control is CheckedListBox)
             {
                 control.BackColor = MaterialColors.SurfaceContainerHighest;
                 control.ForeColor = MaterialColors.OnSurface;
+                control.Font = TypeScale.BodyMedium;
                 if (control is ListBox) ((ListBox)control).BorderStyle = BorderStyle.FixedSingle;
             }
             else if (control is LinkLabel)
@@ -248,6 +252,7 @@ namespace FacturasRapidas.Windows
             grid.ColumnHeadersDefaultCellStyle.Font = TypeScale.LabelLarge;
             grid.DefaultCellStyle.BackColor = MaterialColors.Surface;
             grid.DefaultCellStyle.ForeColor = MaterialColors.OnSurface;
+            grid.DefaultCellStyle.Font = TypeScale.BodyMedium;
             grid.DefaultCellStyle.SelectionBackColor = MaterialColors.PrimaryContainer;
             grid.DefaultCellStyle.SelectionForeColor = MaterialColors.OnPrimaryContainer;
             grid.AlternatingRowsDefaultCellStyle.BackColor = MaterialColors.SurfaceContainerLow;
