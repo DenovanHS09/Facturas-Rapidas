@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using Material3.WinForms.Controls;
+using Material3.WinForms.Drawing;
 using FacturasRapidas.Windows.Data;
 
 namespace FacturasRapidas.Windows
@@ -29,7 +31,7 @@ namespace FacturasRapidas.Windows
             _page.Controls.Add(_signature);_page.Controls.Add(_stamp);
             _coordinates.Dock=DockStyle.Bottom;_coordinates.Height=42;_coordinates.TextAlign=ContentAlignment.MiddleCenter;_coordinates.ForeColor=Color.FromArgb(25,42,58);_coordinates.BackColor=Color.FromArgb(225,235,242);_coordinates.Font=new Font("Segoe UI",9F,FontStyle.Bold);
             var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=48,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8)};
-            var save=new Button{Text="Guardar posición",DialogResult=DialogResult.OK,Width=130};var cancel=new Button{Text="Cancelar",DialogResult=DialogResult.Cancel,Width=95};buttons.Controls.Add(save);buttons.Controls.Add(cancel);
+            var save=new MaterialButton{Text="Guardar",Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,Width=112,DialogResult=DialogResult.OK};var cancel=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,Width=100,DialogResult=DialogResult.Cancel};buttons.Controls.Add(save);buttons.Controls.Add(cancel);
             Controls.Add(_page);Controls.Add(_coordinates);Controls.Add(buttons);Controls.Add(instructions);AcceptButton=save;CancelButton=cancel;
             Resize+=delegate{_page.Left=Math.Max(12,(ClientSize.Width-_page.Width)/2);UpdateCoordinates();};_page.Resize+=delegate{UpdateCoordinates();};UpdateCoordinates();
         }
