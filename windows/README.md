@@ -2,7 +2,9 @@
 
 ## Criterio visual
 
-La edición de escritorio mantiene WinForms sobre .NET Framework 4.8 y x86 para conservar compatibilidad con Windows 7 SP1. El tema propio `MaterialYouTheme` centraliza las superficies, colores semánticos, tipografía Segoe UI, estados de controles, selección de tablas, botones de acción y aplicación a controles dinámicos. La interfaz toma patrones de Material 3 / Material You (superficies tonales, jerarquía, estados y esquinas suaves); no pretende ser una implementación oficial de Android Material Components. El color de acento puede elegirse entre cian, violeta, azul, verde, naranja y rosa; la selección se previsualiza al instante, se conserva entre sesiones y se revierte al cancelar.
+La edición de escritorio conserva WinForms, C# 7.3, .NET Framework 4.8 y arquitectura x86. La capa visual utiliza **Material3.WinForms 0.11.0** y **Material3.Core 0.10.0** (MIT), con componentes Material 3 reales para botones, tarjetas, tipografía, estados de interacción, foco, selección y animaciones discretas. El tema se genera desde el acento elegido (cian, violeta, azul, verde, naranja o rosa) y mantiene los modos claro/oscuro.
+
+Los botones de acción se mantienen compactos (32–36 px), con esquinas moderadas de 8 px; las acciones principales usan relleno, las secundarias superficies tonales y la navegación inactiva botones de texto. La sección activa muestra un contorno primario fino. Las tarjetas usan radios de 10–12 px y los iconos Material Symbols integrados, evitando caracteres Unicode improvisados y el recorte manual de controles WinForms.
 
 ## Adaptación de la interfaz y flujo C3
 
@@ -25,23 +27,18 @@ La edición de escritorio mantiene WinForms sobre .NET Framework 4.8 y x86 para 
 - El editor de facturas/ofertas reserva un área amplia para Observaciones y distribuye los campos auxiliares en un panel desplazable.
 - El tema se aplica también a controles que se incorporan después de crear una ventana y se libera la referencia de los controles al cerrar formularios.
 
-## Evaluación de bibliotecas abiertas
+## Biblioteca visual y compatibilidad
 
-Se revisaron estas alternativas antes de añadir dependencias:
+Se adopta [Material 3 for .NET](https://github.com/dary1337/material3-dotnet), concretamente su implementación WinForms. El paquete publicado `Material3.WinForms 0.11.0` incluye un ensamblado para .NET Framework 4.7.2 y depende de `Material3.Core 0.10.0`; por tanto, el destino .NET Framework 4.8 del proyecto es compatible a nivel de framework. Ambos paquetes utilizan licencia MIT. Los iconos Material Symbols incluidos en la biblioteca se distribuyen bajo Apache 2.0.
 
-- [ReaLTaiizor](https://github.com/Taiizor/ReaLTaiizor) — MIT; ofrece numerosos controles WinForms y NuGet declara compatibilidad con .NET Framework 4.8 sin dependencias adicionales. Es útil si en el futuro se decide migrar controles concretos, pero sus temas no equivalen por sí mismos a Material You y reemplazar toda la UI de golpe aumentaría el riesgo de regresiones.
-- [MaterialSkin.2](https://github.com/uom42/MaterialSkin2) — MIT y compatible con .NET Framework 4.8, pero su propio repositorio indica que el proyecto no está activo y no lo recomienda para proyectos nuevos. No se adopta como base.
-- [Krypton Standard Toolkit](https://github.com/Krypton-Suite/Standard-Toolkit) — BSD-3-Clause y compatible con .NET Framework 4.8. Es una opción madura para controles de escritorio, pero añade un stack de UI más amplio y su estética estándar está orientada a Office, no a Material You. No se incorpora en esta iteración.
+La biblioteca recomienda Windows 10 o posterior para aprovechar la tematización de la barra de título DWM y las esquinas nativas modernas. En sistemas anteriores esas mejoras del sistema se degradan, pero los controles WinForms siguen usando GDI+ y no requieren WPF ni .NET moderno. La aplicación no utiliza las funciones DWM exclusivas de Windows 10. Microsoft incluye Windows 7 SP1 de 32 y 64 bits entre los sistemas donde puede instalarse .NET Framework 4.8; Windows 7, no obstante, está fuera de soporte. Windows 7 SP1 x86 continúa siendo el objetivo de compatibilidad técnica, sujeto a la prueba real en el equipo de destino: la compilación CI en Windows moderno no sustituye esa comprobación.
 
-**Decisión:** conservar el motor visual propio, ligero y sin nuevas dependencias de interfaz. ReaLTaiizor queda como candidato para evaluar controles puntuales en una rama experimental, no como sustitución automática del sistema actual. La compatibilidad real con Windows 7 SP1 x86 debe seguir verificándose en el equipo de destino; los metadatos de NuGet y la CI moderna no sustituyen esa prueba.
-
-## Referencias de compatibilidad
-
-- [ReaLTaiizor en NuGet](https://www.nuget.org/packages/ReaLTaiizor/)
-- [MaterialSkin.2 en NuGet](https://www.nuget.org/packages/MaterialSkin.2/)
-- [Krypton.Toolkit en NuGet](https://www.nuget.org/packages/Krypton.Toolkit/)
+- [Repositorio Material 3 for .NET](https://github.com/dary1337/material3-dotnet)
+- [Material3.WinForms 0.11.0 en NuGet](https://www.nuget.org/packages/Material3.WinForms/0.11.0)
+- [Material3.Core 0.10.0 en NuGet](https://www.nuget.org/packages/Material3.Core/0.10.0)
+- [Tabler Icons](https://github.com/tabler/tabler-icons) queda como referencia complementaria; los iconos activos de esta integración son Material Symbols incluidos en Material3.WinForms.
 - [Requisitos de .NET Framework 4.8](https://learn.microsoft.com/dotnet/framework/get-started/system-requirements)
 
 ## Acerca de
 
-La aplicación incluye una sección **Acerca de** en la navegación de Windows con la descripción del proyecto, la autoría de Daniel Antonio García Gutiérrez y el resumen de licencias de código abierto utilizadas. Los editores de facturas y ofertas presentan acciones en dos filas, con botones de mayor legibilidad y símbolos de acceso rápido compatibles con fuentes estándar de Windows 7.
+La aplicación incluye una sección **Acerca de** en la navegación de Windows con la descripción del proyecto, la autoría de Daniel Antonio García Gutiérrez y el resumen de licencias de código abierto utilizadas. Los editores de facturas y ofertas presentan acciones en dos filas, con botones compactos Material 3, jerarquía visual clara y estados de interacción coherentes.

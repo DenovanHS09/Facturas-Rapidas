@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
+using Material3.WinForms.Controls;
+using Material3.WinForms.Drawing;
 using FacturasRapidas.Windows.Data;
 
 namespace FacturasRapidas.Windows
@@ -96,18 +98,18 @@ namespace FacturasRapidas.Windows
             bottom.Resize+=delegate{adaptBottom();};
             adaptBottom();
             root.Controls.Add(bottom,0,4); root.SetColumnSpan(bottom,4);
-            var footer=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=82,Padding=new Padding(10,3,10,6),ColumnCount=1,RowCount=2,BackColor=Color.FromArgb(239,243,248)};
-            footer.RowStyles.Add(new RowStyle(SizeType.Absolute,36));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            var footer=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=72,Padding=new Padding(10,3,10,5),ColumnCount=1,RowCount=2,BackColor=Color.FromArgb(239,243,248)};
+            footer.RowStyles.Add(new RowStyle(SizeType.Absolute,32));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             var editActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoScroll=true,Padding=new Padding(0,1,0,1)};
-            var addLine=new Button{Text="＋ Añadir concepto",Width=160,Height=32,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(3)};
+            var addLine=new MaterialButton{Text="Añadir concepto",Glyph=MaterialIcons.Add,Variant=MaterialButtonVariant.Tonal,Width=142,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(3)};
             addLine.Click+=delegate{int index=_lines.Rows.Add();if(index>=0&&_lines.Columns.Contains("description"))_lines.CurrentCell=_lines.Rows[index].Cells["description"];};
-            var removeLine=new Button{Text="− Quitar seleccionado",Width=175,Height=32,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(3)};
+            var removeLine=new MaterialButton{Text="Quitar seleccionado",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,Width=150,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(3)};
             removeLine.Click+=delegate{if(_lines.CurrentRow!=null&&!_lines.CurrentRow.IsNewRow)_lines.Rows.Remove(_lines.CurrentRow);};
             editActions.Controls.Add(addLine);editActions.Controls.Add(removeLine);
             var saveActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=false,Padding=new Padding(0,2,0,0)};
-            var save=new Button{Text="Guardar documento",Width=166,Height=36,DialogResult=DialogResult.None,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(4,1,3,1)};
+            var save=new MaterialButton{Text="Guardar",Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,Width=116,Height=32,ButtonHeight=32,CornerRadius=8,DialogResult=DialogResult.None,Margin=new Padding(4,1,3,1)};
             save.Click+=delegate{try{SaveDocument(); DialogResult=DialogResult.OK; Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
-            var cancel=new Button{Text="Cancelar",Width=112,Height=36,Font=new Font("Segoe UI",10F,FontStyle.Bold),Margin=new Padding(4,1,3,1)};
+            var cancel=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,Width=100,Height=32,ButtonHeight=32,CornerRadius=8,Margin=new Padding(4,1,3,1)};
             cancel.Click+=delegate{Close();};
             saveActions.Controls.Add(save);saveActions.Controls.Add(cancel);
             footer.Controls.Add(editActions,0,0);footer.Controls.Add(saveActions,0,1);
