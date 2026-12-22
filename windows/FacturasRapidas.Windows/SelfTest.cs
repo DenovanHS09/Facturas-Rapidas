@@ -39,6 +39,7 @@ namespace FacturasRapidas.Windows
             Assert(DesktopLayoutMetrics.DashboardRows(520, 5) * DesktopLayoutMetrics.DashboardColumns(520) >= 5, "Todas las tarjetas del Inicio tienen espacio");
             Assert(DesktopLayoutMetrics.DashboardPanelHeight(520, 5) >= 72, "Altura dinámica del panel de tarjetas");
             Assert(DesktopLayoutMetrics.DashboardPanelHeight(1400, 5) < DesktopLayoutMetrics.DashboardPanelHeight(520, 5), "Panel de Inicio compacto en pantalla amplia");
+            Assert(DesktopLayoutMetrics.DashboardCardWidth(1400) <= 196, "Tarjetas del Inicio no crecen excesivamente en pantalla completa");
             var rounded = BillingRules.Calculate(3m, 1.235m, 8m, true);
             Assert(rounded.Subtotal == 3.72m, "Redondeo de precio a dos decimales");
             Assert(rounded.Surcharge == 0.30m, "Recargo porcentual por línea");
