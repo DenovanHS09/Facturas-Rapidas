@@ -237,7 +237,10 @@ namespace FacturasRapidas.Windows
         private static void StyleGrid(DataGridView grid)
         {
             if (StyledGrids.Add(grid))
+            {
                 grid.DataBindingComplete += delegate { TuneGridColumns(grid); };
+                grid.Resize += delegate { TuneGridColumns(grid); };
+            }
 
             TuneGridColumns(grid);
             grid.BackgroundColor = MaterialColors.Surface;
