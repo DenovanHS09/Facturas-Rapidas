@@ -40,8 +40,8 @@ namespace FacturasRapidas.Windows
         {
             if (String.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath) || new FileInfo(sourcePath).Length < 100)
                 throw new InvalidDataException("El archivo seleccionado está vacío o incompleto.");
-            var temporary = _database.FilePath + "." + Guid.NewGuid().ToString("N") + ".restore.tmp";
-            var rollback = _database.FilePath + "." + Guid.NewGuid().ToString("N") + ".previous";
+            var temporary = _database.FilePath + ".restore.tmp";
+            var rollback = _database.FilePath + ".restore.previous";
             var rollbackCreated = false;
             var preserveRollback = false;
             try
@@ -85,6 +85,36 @@ namespace FacturasRapidas.Windows
                 if (File.Exists(temporary)) File.Delete(temporary);
                 if (!preserveRollback && File.Exists(rollback)) File.Delete(rollback);
             }
+        }
+
+        public static void RecoverInterruptedRestore(string databasePath)
+        {
+            var temporary = databasePath + ".restore.tmp";
+            var rollback = databasePath + ".restore.previous";
+            if (File.Exists(rollback))
+            {
+                if (!File.Exists(databasePath))
+                {
+                    File.Move(rollback, databasePath);
+                }
+                else
+                {
+                    var replacementIsValid = true;
+                    try { Validate(databasePath); }
+                    catch { replacementIsValid = false; }
+                    if (replacementIsValid)
+                    {
+                        File.Delete(rollback);
+                    }
+                    else
+                    {
+                        File.Delete(databasePath);
+                        File.Move(rollback, databasePath);
+                        Validate(databasePath);
+                    }
+                }
+            }
+            if (File.Exists(temporary)) File.Delete(temporary);
         }
 
         private static void DeleteSidecars(string path)
