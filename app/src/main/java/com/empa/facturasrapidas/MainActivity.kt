@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalView
@@ -410,7 +411,6 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                         val active = index == selectedIndex
                                         Box(
                                             modifier = Modifier.weight(1f).fillMaxSize()
-                                                .clip(RoundedCornerShape(28.dp))
                                                 .clickable {
                                                     if (index != selectedIndex) haptics.performHapticFeedback(
                                                         androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
