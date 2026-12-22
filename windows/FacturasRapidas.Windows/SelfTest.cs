@@ -107,6 +107,19 @@ namespace FacturasRapidas.Windows
                 try { backups.Import(corruptPath); } catch (InvalidDataException) { rejectedBackup = true; }
                 Assert(rejectedBackup, "Rechazo de respaldo corrupto");
                 Assert(Convert.ToString(db.Query("PRAGMA integrity_check").Rows[0][0]) == "ok", "Conservación de base activa tras fallo de restauración");
+                var interruptedRollback = db.FilePath + ".restore.previous";
+                try
+                {
+                    File.Copy(db.FilePath, interruptedRollback, true);
+                    File.WriteAllText(db.FilePath, "replacement interrupted before validation");
+                    BackupService.RecoverInterruptedRestore(db.FilePath);
+                    Assert(Convert.ToString(db.Query("PRAGMA integrity_check").Rows[0][0]) == "ok", "Recuperación de restauración interrumpida antes del inicio");
+                    Assert(!File.Exists(interruptedRollback), "Limpieza de rollback después de recuperación correcta");
+                }
+                finally
+                {
+                    if (File.Exists(interruptedRollback)) File.Delete(interruptedRollback);
+                }
             }
             finally
             {
