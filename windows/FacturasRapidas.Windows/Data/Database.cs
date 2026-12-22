@@ -18,6 +18,7 @@ namespace FacturasRapidas.Windows.Data
             Directory.CreateDirectory(folder);
             FilePath = Path.Combine(folder, "facturas-rapidas.db");
             _connectionString = new SQLiteConnectionStringBuilder { DataSource = FilePath, ForeignKeys = true, JournalMode = SQLiteJournalModeEnum.Delete, Pooling = false }.ToString();
+            BackupService.RecoverInterruptedRestore(FilePath);
             Initialize();
             EnsureDesktopSettings();
         }
