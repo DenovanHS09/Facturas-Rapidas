@@ -59,13 +59,13 @@ namespace FacturasRapidas.Windows
             root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
             var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(0,8,0,0)};
             bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));
-            bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,54)); bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             var totalsPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(8,3,10,3),BackColor=Color.FromArgb(240,244,248),MinimumSize=new Size(0,54)};
             _totals.Dock=DockStyle.Fill; _totals.AutoSize=false; _totals.TextAlign=ContentAlignment.MiddleRight; _totals.Font=new Font("Segoe UI",9F,FontStyle.Bold); _totals.AutoEllipsis=true;
             totalsPanel.Controls.Add(_totals); bottom.Controls.Add(totalsPanel,0,0); bottom.SetColumnSpan(totalsPanel,2);
-            var notesPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,1,8,1),MinimumSize=new Size(0,112)};
+            var notesPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,1,8,1),MinimumSize=new Size(0,104)};
             var notesLabel=new Label{Text="Observaciones / Comentario",Dock=DockStyle.Top,Height=23,ForeColor=Color.FromArgb(100,115,130),Font=new Font("Segoe UI",9F,FontStyle.Bold)};
-            _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.Font=new Font("Segoe UI",9F); _notes.AcceptsReturn=true; _notes.MinimumSize=new Size(0,84);
+            _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.Font=new Font("Segoe UI",9F); _notes.AcceptsReturn=true; _notes.MinimumSize=new Size(0,76);
             notesPanel.Controls.Add(_notes); notesPanel.Controls.Add(notesLabel);
             var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(4,0,0,0)};
             details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
@@ -84,8 +84,8 @@ namespace FacturasRapidas.Windows
                 {
                     bottom.ColumnCount=1; bottom.RowCount=3;
                     bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,58));
-                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,112));
+                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,54));
+                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,104));
                     bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
                     bottom.Controls.Add(totalsPanel,0,0);
                     bottom.Controls.Add(notesPanel,0,1);
