@@ -16,6 +16,7 @@ on:
         description: "Descripción del lanzamiento en Markdown. Vacía para notas automáticas."
         required: false
         type: string
+
   push:
     tags:
       - "v*"
@@ -29,15 +30,20 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.value }}
+
     steps:
       - id: version
         name: Resolver versión
         shell: bash
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
+          set -euo pipefail
+
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
-            VERSION="${{ inputs.version }}"
+            VERSION="${REQUESTED_VERSION}"
           fi
 
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -51,6 +57,7 @@ jobs:
     name: APK Android
     needs: prepare
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -71,26 +78,42 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         shell: bash
         run: |
+          set -euo pipefail
+
           test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Falta ANDROID_KEYSTORE_BASE64"; exit 1; }
           test -n "$ANDROID_STORE_PASSWORD" || { echo "Falta ANDROID_STORE_PASSWORD"; exit 1; }
           test -n "$ANDROID_KEY_ALIAS" || { echo "Falta ANDROID_KEY_ALIAS"; exit 1; }
           test -n "$ANDROID_KEY_PASSWORD" || { echo "Falta ANDROID_KEY_PASSWORD"; exit 1; }
 
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/facturas-rapidas.jks"
+
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/facturas-rapidas.jks" >> "$GITHUB_ENV"
           echo "ANDROID_STORE_PASSWORD=$ANDROID_STORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Compilar APK con versión de lanzamiento
-        run: gradle -PreleaseVersion=${{ needs.prepare.outputs.version }} :app:assembleRelease
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: gradle "-PreleaseVersion=$RELEASE_VERSION" :app:assembleRelease
 
       - name: Preparar APK con versión en el nombre
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
+          set -euo pipefail
+
           mkdir -p artifacts
-          cp app/build/outputs/apk/release/*.apk \
-            "artifacts/Facturas-Rapidas-Android-${{ needs.prepare.outputs.version }}.apk"
+
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+
+          if [[ -z "$APK" ]]; then
+            echo "No se encontró el APK generado."
+            exit 1
+          fi
+
+          cp "$APK" "artifacts/Facturas-Rapidas-Android-${RELEASE_VERSION}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -103,17 +126,22 @@ jobs:
     name: Windows Setup y ZIP portable x86
     needs: prepare
     runs-on: windows-2022
+
     steps:
       - uses: actions/checkout@v4
 
       - name: Sincronizar versión del ejecutable Windows
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         shell: pwsh
         run: |
-          $version = "${{ needs.prepare.outputs.version }}"
+          $version = $env:RELEASE_VERSION
           $assemblyInfo = "windows/FacturasRapidas.Windows/Properties/AssemblyInfo.cs"
+
           $content = Get-Content -Raw $assemblyInfo
           $content = $content -replace 'AssemblyVersion\("[^"]+"\)', "AssemblyVersion(`"$version.0`")"
           $content = $content -replace 'AssemblyFileVersion\("[^"]+"\)', "AssemblyFileVersion(`"$version.0`")"
+
           Set-Content -Path $assemblyInfo -Value $content -Encoding UTF8
 
       - uses: microsoft/setup-msbuild@v2
@@ -129,6 +157,7 @@ jobs:
         shell: pwsh
         run: |
           $package = "windows/packages/SourceGear.sqlite3.3.55.0"
+
           $native = Get-ChildItem $package -Filter "e_sqlite3.dll" -Recurse |
             Where-Object { $_.FullName -match "win-x86|x86" } |
             Select-Object -First 1
@@ -138,7 +167,9 @@ jobs:
               Select-Object -First 1
           }
 
-          if ($null -eq $native) { throw "No se encontró e_sqlite3.dll." }
+          if ($null -eq $native) {
+            throw "No se encontró e_sqlite3.dll."
+          }
 
           Copy-Item $native.FullName "windows/FacturasRapidas.Windows/bin/Release/e_sqlite3.dll" -Force
 
@@ -150,6 +181,8 @@ jobs:
           }
 
       - name: Crear ZIP portable
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         shell: pwsh
         run: |
           $source = "windows/FacturasRapidas.Windows/bin/Release"
@@ -160,10 +193,12 @@ jobs:
 
           Compress-Archive `
             -Path "artifacts/portable/Facturas-Rapidas-Windows-x86" `
-            -DestinationPath "artifacts/Facturas-Rapidas-Windows-x86-${{ needs.prepare.outputs.version }}.zip" `
+            -DestinationPath "artifacts/Facturas-Rapidas-Windows-x86-$env:RELEASE_VERSION.zip" `
             -Force
 
       - name: Compilar Setup en español
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
@@ -176,23 +211,23 @@ jobs:
             throw "No se encontró Inno Setup."
           }
 
-          & $compiler /DAppVersion=${{ needs.prepare.outputs.version }} windows/installer/FacturasRapidas.iss
+          & $compiler "/DAppVersion=$env:RELEASE_VERSION" windows/installer/FacturasRapidas.iss
 
           if ($LASTEXITCODE -ne 0) {
             throw "Falló el instalador."
           }
 
           Copy-Item `
-            "artifacts/FacturasRapidas-Setup-${{ needs.prepare.outputs.version }}.exe" `
-            "artifacts/Facturas-Rapidas-Windows-Setup-${{ needs.prepare.outputs.version }}.exe" `
+            "artifacts/FacturasRapidas-Setup-$env:RELEASE_VERSION.exe" `
+            "artifacts/Facturas-Rapidas-Windows-Setup-$env:RELEASE_VERSION.exe" `
             -Force
 
       - uses: actions/upload-artifact@v4
         with:
           name: Facturas-Rapidas-Windows
           path: |
-            artifacts/Facturas-Rapidas-Windows-x86-${{ needs.prepare.outputs.version }}.zip
-            artifacts/Facturas-Rapidas-Windows-Setup-${{ needs.prepare.outputs.version }}.exe
+            artifacts/Facturas-Rapidas-Windows-x86-*.zip
+            artifacts/Facturas-Rapidas-Windows-Setup-*.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -202,16 +237,34 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Descargar instalables
-        uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-
+      # IMPORTANTE: checkout antes de descargar los artefactos.
+      # Así checkout no elimina los instaladores descargados.
       - name: Obtener el repositorio
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
+
+      - name: Descargar instalables
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Verificar paquetes descargados
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Archivos recibidos:"
+          find release-assets -type f -print
+
+          COUNT="$(find release-assets -type f \
+            \( -name '*.apk' -o -name '*.exe' -o -name '*.zip' \) | wc -l)"
+
+          if [[ "$COUNT" -ne 3 ]]; then
+            echo "Se esperaban 3 paquetes y se encontraron $COUNT."
+            exit 1
+          fi
 
       - name: Generar sumas de comprobación SHA-256
         shell: bash
@@ -266,11 +319,11 @@ jobs:
             printf '> Versión: `%s`\n\n' "${VERSION}"
             printf '%s\n\n' "${NOTES}"
             printf '%s\n' '## Verificación de integridad'
-            printf '%s\n\n' 'El lanzamiento incluye `SHA256SUMS.txt`, con las sumas SHA-256 de los tres paquetes. Utiliza ese archivo para comprobar que las descargas conservan su integridad.'
+            printf '%s\n\n' 'El lanzamiento incluye `SHA256SUMS.txt`, con las sumas SHA-256 de los tres paquetes.'
             printf '%s\n' '### Windows'
             printf '%s\n\n' 'En PowerShell ejecuta `Get-FileHash .\nombre-del-archivo -Algorithm SHA256` y compara el resultado con el valor correspondiente de `SHA256SUMS.txt`.'
             printf '%s\n' '### Linux'
-            printf '%s\n\n' 'Ejecuta `sha256sum -c SHA256SUMS.txt` desde la carpeta que contiene los tres paquetes.'
+            printf '%s\n\n' 'Descarga los tres paquetes y `SHA256SUMS.txt` en la misma carpeta y ejecuta `sha256sum -c SHA256SUMS.txt`.'
           } > "${NOTES_FILE}"
 
           INDEX_FILE="docs/releases/README.md"
