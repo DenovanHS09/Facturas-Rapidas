@@ -324,28 +324,20 @@ namespace FacturasRapidas.Windows
                 int viewportWidth = Math.Max(0, _viewport.ClientSize.Width);
                 int viewportHeight = Math.Max(0, _viewport.ClientSize.Height);
 
-                ContentPanel.SuspendLayout();
-                try
-                {
-                    if (ContentPanel.Width != viewportWidth) ContentPanel.Width = viewportWidth;
-                    ContentPanel.PerformLayout();
+                if (ContentPanel.Width != viewportWidth) ContentPanel.Width = viewportWidth;
+                ContentPanel.PerformLayout();
 
-                    int contentHeight = 0;
-                    foreach (Control child in ContentPanel.Controls)
-                    {
-                        if (child.Visible)
-                            contentHeight = Math.Max(contentHeight, child.Bottom + child.Margin.Bottom);
-                    }
-
-                    int preferredHeight = ContentPanel.GetPreferredSize(new Size(viewportWidth, 0)).Height;
-                    contentHeight = Math.Max(contentHeight, preferredHeight);
-                    contentHeight = Math.Max(viewportHeight, contentHeight);
-                    if (ContentPanel.Height != contentHeight) ContentPanel.Height = contentHeight;
-                }
-                finally
+                int contentHeight = 0;
+                foreach (Control child in ContentPanel.Controls)
                 {
-                    ContentPanel.ResumeLayout(true);
+                    if (child.Visible)
+                        contentHeight = Math.Max(contentHeight, child.Bottom + child.Margin.Bottom);
                 }
+
+                int preferredHeight = ContentPanel.GetPreferredSize(new Size(viewportWidth, 0)).Height;
+                contentHeight = Math.Max(contentHeight, preferredHeight);
+                contentHeight = Math.Max(viewportHeight, contentHeight);
+                if (ContentPanel.Height != contentHeight) ContentPanel.Height = contentHeight;
 
                 int maximum = Math.Max(0, ContentPanel.Height - viewportHeight);
                 _scrollBar.SetRange(maximum, Math.Max(1, viewportHeight));
