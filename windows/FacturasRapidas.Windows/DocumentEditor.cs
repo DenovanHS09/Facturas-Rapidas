@@ -45,7 +45,7 @@ namespace FacturasRapidas.Windows
         {
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(10),ColumnCount=4,RowCount=5};
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,4)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,220));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,4)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,224));
             AddField(root,"Cliente",_client,0,0); AddField(root,"Número",_number,2,0); AddField(root,"Fecha",_date,0,1); AddField(root,_offer?"Válida hasta":"Vence",_due,2,1);
             _client.DropDownStyle=ComboBoxStyle.DropDownList;
             _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código"); _lines.Columns.Add("unit","UM"); _lines.Columns.Add("lineTotal","Importe"); _lines.Columns["lineTotal"].ReadOnly=true;
@@ -58,7 +58,7 @@ namespace FacturasRapidas.Windows
             _lines.CellFormatting+=delegate(object sender,DataGridViewCellFormattingEventArgs e){if(e.RowIndex>=0&&e.ColumnIndex==_lines.Columns["product"].Index&&e.Value!=null){var productId=Convert.ToString(e.Value);var match=_products.Select("id='"+productId.Replace("'","''")+"'");if(match.Length>0){e.Value=Convert.ToString(match[0]["displayName"]);e.FormattingApplied=true;}else{e.Value="Producto no disponible";e.FormattingApplied=true;}}}; _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
             root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
             var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(0,8,0,0)};
-            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58));
+            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,35)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,65));
             var notesPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,1,8,1)};
             var notesLabel=new Label{Text="Observaciones / Comentario",Dock=DockStyle.Top,Height=21,ForeColor=Color.FromArgb(100,115,130),Font=new Font("Segoe UI",9F,FontStyle.Bold)};
             _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.Font=new Font("Segoe UI",9F); _notes.AcceptsReturn=true;
@@ -83,7 +83,7 @@ namespace FacturasRapidas.Windows
                 {
                     bottom.ColumnCount=1; bottom.RowCount=2;
                     bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,60)); bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,52)); bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
                     bottom.Controls.Add(notesPanel,0,0); bottom.Controls.Add(details,0,1);
                 }
                 else
@@ -113,7 +113,7 @@ namespace FacturasRapidas.Windows
             cancel.Click+=delegate{Close();};
             saveActions.Controls.Add(save);saveActions.Controls.Add(cancel);
             footer.Controls.Add(editActions,0,0);footer.Controls.Add(saveActions,0,1);
-            Controls.Add(footer); Controls.Add(root);
+            Controls.Add(footer); Controls.Add(root); footer.BringToFront();
             _client.DataSource=_db.Query("SELECT id,name FROM clients ORDER BY name"); _client.DisplayMember="name"; _client.ValueMember="id";
         }
 
