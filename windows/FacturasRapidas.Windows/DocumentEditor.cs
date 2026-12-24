@@ -100,7 +100,7 @@ namespace FacturasRapidas.Windows
             root.Controls.Add(bottom,0,4); root.SetColumnSpan(bottom,4);
             var footer=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=72,Padding=new Padding(10,3,10,5),ColumnCount=1,RowCount=2,BackColor=Color.FromArgb(239,243,248)};
             footer.RowStyles.Add(new RowStyle(SizeType.Absolute,32));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            var editActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoScroll=true,Padding=new Padding(0,1,0,1)};
+            var editActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=true,AutoScroll=false,Padding=new Padding(0,1,0,1)};
             var addLine=new MaterialButton{Text="Añadir concepto",Glyph=MaterialIcons.Add,Variant=MaterialButtonVariant.Tonal,Width=142,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(3)};
             addLine.Click+=delegate{int index=_lines.Rows.Add();if(index>=0&&_lines.Columns.Contains("description"))_lines.CurrentCell=_lines.Rows[index].Cells["description"];};
             var removeLine=new MaterialButton{Text="Quitar seleccionado",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,Width=150,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(3)};
