@@ -29,6 +29,8 @@ namespace FacturasRapidas.Windows
                         Application.DoEvents();
                         if (!smokeForm.IsHandleCreated || !smokeForm.Visible)
                             throw new InvalidOperationException("La ventana principal no llegó a mostrarse.");
+                        if (!smokeForm.NavigationItemsLaidOut)
+                            throw new InvalidOperationException("El menú lateral no mostró todas sus opciones durante la carga inicial.");
 
                         // Exercise the same resize path that previously left Windows 7 unresponsive.
                         foreach (var size in new[] {
@@ -41,6 +43,8 @@ namespace FacturasRapidas.Windows
                         {
                             smokeForm.Size = size;
                             Application.DoEvents();
+                            if (!smokeForm.NavigationItemsLaidOut)
+                                throw new InvalidOperationException("El menú lateral perdió elementos al cambiar el tamaño de la ventana.");
                         }
 
                         smokeForm.Close();
