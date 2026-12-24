@@ -190,7 +190,7 @@ namespace FacturasRapidas.Windows
 
         public MaterialDataGridView()
         {
-            ScrollBars = ScrollBars.None;
+            ScrollBars = ScrollBars.Horizontal;
             Padding = new Padding(0, 0, 12, 0);
             _verticalScrollBar = new MaterialScrollBar { Dock = DockStyle.Right, Width = 12, Visible = false };
             Controls.Add(_verticalScrollBar);
