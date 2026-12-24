@@ -264,7 +264,6 @@ namespace FacturasRapidas.Windows
             ContentPanel.ControlAdded += delegate(object sender, ControlEventArgs e)
             {
                 AttachWheel(e.Control);
-                AttachContentSize(e.Control);
                 ScheduleLayout();
             };
             ContentPanel.ControlRemoved += delegate { ScheduleLayout(); };
