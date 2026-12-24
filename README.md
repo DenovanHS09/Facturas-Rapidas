@@ -1,4 +1,27 @@
-# Facturas Rápidas
+<div align="center">
+
+  <img src="https://raw.githubusercontent.com/DenovanHS09/Facturas-Rapidas/main/app/src/main/res/drawable/ic_launcher_art.png" alt="Icono de Facturas Rápidas" width="150">
+
+  <h1>Facturas Rápidas</h1>
+
+  <p><strong>Facturación local, sencilla y sin conexión.</strong></p>
+
+  <p>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/android-ci.yml"><img src="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/android-ci.yml/badge.svg?branch=main" alt="Validación Android"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/windows-ci.yml"><img src="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Validación Windows x86"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/codeql.yml"><img src="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/codeql.yml/badge.svg?branch=main" alt="Análisis CodeQL"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/releases"><img src="https://img.shields.io/github/v/release/DenovanHS09/Facturas-Rapidas?display_name=tag&label=última%20versión" alt="Última versión"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/releases"><img src="https://img.shields.io/github/downloads/DenovanHS09/Facturas-Rapidas/total?label=descargas" alt="Descargas totales"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas"><img src="https://img.shields.io/github/stars/DenovanHS09/Facturas-Rapidas?style=flat&label=estrellas" alt="Estrellas del repositorio"></a>
+  </p>
+
+  <p>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/releases">Descargar</a> ·
+    <a href="docs/releases/README.md">Historial de versiones</a> ·
+    <a href="windows/README.md">Edición Windows</a>
+  </p>
+
+</div>
 
 Aplicación de facturación **local y sin conexión**, desarrollada para agilizar la gestión de facturas, ofertas y comprobantes C3. El proyecto ofrece dos ediciones: **Android** y **Windows x86**, con intercambio de respaldos de base de datos SQLite entre ambas.
 
