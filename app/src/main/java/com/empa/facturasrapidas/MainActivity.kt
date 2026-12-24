@@ -1182,7 +1182,10 @@ private fun PdfImageLayoutSettingsCard() {
     }
 }
 internal fun parseDocumentDate(value: String, pattern: String): String? {
-    if (value.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return runCatching { java.time.LocalDate.parse(value).toString() }.getOrNull()
+    if (value.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
+        val iso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).apply { isLenient = false }
+        return runCatching { iso.parse(value)?.let { iso.format(it) } }.getOrNull()
+    }
     return runCatching {
         val parser = SimpleDateFormat(pattern, Locale("es")).apply { isLenient = false }
         val parsed = parser.parse(value) ?: return null
