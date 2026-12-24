@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,6 +20,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -340,7 +343,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
             TopAppBar(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        Text(section, style = MaterialTheme.typography.titleLarge)
+                        Text(if (section == "Acerca de") "Info" else section, style = MaterialTheme.typography.titleLarge)
                         Text(
                             when (section) {
                                 "Inicio" -> "Tu espacio de trabajo"
@@ -371,7 +374,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     Triple("Inicio", Icons.Default.Home, section == "Inicio"),
                     Triple("Docs", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
                     Triple("Ajustes", Icons.Default.Settings, section == "Configuración"),
-                    Triple("Acerca de", Icons.Default.Info, section == "Acerca de")
+                    Triple("Info", Icons.Default.Info, section == "Acerca de")
                 )
                 val selectedIndex = destinations.indexOfFirst { it.third }.coerceAtLeast(0)
                 val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -381,7 +384,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 ) {
                     BoxWithConstraints(Modifier.widthIn(max = 368.dp).fillMaxWidth()) {
                         val slotWidth = maxWidth / destinations.size
-                        val indicatorWidth = minOf(132.dp, slotWidth * 1.72f)
+                        val indicatorWidth = minOf(96.dp, slotWidth * 0.92f)
                         val targetOffset = (slotWidth * selectedIndex + (slotWidth - indicatorWidth) / 2)
                             .coerceIn(0.dp, maxWidth - indicatorWidth)
                         val indicatorOffset by androidx.compose.animation.core.animateDpAsState(
@@ -1452,6 +1455,106 @@ private fun DocumentEditor(
 
 @Composable
 private fun AboutScreen(modifier: Modifier = Modifier) {
+    var selectedLicense by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val apache = """                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+"License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.
+"Licensor" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.
+"Legal Entity" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity.
+"You" (or "Your") shall mean an individual or Legal Entity exercising permissions granted by this License.
+"Source" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.
+"Object" form shall mean any form resulting from mechanical transformation or translation of a Source form, including compiled object code, generated documentation, and conversions to other media types.
+"Work" shall mean the work of authorship, whether in Source or Object form, made available under the License.
+"Derivative Works" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work.
+"Contribution" shall mean any work of authorship intentionally submitted to Licensor for inclusion in the Work.
+"Contributor" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.
+
+2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work.
+
+4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works in any medium, with or without modifications, provided that You meet the following conditions:
+(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and
+(b) You must cause modified files to carry prominent notices stating that You changed the files; and
+(c) You must retain all copyright, patent, trademark, and attribution notices from the Source form of the Work; and
+(d) If the Work includes a NOTICE file, you must include a readable copy of the attribution notices contained within such NOTICE file, excluding notices that do not pertain to any part of the Derivative Works.
+
+5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work shall be under the terms and conditions of this License, without any additional terms or conditions.
+
+6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+
+8. Limitation of Liability. In no event and under no legal theory shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages arising as a result of this License or the use or inability to use the Work.
+
+9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility.
+
+END OF TERMS AND CONDITIONS
+
+APPENDIX: How to apply the Apache License to your work.
+To apply the Apache License to your work, attach the following boilerplate notice, with the fields enclosed by brackets "[]" replaced with your own identifying information. (Don't include the brackets.) The text should be enclosed in the appropriate comment syntax for the file format. We also recommend that a file or class name and description of purpose be included on the same "printed page" as the copyright notice for easier identification within third-party archives."""
+    val mit = """MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
+    val epl = """Eclipse Public License - v 1.0
+
+THE ACCOMPANYING PROGRAM IS PROVIDED UNDER THE TERMS OF THIS ECLIPSE PUBLIC LICENSE ("AGREEMENT"). ANY USE, REPRODUCTION OR DISTRIBUTION OF THE PROGRAM CONSTITUTES RECIPIENT'S ACCEPTANCE OF THIS AGREEMENT.
+
+1. DEFINITIONS
+"Contribution" means:
+a) in the case of the initial Contributor, the initial code and documentation distributed under this Agreement, and
+b) in the case of each subsequent Contributor:
+i) changes to the Program, and
+ii) additions to the Program;
+where such changes and/or additions to the Program originate from and are distributed by that particular Contributor.
+"Contributor" means any person or entity that distributes the Program.
+"Licensed Patents" mean patent claims licensable by a Contributor which are necessarily infringed by use or sale of its Contribution alone or when combined with the Program.
+"Program" means the Contributions distributed in accordance with this Agreement.
+"Recipient" means anyone who receives the Program under this Agreement, including all Contributors.
+"Derivative Works" shall mean any work based upon the Program.
+"Secondary License" means the GNU General Public License, Version 2.0.
+
+2. GRANT OF RIGHTS
+a) Subject to the terms of this Agreement, each Contributor grants Recipient a non-exclusive, worldwide, royalty-free copyright license to reproduce, prepare derivative works of, publicly display, publicly perform, distribute and sublicense the Contribution.
+b) Subject to the terms of this Agreement, each Contributor grants Recipient a non-exclusive, worldwide, royalty-free patent license under Licensed Patents to make, use, sell, offer to sell, import and otherwise transfer the Contribution.
+c) Recipient understands that although each Contributor grants the licenses to its Contributions, no assurances are provided by any Contributor that the Program does not infringe the patent or other intellectual property rights of any other entity.
+d) Each Contributor represents that to its knowledge it has sufficient copyright rights in its Contribution to grant the rights contained in this Agreement.
+
+3. REQUIREMENTS
+A Contributor may choose to distribute the Program in object code form under its own license agreement, provided that:
+a) it complies with this Agreement; and
+b) its license agreement does not attempt to limit or alter the Recipient's rights in the source code under this Agreement.
+A Contributor may distribute the Program in source code form only under this Agreement.
+Each Contributor must retain all copyright notices and disclaimers.
+Each Contributor must identify itself as the originator of its Contribution.
+A Contributor may not remove or alter any copyright notices contained within the Program.
+
+4. COMMERCIAL DISTRIBUTION
+Commercial distributors of software may accept certain responsibilities with respect to end users, business partners and the like. While this license is designed to facilitate the commercial use of the Program, the Contributor who includes the Program in a commercial product should do so in a manner which does not create potential liability for other Contributors.
+
+5. NO WARRANTY
+EXCEPT AS EXPRESSLY SET FORTH IN THIS AGREEMENT, THE PROGRAM IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED.
+
+6. DISCLAIMER OF LIABILITY
+EXCEPT AS EXPRESSLY SET FORTH IN THIS AGREEMENT, NEITHER RECIPIENT NOR ANY CONTRIBUTORS SHALL HAVE ANY LIABILITY FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES ARISING OUT OF THIS AGREEMENT OR THE USE OF THE PROGRAM.
+
+7. GENERAL
+If any provision of this Agreement is invalid or unenforceable, it shall be reformed to the minimum extent necessary to make it valid and enforceable. This Agreement is governed by the laws of the jurisdiction specified in the Program's applicable notices."""
+    val licenses = listOf(
+        Triple("Apache License 2.0", "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.", apache),
+        Triple("Eclipse Public License 1.0", "JUnit 4.", epl),
+        Triple("MIT License", "PDFsharp para la generación de documentos PDF en Windows.", mit),
+        Triple("Dominio público", "SQLite y System.Data.SQLite.", "SQLite se distribuye en el dominio público. No se impone una licencia de copyright sobre el código SQLite; conserva los avisos de terceros que acompañen a cada distribución.")
+    )
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1463,22 +1566,27 @@ private fun AboutScreen(modifier: Modifier = Modifier) {
             }
         }
         Text("Licencias de código abierto", style = MaterialTheme.typography.titleLarge)
-        Text("El proyecto utiliza componentes de terceros bajo sus respectivas licencias. Se conservan sus avisos y condiciones en las distribuciones correspondientes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val licenses = listOf(
-            "Apache License 2.0" to "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.",
-            "Eclipse Public License 1.0" to "JUnit 4.",
-            "MIT License" to "PDFsharp para la generación de documentos PDF en Windows.",
-            "Dominio público" to "SQLite y System.Data.SQLite."
-        )
-        licenses.forEach { (name, details) ->
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(name, style = MaterialTheme.typography.titleSmall)
-                    Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Selecciona una licencia para consultar sus condiciones completas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        licenses.forEach { (name, details, fullText) ->
+            Card(Modifier.fillMaxWidth().clickable { selectedLicense = name to fullText }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(name, style = MaterialTheme.typography.titleSmall)
+                        Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = "Ver licencia")
                 }
             }
         }
         Text("Facturas Rápidas es un proyecto independiente. Las marcas y bibliotecas de terceros pertenecen a sus respectivos titulares.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    selectedLicense?.let { (name, fullText) ->
+        AlertDialog(
+            onDismissRequest = { selectedLicense = null },
+            title = { Text(name) },
+            text = { Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) { Text(fullText, style = MaterialTheme.typography.bodySmall) } },
+            confirmButton = { TextButton(onClick = { selectedLicense = null }) { Text("Cerrar") } }
+        )
     }
 }
 
@@ -1704,6 +1812,39 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
 }
 
 @Composable
+private fun ProfileImagePreview(label: String, encoded: String?, modifier: Modifier = Modifier) {
+    if (encoded.isNullOrBlank()) return
+    val bitmap = remember(encoded) {
+        runCatching {
+            val bytes = if (encoded.startsWith("data:image/")) {
+                android.util.Base64.decode(encoded.substringAfter("base64,"), android.util.Base64.DEFAULT)
+            } else {
+                null
+            }
+            bytes?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+        }.getOrNull()
+    }
+    if (bitmap != null) {
+        var expanded by remember(encoded) { mutableStateOf(false) }
+        Card(modifier.clickable { expanded = true }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            Column(Modifier.fillMaxWidth().padding(6.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Image(bitmap.asImageBitmap(), contentDescription = label, modifier = Modifier.fillMaxWidth().height(76.dp), contentScale = ContentScale.Fit)
+                Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            }
+        }
+        if (expanded) Dialog(onDismissRequest = { expanded = false }) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(label, style = MaterialTheme.typography.titleLarge)
+                    Image(bitmap.asImageBitmap(), contentDescription = label, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp), contentScale = ContentScale.Fit)
+                    TextButton(onClick = { expanded = false }, modifier = Modifier.align(androidx.compose.ui.Alignment.End)) { Text("Cerrar") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasrapidas.data.local.CompanyProfileEntity, onSave: (com.empa.facturasrapidas.data.local.CompanyProfileEntity) -> Unit) {
     val context = LocalContext.current
     var imageError by remember { mutableStateOf<String?>(null) }
@@ -1773,10 +1914,12 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         if (signatureUri != null) TextButton(onClick = { signatureUri = null }) { Text("Quitar firma") }
         OutlinedButton(onClick = { stampPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (stampUri == null) "Seleccionar cuño" else "Cambiar cuño") }
         if (stampUri != null) TextButton(onClick = { stampUri = null }) { Text("Quitar cuño") }
-        if (logoUri != null) {
-            Text("Logotipo seleccionado: ${logoUri!!.substringAfterLast('/').take(48)}")
-            TextButton(onClick = { logoUri = null; logoBytes = null }) { Text("Quitar logotipo") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProfileImagePreview("Logotipo", logoUri, Modifier.weight(1f))
+            ProfileImagePreview("Firma", signatureUri, Modifier.weight(1f))
+            ProfileImagePreview("Cuño", stampUri, Modifier.weight(1f))
         }
+        if (logoUri != null) TextButton(onClick = { logoUri = null; logoBytes = null }) { Text("Quitar logotipo") }
         Button(onClick = { onSave(profile.copy(
             legalName = legalName.trim(), address = address.trim(), ministry = ministry.trim(), logoBytes = logoBytes,
             companyCode = companyCode.trim(), unitName = unitName.trim(), nit = nit.trim(),
