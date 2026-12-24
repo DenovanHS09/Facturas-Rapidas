@@ -1,5 +1,8 @@
 package com.empa.facturasrapidas
 
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -123,7 +126,7 @@ internal object UpdateManager {
             var received = 0L
             val connection = openDownloadConnection(url)
             try {
-                val total = connection.contentLengthLong
+                val total = connection.contentLength.toLong()
                 if (total > MAX_APK_BYTES) throw IllegalStateException("El APK supera el tamaño máximo permitido.")
                 connection.inputStream.use { input ->
                     temporary.outputStream().buffered().use { output ->
@@ -173,13 +176,57 @@ internal object UpdateManager {
         }
     }
 
+
+    fun validateDownloadedApk(context: Context, apkFile: File) {
+        val packageManager = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+            else PackageManager.GET_SIGNATURES
+        val downloaded = packageManager.getPackageArchiveInfo(apkFile.absolutePath, flags)
+            ?: throw SecurityException("Android no reconoce el archivo descargado como un APK instalable.")
+        if (downloaded.packageName != context.packageName) {
+            throw SecurityException("El APK pertenece a otra aplicación. Se canceló la instalación.")
+        }
+        val downloadedVersion = if (Build.VERSION.SDK_INT >= 28) downloaded.longVersionCode
+            else downloaded.versionCode.toLong()
+        if (downloadedVersion <= BuildConfig.VERSION_CODE.toLong()) {
+            throw SecurityException("El APK no contiene una versión superior a la instalada.")
+        }
+        val installed = packageManager.getPackageInfo(context.packageName, flags)
+        val downloadedSigners = if (Build.VERSION.SDK_INT >= 28) downloaded.signingInfo?.apkContentsSigners
+            else downloaded.signatures
+        val installedSigners = if (Build.VERSION.SDK_INT >= 28) installed.signingInfo?.apkContentsSigners
+            else installed.signatures
+        if (downloadedSigners.isNullOrEmpty() || installedSigners.isNullOrEmpty()) {
+            throw SecurityException("No se pudo verificar el certificado de firma del APK.")
+        }
+        val sameSigner = if (Build.VERSION.SDK_INT >= 28) {
+            downloadedSigners.size == installedSigners.size &&
+                downloadedSigners.all { signer ->
+                    packageManager.hasSigningCertificate(
+                        context.packageName,
+                        signer.toByteArray(),
+                        PackageManager.CERT_INPUT_RAW_X509
+                    )
+                }
+        } else {
+            downloadedSigners.map { sha256(it.toByteArray()) }.toSet() ==
+                installedSigners.map { sha256(it.toByteArray()) }.toSet()
+        }
+        if (!sameSigner) {
+            throw SecurityException("La firma digital del APK no coincide con la aplicación instalada. No se instalará.")
+        }
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
     private fun readJson(url: String): JSONObject =
         JSONObject(readText(url, 2L * 1024L * 1024L, apiRequest = true))
 
     private fun readText(url: String, maxBytes: Long, apiRequest: Boolean = false): String {
         val connection = openDownloadConnection(url, apiRequest)
         try {
-            val length = connection.contentLengthLong
+            val length = connection.contentLength.toLong()
             if (length > maxBytes) throw IllegalStateException("La respuesta del servidor es demasiado grande.")
             val output = ByteArrayOutputStream()
             connection.inputStream.use { input ->
