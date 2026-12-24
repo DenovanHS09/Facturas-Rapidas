@@ -38,7 +38,7 @@ jobs:
       # Android para que CodeQL compile Kotlin con las mismas herramientas.
       - name: Configurar JDK 17
         if: matrix.language == 'java-kotlin'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
