@@ -2,7 +2,7 @@ name: Validación Android
 
 on:
   push:
-    branches: [main, "feature/**", "fix/**"]
+    branches: [main, "feature/**", "fix/**", "improve/**"]
   pull_request:
     branches: [main]
 
