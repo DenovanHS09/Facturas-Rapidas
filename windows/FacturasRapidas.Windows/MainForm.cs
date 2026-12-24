@@ -450,11 +450,15 @@ namespace FacturasRapidas.Windows
             var card=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=2,Padding=new Padding(18),BackColor=_surface};
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,36));card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,64));
             var modes=new FlowLayoutPanel{Dock=DockStyle.Fill,Height=96,WrapContents=true,AutoScroll=false};
-            foreach(var item in new[]{new[]{"adaptivo","Adaptativo"},new[]{"claro","Claro"},new[]{"oscuro","Oscuro"}})
+            var themeChoices=new List<ThemeModeButton>();
+            foreach(var item in new[]{new[]{"claro","Claro"},new[]{"oscuro","Oscuro"},new[]{"adaptivo","Adaptativo"}})
             {
-                var radio=new RadioButton{Appearance=Appearance.Button,Text=item[1],TextAlign=ContentAlignment.MiddleCenter,Width=88,Height=44,Checked=_themeMode==item[0],Tag=item[0],FlatStyle=FlatStyle.Flat,Margin=new Padding(4)};
-                radio.CheckedChanged+=delegate{if(radio.Checked){_themeMode=Convert.ToString(radio.Tag);MaterialYouTheme.SetMode(_themeMode);ApplyPalette();page.BackColor=_background;card.BackColor=_surface;}};
-                modes.Controls.Add(radio);
+                var choice=new ThemeModeButton(item[0],item[1],_themeMode==item[0],_cyan){Width=112,Height=54,Margin=new Padding(4)};
+                choice.Click+=delegate{
+                    _themeMode=choice.Mode;MaterialYouTheme.SetMode(_themeMode);ApplyPalette();page.BackColor=_background;card.BackColor=_surface;
+                    foreach(var option in themeChoices)option.SetSelected(option.Mode==_themeMode,_cyan);
+                };
+                themeChoices.Add(choice);modes.Controls.Add(choice);
             }
             AddSettingRow(card,"Tema visual",modes,0);
             var accents=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};
@@ -579,6 +583,58 @@ namespace FacturasRapidas.Windows
             _name.Text=Convert.ToString(existing["name"]);
         }
         private static void Add(TableLayoutPanel p,string label,Control c,int row){p.Controls.Add(new Label{Text=label,TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},0,row);c.Dock=DockStyle.Fill;p.Controls.Add(c,1,row);}
+    }
+
+    internal sealed class ThemeModeButton : Control
+    {
+        public string Mode { get; private set; }
+        private bool _selected;
+        private Color _accent;
+        public ThemeModeButton(string mode,string text,bool selected,Color accent)
+        {
+            Mode=mode;Text=text;_selected=selected;_accent=accent;Font=new Font("Segoe UI",9F,FontStyle.Bold);
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+            Cursor=Cursors.Hand;
+        }
+        public void SetSelected(bool selected,Color accent){_selected=selected;_accent=accent;Invalidate();}
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var rect=new Rectangle(2,2,Width-5,Height-5);
+            using(var path=Rounded(rect,10))
+            using(var border=new Pen(_selected?_accent:Color.FromArgb(190,198,208),_selected?2.5F:1F))
+            {
+                if(Mode=="adaptivo")
+                {
+                    using(var light=new SolidBrush(Color.White))g.FillRectangle(light,rect.Left,rect.Top,rect.Width/2,rect.Height);
+                    using(var dark=new SolidBrush(Color.FromArgb(32,35,42)))g.FillRectangle(dark,rect.Left+rect.Width/2,rect.Top,rect.Width-rect.Width/2,rect.Height);
+                    var flags=StringFormatFlags.NoWrap;
+                    using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,FormatFlags=flags})
+                    {
+                        var state=g.Save();g.SetClip(new Rectangle(rect.Left,rect.Top,rect.Width/2,rect.Height));
+                        using(var textBrush=new SolidBrush(Color.Black))g.DrawString(Text,Font,textBrush,new RectangleF(rect.Left,rect.Top,rect.Width,rect.Height),format);
+                        g.Restore(state);state=g.Save();g.SetClip(new Rectangle(rect.Left+rect.Width/2,rect.Top,rect.Width-rect.Width/2,rect.Height));
+                        using(var textBrush=new SolidBrush(Color.White))g.DrawString(Text,Font,textBrush,new RectangleF(rect.Left,rect.Top,rect.Width,rect.Height),format);
+                        g.Restore(state);
+                    }
+                }
+                else
+                {
+                    using(var fill=new SolidBrush(Mode=="oscuro"?Color.FromArgb(32,35,42):Color.White))g.FillPath(fill,path);
+                    using(var textBrush=new SolidBrush(Mode=="oscuro"?Color.White:Color.Black))
+                    using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
+                        g.DrawString(Text,Font,textBrush,new RectangleF(rect.Left,rect.Top,rect.Width,rect.Height),format);
+                }
+                g.DrawPath(border,path);
+            }
+        }
+        private static System.Drawing.Drawing2D.GraphicsPath Rounded(Rectangle rect,int radius)
+        {
+            var path=new System.Drawing.Drawing2D.GraphicsPath();int d=radius*2;
+            path.AddArc(rect.Left,rect.Top,d,d,180,90);path.AddArc(rect.Right-d,rect.Top,d,d,270,90);
+            path.AddArc(rect.Right-d,rect.Bottom-d,d,d,0,90);path.AddArc(rect.Left,rect.Bottom-d,d,d,90,90);path.CloseFigure();return path;
+        }
     }
 
     internal sealed class C3DetailDialog : Form
