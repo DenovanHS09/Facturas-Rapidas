@@ -1509,62 +1509,73 @@ private fun UpdateSection() {
         Text("Versión instalada: $currentVersion", style = MaterialTheme.typography.bodyMedium)
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (downloading) LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !checking && !downloading, onClick = {
-                scope.launch {
-                    checking = true
-                    status = "Comprobando versiones disponibles…"
-                    runCatching { withContext(Dispatchers.IO) { UpdateManager.checkLatestRelease() } }
-                        .onSuccess { release ->
-                            latest = release
-                            status = if (UpdateManager.isNewer(release.version, currentVersion))
-                                "Nueva versión disponible: ${release.version}"
-                            else "La aplicación está actualizada."
-                        }
-                        .onFailure { status = "No se pudo comprobar la versión. Comprueba tu conexión e inténtalo de nuevo." }
-                    checking = false
-                }
-            }) { Text(if (checking) "Comprobando…" else "Buscar actualizaciones") }
-            if (latest != null && UpdateManager.isNewer(latest!!.version, currentVersion)) {
-                Button(enabled = !checking && !downloading, onClick = {
-                    val release = latest!!
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !checking && !downloading,
+                onClick = {
                     scope.launch {
-                        downloading = true
-                        progress = 0f
-                        status = "Descargando Facturas Rápidas…"
-                        val updateDirectory = context.cacheDir.resolve("documentos").apply { mkdirs() }
-                        val file = updateDirectory.resolve("Facturas-Rapidas-${release.version}.apk")
-                        val result = runCatching {
-                            withContext(Dispatchers.IO) {
-                                UpdateManager.downloadApk(release.apkUrl, file) { received, total ->
-                                    if (total > 0L) scope.launch { progress = received.toFloat() / total.toFloat() }
-                                }
+                        checking = true
+                        status = "Comprobando versiones disponibles…"
+                        runCatching { withContext(Dispatchers.IO) { UpdateManager.checkLatestRelease() } }
+                            .onSuccess { release ->
+                                latest = release
+                                status = if (UpdateManager.isNewer(release.version, currentVersion))
+                                    "Nueva versión disponible: ${release.version}"
+                                else "La aplicación está actualizada."
                             }
-                        }
-                        downloading = false
-                        result.onSuccess {
-                            status = "Descarga completada. Preparando instalación…"
-                            val canInstall = android.os.Build.VERSION.SDK_INT < 26 ||
-                                context.packageManager.canRequestPackageInstalls()
-                            if (!canInstall) {
-                                status = "Permite instalar aplicaciones desde esta fuente y vuelve a pulsar Descargar."
-                                val settingsIntent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                                    data = android.net.Uri.parse("package:${context.packageName}")
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(settingsIntent)
-                            } else {
-                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it)
-                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                    setDataAndType(uri, "application/vnd.android.package-archive")
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(installIntent)
-                            }
-                        }.onFailure { status = "No se pudo descargar la actualización: ${it.message ?: "error desconocido"}" }
+                            .onFailure { status = "No se pudo comprobar la versión. Comprueba tu conexión e inténtalo de nuevo." }
+                        checking = false
                     }
-                }) { Text(if (downloading) "Descargando…" else "Descargar") }
+                }
+            ) { Text(if (checking) "Comprobando…" else "Buscar actualizaciones") }
+            if (latest != null && UpdateManager.isNewer(latest!!.version, currentVersion)) {
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !checking && !downloading,
+                    onClick = {
+                        val release = latest!!
+                        scope.launch {
+                            downloading = true
+                            progress = 0f
+                            status = "Descargando Facturas Rápidas…"
+                            val updateDirectory = context.cacheDir.resolve("documentos").apply { mkdirs() }
+                            val file = updateDirectory.resolve("Facturas-Rapidas-${release.version}.apk")
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    UpdateManager.downloadApk(release.apkUrl, file) { received, total ->
+                                        if (total > 0L) scope.launch { progress = received.toFloat() / total.toFloat() }
+                                    }
+                                }
+                            }
+                            downloading = false
+                            result.onSuccess {
+                                status = "Descarga completada. Preparando instalación…"
+                                val canInstall = android.os.Build.VERSION.SDK_INT < 26 ||
+                                    context.packageManager.canRequestPackageInstalls()
+                                if (!canInstall) {
+                                    status = "Permite instalar aplicaciones desde esta fuente y vuelve a pulsar Descargar."
+                                    val settingsIntent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                                        data = android.net.Uri.parse("package:${context.packageName}")
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(settingsIntent)
+                                } else {
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it)
+                                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(uri, "application/vnd.android.package-archive")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(installIntent)
+                                }
+                            }.onFailure { status = "No se pudo descargar la actualización: ${it.message ?: "error desconocido"}" }
+                        }
+                    }
+                ) { Text(if (downloading) "Descargando…" else "Descargar") }
             }
+        }
+        if (latest != null && latest!!.notes.isNotBlank()) {
+            Text("Novedades: ${latest!!.notes.take(500)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
