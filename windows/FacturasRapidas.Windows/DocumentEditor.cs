@@ -28,7 +28,7 @@ namespace FacturasRapidas.Windows
         private readonly TextBox _payment = new TextBox();
         private readonly TextBox _operation = new TextBox();
         private readonly TextBox _contract = new TextBox();
-        private readonly DataGridView _lines = new DataGridView();
+        private readonly DataGridView _lines = new MaterialDataGridView();
         private DataTable _products;
         private readonly Label _totals = new Label();
 
