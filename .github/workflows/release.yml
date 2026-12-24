@@ -38,6 +38,7 @@ jobs:
         shell: bash
         env:
           REQUESTED_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
@@ -49,6 +50,12 @@ jobs:
             echo "::error::Versión no válida: $VERSION. Usa MAJOR.MINOR.PATCH."
             exit 1
           fi
+          TAG="v${VERSION}"
+          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::La versión ${TAG} ya tiene un GitHub Release. Publica una versión nueva para evitar sobrescribir un lanzamiento existente."
+            exit 1
+          fi
+
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Versión de lanzamiento: $VERSION"
 
