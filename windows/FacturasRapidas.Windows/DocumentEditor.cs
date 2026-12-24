@@ -60,7 +60,30 @@ namespace FacturasRapidas.Windows
             _lines.Columns.Insert(0,productCol);
             _lines.Columns["description"].FillWeight=145; _lines.Columns["description"].MinimumWidth=120; _lines.Columns["quantity"].FillWeight=55; _lines.Columns["quantity"].MinimumWidth=58; _lines.Columns["unitPrice"].FillWeight=48; _lines.Columns["unitPrice"].MinimumWidth=68; _lines.Columns["surcharge"].FillWeight=42; _lines.Columns["surcharge"].MinimumWidth=62; _lines.Columns["unit"].FillWeight=35; _lines.Columns["unit"].MinimumWidth=42; _lines.Columns["lineTotal"].FillWeight=52; _lines.Columns["lineTotal"].MinimumWidth=76;
             _lines.DataError+=delegate(object sender,DataGridViewDataErrorEventArgs e){e.ThrowException=false;e.Cancel=true;};
-            _lines.CellFormatting+=delegate(object sender,DataGridViewCellFormattingEventArgs e){if(e.RowIndex>=0&&e.ColumnIndex==_lines.Columns["product"].Index&&e.Value!=null){var productId=Convert.ToString(e.Value);var match=_products.Select("id='"+productId.Replace("'","''")+"'");if(match.Length>0){var code=Convert.ToString(match[0]["code"]);e.Value=String.IsNullOrWhiteSpace(code)?Convert.ToString(match[0]["name"]):code;e.FormattingApplied=true;}else{e.Value="Producto no disponible";e.FormattingApplied=true;}}}; _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
+            _lines.CellPainting+=delegate(object sender,DataGridViewCellPaintingEventArgs e)
+            {
+                if(e.RowIndex<0||e.ColumnIndex!=_lines.Columns["product"].Index)return;
+                var rawId=e.Value==null?String.Empty:Convert.ToString(e.Value);
+                if(String.IsNullOrWhiteSpace(rawId))return;
+                DataRow selectedProduct=null;
+                foreach(DataRow candidate in _products.Rows)
+                {
+                    if(String.Equals(Convert.ToString(candidate["id"]),rawId,StringComparison.Ordinal))
+                    {
+                        selectedProduct=candidate;
+                        break;
+                    }
+                }
+                e.Paint(e.CellBounds,DataGridViewPaintParts.All&~DataGridViewPaintParts.ContentForeground);
+                var display=selectedProduct==null?"Producto no disponible":
+                    (String.IsNullOrWhiteSpace(Convert.ToString(selectedProduct["code"]))?
+                    Convert.ToString(selectedProduct["name"]):Convert.ToString(selectedProduct["code"]));
+                var textBounds=Rectangle.Inflate(e.CellBounds,-5,-1);
+                TextRenderer.DrawText(e.Graphics,display,e.CellStyle.Font,textBounds,e.CellStyle.ForeColor,
+                    TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+                e.Handled=true;
+            };
+            _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
             root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
             var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(0,8,0,0)};
             bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));
