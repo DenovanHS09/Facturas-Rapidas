@@ -11,6 +11,8 @@
     <a href="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/windows-ci.yml"><img src="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Validación Windows x86"></a>
     <a href="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/codeql.yml"><img src="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/codeql.yml/badge.svg?branch=main" alt="Análisis de seguridad CodeQL"></a>
     <a href="https://github.com/DenovanHS09/Facturas-Rapidas/releases/latest"><img src="https://img.shields.io/badge/Última_versión-Ver_lanzamiento-2ea44f?style=flat&logo=github" alt="Ver última versión"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/releases/latest"><img src="https://img.shields.io/badge/Plataforma-Android-3DDC84?style=flat&logo=android&logoColor=white" alt="Plataforma Android"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/releases/latest"><img src="https://img.shields.io/badge/Plataforma-Windows-0078D6?style=flat&logo=windows&logoColor=white" alt="Plataforma Windows"></a>
     <a href="https://github.com/DenovanHS09/Facturas-Rapidas"><img src="https://img.shields.io/github/stars/DenovanHS09/Facturas-Rapidas?style=flat&label=estrellas" alt="Estrellas del repositorio"></a>
   </p>
 
