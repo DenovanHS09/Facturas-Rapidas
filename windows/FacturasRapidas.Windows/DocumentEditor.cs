@@ -36,6 +36,7 @@ namespace FacturasRapidas.Windows
         private MaterialButton _operationButton;
         private MaterialButton _contractButton;
 
+        public string SavedIssueDate { get; private set; }
         public DocumentEditor(Database db, bool offer, string documentId, string c3Id, bool roundPrices)
         {
             _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;
@@ -373,6 +374,7 @@ namespace FacturasRapidas.Windows
         {
             if(String.IsNullOrWhiteSpace(_number.Text))throw new InvalidOperationException("El número es obligatorio.");
             var issueDateIso=ParseDateToIso(_date.Text);
+            SavedIssueDate=issueDateIso;
             DateTime parsed;if(!DateTime.TryParseExact(issueDateIso??String.Empty,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))throw new InvalidOperationException("La fecha no es válida según el formato configurado.");
             var clientId=_client.SelectedValue==null?null:Convert.ToString(_client.SelectedValue);
             if(String.IsNullOrWhiteSpace(clientId))throw new InvalidOperationException("Selecciona un cliente.");
