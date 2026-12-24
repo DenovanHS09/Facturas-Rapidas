@@ -45,7 +45,7 @@ namespace FacturasRapidas.Windows
             ApplyPalette();
             MaterialYouTheme.SetAccent(_accentMode);
             Text="Facturas Rápidas"; try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { } StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(560,360); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
-            Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
+            Font=new Font(FontManager.SansFamily,9F); BackColor=Color.FromArgb(242,246,249);
             var nav=new Panel{Dock=DockStyle.Left,Width=172,MinimumSize=new Size(76,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(6,10,6,6)};
             var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=TypeScale.TitleLarge,ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
             var navScroll=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=nav.BackColor};
@@ -74,9 +74,9 @@ namespace FacturasRapidas.Windows
                 brand.TextAlign=collapsed?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
                 brand.Padding=collapsed?new Padding(0):new Padding(10,5,0,0);
                 float brandSize=collapsed?16F:(width<1000?12F:16F);
-                if(Math.Abs(brand.Font.Size-brandSize)>0.01F)brand.Font=new Font("Segoe UI",brandSize,FontStyle.Bold);
+                if(Math.Abs(brand.Font.Size-brandSize)>0.01F)brand.Font=new Font(FontManager.SansFamily,brandSize,FontStyle.Bold);
                 float titleSize=width<760?17F:22F;
-                if(Math.Abs(_title.Font.Size-titleSize)>0.01F)_title.Font=new Font("Segoe UI",titleSize,FontStyle.Bold);
+                if(Math.Abs(_title.Font.Size-titleSize)>0.01F)_title.Font=new Font(FontManager.SansFamily,titleSize,FontStyle.Bold);
                 foreach(Control control in menu.Controls)
                 {
                     var button=control as MaterialButton;
@@ -111,7 +111,7 @@ namespace FacturasRapidas.Windows
             var counts=_db.Query("SELECT (SELECT COUNT(*) FROM invoices) invoices,(SELECT COUNT(*) FROM offers) offers,(SELECT COUNT(*) FROM clients) clients,(SELECT COUNT(*) FROM products) products,(SELECT COUNT(*) FROM c3_batches) c3");
             var r=counts.Rows[0];var cards=new FlowLayoutPanel{Dock=DockStyle.Top,Height=DesktopLayoutMetrics.DashboardPanelHeight(760,5),WrapContents=true,AutoScroll=false,Margin=new Padding(0)};
             foreach(var pair in new[]{new[]{"Facturas",r["invoices"].ToString()},new[]{"Ofertas",r["offers"].ToString()},new[]{"C3",r["c3"].ToString()},new[]{"Clientes",r["clients"].ToString()},new[]{"Productos",r["products"].ToString()}})
-            {var card=new MaterialCard(12){Width=160,Height=72,Variant=MaterialCardVariant.Elevated,Margin=new Padding(0,0,10,10),Padding=new Padding(11,7,11,7)};card.Controls.Add(new Label{Dock=DockStyle.Fill,Text=pair[1],Font=new Font("Segoe UI",22F,FontStyle.Bold),ForeColor=_ink});card.Controls.Add(new Label{Dock=DockStyle.Top,Height=19,Text=pair[0],ForeColor=_muted,Font=new Font("Segoe UI",8.5F,FontStyle.Regular)});cards.Controls.Add(card);}
+            {var card=new MaterialCard(12){Width=160,Height=72,Variant=MaterialCardVariant.Elevated,Margin=new Padding(0,0,10,10),Padding=new Padding(11,7,11,7)};card.Controls.Add(new Label{Dock=DockStyle.Fill,Text=pair[1],Font=new Font(FontManager.SansFamily,22F,FontStyle.Bold),ForeColor=_ink});card.Controls.Add(new Label{Dock=DockStyle.Top,Height=19,Text=pair[0],ForeColor=_muted,Font=new Font(FontManager.SansFamily,8.5F,FontStyle.Regular)});cards.Controls.Add(card);}
             Action resizeCards=delegate{int cardWidth=DesktopLayoutMetrics.DashboardCardWidth(cards.ClientSize.Width);foreach(Control card in cards.Controls)card.Width=cardWidth;cards.Height=DesktopLayoutMetrics.DashboardPanelHeight(cards.ClientSize.Width,cards.Controls.Count);};
             cards.Resize+=delegate{resizeCards();};
             resizeCards();
@@ -198,7 +198,7 @@ namespace FacturasRapidas.Windows
         {
             var g=new MaterialDataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,AllowUserToResizeColumns=true,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=_surface,BorderStyle=BorderStyle.None,RowHeadersVisible=false,EnableHeadersVisualStyles=false,ColumnHeadersHeight=40,RowTemplate={Height=34}};
             g.DataBindingComplete+=delegate{bool compact=g.ClientSize.Width<680;foreach(DataGridViewColumn column in g.Columns){var key=(column.Name+" "+column.HeaderText).ToLowerInvariant();if(key.Contains("precio")||key.Contains("unitprice")||key.Contains("total")||key.Contains("importe")){column.FillWeight=compact?62:55;column.MinimumWidth=compact?64:76;}else if(key.Contains("fecha")){column.FillWeight=compact?70:65;column.MinimumWidth=compact?74:88;}else if(key.Contains("código")||key.Contains("codigo")||key.Contains("taxcode")||key.Contains("um")||key.Contains("recargo")){column.FillWeight=compact?58:50;column.MinimumWidth=compact?54:58;}else if(key.Contains("descripción")||key.Contains("descripcion")||key.Contains("dirección")||key.Contains("direccion")||key.Contains("cliente")||key.Contains("nombre")){column.FillWeight=compact?125:150;column.MinimumWidth=compact?88:110;}else{column.FillWeight=compact?78:85;column.MinimumWidth=compact?60:72;}}};
-            g.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(247,250,252);g.GridColor=Color.FromArgb(232,238,243);g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);g.ColumnHeadersDefaultCellStyle.ForeColor=_ink;g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9F,FontStyle.Bold);g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);g.DefaultCellStyle.SelectionForeColor=_ink;return g;
+            g.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(247,250,252);g.GridColor=Color.FromArgb(232,238,243);g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);g.ColumnHeadersDefaultCellStyle.ForeColor=_ink;g.ColumnHeadersDefaultCellStyle.Font=new Font(FontManager.SansFamily,9F,FontStyle.Bold);g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);g.DefaultCellStyle.SelectionForeColor=_ink;return g;
         }
         private static string NavigationGlyph(string item)
         {
@@ -359,7 +359,7 @@ namespace FacturasRapidas.Windows
             var values=old.Rows.Count==0?new string[keys.Length]:keys.Select(k=>Convert.ToString(old.Rows[0][k])).ToArray();
             for(int i=15;i<18;i++)if(values[i].StartsWith("data:image/",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen incrustada]";else if(values[i].StartsWith("content://",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen vinculada en Android]";
             var page=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=_background,Padding=new Padding(4)};
-            var intro=new Label{Text="Perfil de empresa",Dock=DockStyle.Top,Height=30,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
+            var intro=new Label{Text="Perfil de empresa",Dock=DockStyle.Top,Height=30,Font=new Font(FontManager.SansFamily,15F,FontStyle.Bold),ForeColor=_ink};
             var hint=new Label{Text="Datos fiscales, bancarios y elementos gráficos utilizados en facturas, ofertas y documentos PDF.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
             var fields=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=4,Padding=new Padding(14),BackColor=_surface};
             var controls=new TextBox[keys.Length];
@@ -492,7 +492,7 @@ namespace FacturasRapidas.Windows
             var previousMode=_themeMode;
             var previousAccent=_accentMode;
             var page=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=_background,Padding=new Padding(4)};
-            var heading=new Label{Text="Configuración",Dock=DockStyle.Top,Height=32,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
+            var heading=new Label{Text="Configuración",Dock=DockStyle.Top,Height=32,Font=new Font(FontManager.SansFamily,15F,FontStyle.Bold),ForeColor=_ink};
             var description=new Label{Text="Personaliza la apariencia de escritorio y las opciones de generación de documentos.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
             var card=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=2,Padding=new Padding(18),BackColor=_surface};
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,36));card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,64));
@@ -572,7 +572,7 @@ namespace FacturasRapidas.Windows
             int row=parent.RowCount++;parent.RowStyles.Add(new RowStyle(SizeType.Absolute,58));
             var card=new MaterialCard(10){Dock=DockStyle.Fill,Variant=MaterialCardVariant.Filled,Padding=new Padding(8,4,8,4),Cursor=Cursors.Hand};
             var detail=new Label{Text=description,Dock=DockStyle.Fill,ForeColor=Color.FromArgb(104,116,132),Cursor=Cursors.Hand};
-            var heading=new Label{Text=title+"  ·  Ver licencia",Dock=DockStyle.Top,Height=22,Font=new Font("Segoe UI",9.5F,FontStyle.Bold),ForeColor=Color.FromArgb(31,41,55),Cursor=Cursors.Hand};
+            var heading=new Label{Text=title+"  ·  Ver licencia",Dock=DockStyle.Top,Height=22,Font=new Font(FontManager.SansFamily,9.5F,FontStyle.Bold),ForeColor=Color.FromArgb(31,41,55),Cursor=Cursors.Hand};
             Action open=delegate{ShowLicenseDialog(title,LicenseText(title));};
             card.Click+=delegate{open();};detail.Click+=delegate{open();};heading.Click+=delegate{open();};
             card.Controls.Add(detail);card.Controls.Add(heading);parent.Controls.Add(card,0,row);
@@ -607,7 +607,7 @@ namespace FacturasRapidas.Windows
                     ScrollBars=RichTextBoxScrollBars.Vertical,
                     Text=text,
                     Padding=new Padding(12),
-                    Font=new Font("Segoe UI",10.5F),
+                    Font=new Font(FontManager.SansFamily,10.5F),
                     BackColor=Color.FromArgb(246,248,251),
                     ForeColor=Color.FromArgb(24,32,44)
                 };
@@ -621,7 +621,7 @@ namespace FacturasRapidas.Windows
         }
         private void ShowBackups()
         {
-            var panel=new MaterialCard(12){Dock=DockStyle.Top,Height=220,Variant=MaterialCardVariant.Outlined,Padding=new Padding(22)};panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=56,Text="Respaldo SQLite · Copias de Android",Font=new Font("Segoe UI",14F,FontStyle.Bold),ForeColor=_ink});
+            var panel=new MaterialCard(12){Dock=DockStyle.Top,Height=220,Variant=MaterialCardVariant.Outlined,Padding=new Padding(22)};panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=56,Text="Respaldo SQLite · Copias de Android",Font=new Font(FontManager.SansFamily,14F,FontStyle.Bold),ForeColor=_ink});
             panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=60,Text="Base local: "+_db.FilePath+"\r\nImporta una copia SQLite Android o exporta la base de Windows. Se valida integridad y tablas antes de sustituir datos.",ForeColor=_muted});
             var row=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48};row.Controls.Add(Button("Exportar respaldo",true,delegate{using(var s=new SaveFileDialog{Filter="Respaldo SQLite (*.db)|*.db",FileName="facturas-rapidas.db"})if(s.ShowDialog(this)==DialogResult.OK)try{new BackupService(_db).Export(s.FileName);MessageBox.Show("Respaldo exportado.");}catch(Exception ex){MessageBox.Show(ex.Message,"Error de respaldo");}}));
             row.Controls.Add(Button("Importar respaldo",false,delegate{using(var o=new OpenFileDialog{Filter="Respaldo SQLite (*.db)|*.db|Todos los archivos|*.*"})if(o.ShowDialog(this)==DialogResult.OK&&MessageBox.Show("Se reemplazarán los datos locales. ¿Continuar?","Restaurar respaldo",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)try{new BackupService(_db).Import(o.FileName);var currentPage=_title.Text;Navigate(String.IsNullOrWhiteSpace(currentPage)?"Inicio":currentPage);MessageBox.Show("Respaldo restaurado correctamente. Los datos ya están actualizados.");}catch(Exception ex){MessageBox.Show(ex.Message,"No se pudo restaurar");}}));panel.Controls.Add(row);_content.Controls.Add(panel);
@@ -632,7 +632,7 @@ namespace FacturasRapidas.Windows
         private readonly TextBox[] _fields;public string[] Values{get{return _fields.Select(x=>x.Text.Trim()).ToArray();}}
         public TextRecordDialog(string title,string[] labels,string[] initial)
         {
-            Text=title;StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;ShowInTaskbar=false;Width=600;Height=Math.Min(760,Math.Max(300,150+labels.Length*38));MinimumSize=new Size(380,280);AutoScaleMode=AutoScaleMode.Dpi;Font=new Font("Segoe UI",9F);
+            Text=title;StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;ShowInTaskbar=false;Width=600;Height=Math.Min(760,Math.Max(300,150+labels.Length*38));MinimumSize=new Size(380,280);AutoScaleMode=AutoScaleMode.Dpi;Font=new Font(FontManager.SansFamily,9F);
             var scroll=new MaterialScrollPanel{Dock=DockStyle.Fill,Padding=new Padding(0)};
             var root=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Padding=new Padding(16),ColumnCount=2,RowCount=labels.Length+1};root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,145));root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));_fields=new TextBox[labels.Length];
             for(int i=0;i<labels.Length;i++)
@@ -684,7 +684,7 @@ namespace FacturasRapidas.Windows
         private Color _accent;
         public ThemeModeButton(string mode,string text,bool selected,Color accent)
         {
-            Mode=mode;Text=text;_selected=selected;_accent=accent;Font=new Font("Segoe UI",9F,FontStyle.Bold);
+            Mode=mode;Text=text;_selected=selected;_accent=accent;Font=new Font(FontManager.SansFamily,9F,FontStyle.Bold);
             SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
             Cursor=Cursors.Hand;
         }
@@ -744,9 +744,9 @@ namespace FacturasRapidas.Windows
             Text="Detalle del grupo C3";StartPosition=FormStartPosition.CenterParent;
             FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;
             MinimumSize=new Size(420,320);Size=new Size(920,620);
-            BackColor=Color.FromArgb(244,247,250);Font=new Font("Segoe UI",9F);
+            BackColor=Color.FromArgb(244,247,250);Font=new Font(FontManager.SansFamily,9F);
             var header=new Panel{Dock=DockStyle.Top,Height=94,Padding=new Padding(20,14,20,10),BackColor=Color.White};
-            var title=new Label{Dock=DockStyle.Top,Height=34,Font=new Font("Segoe UI",17F,FontStyle.Bold),ForeColor=Color.FromArgb(31,42,54),Text="Grupo C3"};
+            var title=new Label{Dock=DockStyle.Top,Height=34,Font=new Font(FontManager.SansFamily,17F,FontStyle.Bold),ForeColor=Color.FromArgb(31,42,54),Text="Grupo C3"};
             _summary.Dock=DockStyle.Fill;_summary.ForeColor=Color.FromArgb(105,120,135);
             header.Controls.Add(_summary);header.Controls.Add(title);
             var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(14,5)};
@@ -775,7 +775,7 @@ namespace FacturasRapidas.Windows
             g.EnableHeadersVisualStyles=false;g.ColumnHeadersHeight=38;g.RowTemplate.Height=34;
             g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);
             g.ColumnHeadersDefaultCellStyle.ForeColor=Color.FromArgb(31,42,54);
-            g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9F,FontStyle.Bold);
+            g.ColumnHeadersDefaultCellStyle.Font=new Font(FontManager.SansFamily,9F,FontStyle.Bold);
             g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);
             g.DefaultCellStyle.SelectionForeColor=Color.FromArgb(31,42,54);
         }
