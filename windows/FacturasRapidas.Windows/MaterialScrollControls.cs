@@ -34,6 +34,12 @@ namespace FacturasRapidas.Windows
             Invalidate();
         }
 
+        public void SetPosition(int value)
+        {
+            _value = Math.Max(0, Math.Min(_maximum, value));
+            Invalidate();
+        }
+
         private Rectangle ThumbBounds()
         {
             if (_maximum <= 0 || Height <= 0) return Rectangle.Empty;
@@ -167,11 +173,7 @@ namespace FacturasRapidas.Windows
                         if (Rows[i].Visible) current++;
                 }
                 _verticalScrollBar.SetRange(maximum, visible);
-                if (maximum > 0 && current != _verticalScrollBar.Value)
-                {
-                    // Reuse the public range setter while keeping grid scroll events as the source of truth.
-                    _verticalScrollBar.SetRange(maximum, visible);
-                }
+                _verticalScrollBar.SetPosition(current);
             }
             catch { }
             finally { _syncing = false; }
