@@ -49,6 +49,8 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 
 
+private fun currentC3MonthKey(): String = SimpleDateFormat("yyyy-MM", Locale.ROOT).format(Calendar.getInstance().time)
+
 @Composable
 private fun C3DateInput(value: String, dateFormat: String, label: String, onChange: (String) -> Unit) {
     val context = LocalContext.current
@@ -88,7 +90,7 @@ internal fun C3ListScreen(
     var showDateFilter by remember { mutableStateOf(false) }
     var monthFilterExpanded by remember { mutableStateOf(false) }
     var selectedMonth by remember(batches) {
-        mutableStateOf(batches.maxOfOrNull { it.issueDate.take(7) })
+        mutableStateOf(batches.maxOfOrNull { it.issueDate.take(7) } ?: currentC3MonthKey())
     }
     val availableMonths = remember(batches) { batches.map { it.issueDate.take(7) }.distinct().sortedDescending() }
     val context = LocalContext.current
@@ -172,12 +174,18 @@ internal fun C3ListScreen(
                     DropdownMenu(expanded = monthFilterExpanded, onDismissRequest = { monthFilterExpanded = false }) {
                         DropdownMenuItem(text = { Text("Cambiar mes…") }, onClick = {
                             monthFilterExpanded = false
-                            val initial = runCatching { selectedMonth?.let { java.time.YearMonth.parse(it) } ?: java.time.YearMonth.now() }
-                                .getOrDefault(java.time.YearMonth.now())
+                            val initial = Calendar.getInstance().apply {
+                                val key = selectedMonth ?: currentC3MonthKey()
+                                val parsed = runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse("$key-01") }.getOrNull()
+                                if (parsed != null) time = parsed
+                            }
                             android.app.DatePickerDialog(
                                 context,
-                                { _, year, month, _ -> selectedMonth = java.time.YearMonth.of(year, month + 1).toString() },
-                                initial.year, initial.monthValue - 1, 1
+                                { _, year, month, _ ->
+                                    val chosen = Calendar.getInstance().apply { clear(); set(year, month, 1) }
+                                    selectedMonth = SimpleDateFormat("yyyy-MM", Locale.ROOT).format(chosen.time)
+                                },
+                                initial.get(Calendar.YEAR), initial.get(Calendar.MONTH), 1
                             ).show()
                         })
                         DropdownMenuItem(text = { Text("Todos los meses") }, onClick = { selectedMonth = null; monthFilterExpanded = false })

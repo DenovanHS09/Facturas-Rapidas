@@ -1197,6 +1197,21 @@ internal fun formatDocumentDate(raw: String, pattern: String): String {
     }.getOrDefault(raw)
 }
 
+private fun currentMonthKey(): String = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.ROOT).format(Calendar.getInstance().time)
+
+private fun monthKey(year: Int, month: Int): String {
+    val calendar = Calendar.getInstance().apply { clear(); set(year, month - 1, 1) }
+    return java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.ROOT).format(calendar.time)
+}
+
+private fun shiftMonthKey(monthKey: String, amount: Int): String {
+    val calendar = Calendar.getInstance()
+    val parsed = runCatching { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse("$monthKey-01") }.getOrNull()
+    if (parsed != null) calendar.time = parsed
+    calendar.add(Calendar.MONTH, amount)
+    return java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.ROOT).format(calendar.time)
+}
+
 private fun monthLabel(monthKey: String): String {
     return runCatching {
         val parsed = SimpleDateFormat("yyyy-MM", Locale.ROOT).parse(monthKey) ?: return monthKey
@@ -1221,7 +1236,7 @@ private fun DocumentList(
     var selectedClientId by remember { mutableStateOf<String?>(null) }
     var clientMenu by remember { mutableStateOf(false) }
     var selectedMonth by remember(documents) {
-        mutableStateOf(documents.maxOfOrNull { it.date.take(7) } ?: java.time.YearMonth.now().toString())
+        mutableStateOf(documents.maxOfOrNull { it.date.take(7) } ?: currentMonthKey())
     }
     val filteredDocuments = remember(documents, clients, searchText, selectedClientId, selectedMonth) {
         val query = searchText.trim().lowercase()
@@ -1253,27 +1268,30 @@ private fun DocumentList(
                     }
                 }
             }
-            val monthValue = runCatching { java.time.YearMonth.parse(selectedMonth) }.getOrDefault(java.time.YearMonth.now())
+            val monthValue = Calendar.getInstance().apply {
+                val parsed = runCatching { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse("$selectedMonth-01") }.getOrNull()
+                if (parsed != null) time = parsed
+            }
             OutlinedButton(onClick = {
                 android.app.DatePickerDialog(
                     context,
-                    { _, year, month, _ -> selectedMonth = java.time.YearMonth.of(year, month + 1).toString() },
-                    monthValue.year, monthValue.monthValue - 1, 1
+                    { _, year, month, _ -> selectedMonth = monthKey(year, month + 1) },
+                    monthValue.get(Calendar.YEAR), monthValue.get(Calendar.MONTH), 1
                 ).show()
             }) { Text("Cambiar mes") }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(monthLabel(selectedMonth), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Row {
-                TextButton(onClick = { selectedMonth = java.time.YearMonth.parse(selectedMonth).minusMonths(1).toString() }) { Text("‹") }
-                TextButton(onClick = { selectedMonth = java.time.YearMonth.parse(selectedMonth).plusMonths(1).toString() }) { Text("›") }
+                TextButton(onClick = { selectedMonth = shiftMonthKey(selectedMonth, -1) }) { Text("‹") }
+                TextButton(onClick = { selectedMonth = shiftMonthKey(selectedMonth, 1) }) { Text("›") }
             }
         }
         if (documents.isEmpty()) {
             Text(if (isOffer) "Todavía no hay ofertas. Pulsa + para crear la primera." else "Todavía no hay facturas. Pulsa + para crear la primera.", style = MaterialTheme.typography.bodyMedium)
         } else if (filteredDocuments.isEmpty()) {
             Text("No hay documentos que coincidan con esos filtros.", style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { searchText = ""; selectedClientId = null; selectedMonth = documents.maxOfOrNull { it.date.take(7) } ?: java.time.YearMonth.now().toString() }) { Text("Limpiar filtros") }
+            TextButton(onClick = { searchText = ""; selectedClientId = null; selectedMonth = documents.maxOfOrNull { it.date.take(7) } ?: currentMonthKey() }) { Text("Limpiar filtros") }
         } else {
             Text("${filteredDocuments.size} resultado(s)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
