@@ -5,7 +5,34 @@ plugins {
     id("org.jetbrains.kotlin.kapt")
 }
 
-android {\n    sourceSets.getByName("main").res.srcDir(generatedIbmPlexRes)\n
+
+val generatedIbmPlexRes = layout.buildDirectory.dir("generated/res/ibmPlex")
+val ibmPlexFontFiles = mapOf(
+    "IBMPlexSans-Regular.ttf.b64" to "ibm_plex_sans_regular.ttf",
+    "IBMPlexSans-Medium.ttf.b64" to "ibm_plex_sans_medium.ttf",
+    "IBMPlexSans-SemiBold.ttf.b64" to "ibm_plex_sans_semibold.ttf",
+    "IBMPlexMono-Regular.ttf.b64" to "ibm_plex_mono_regular.ttf"
+)
+val decodeIbmPlexFonts = tasks.register("decodeIbmPlexFonts") {
+    val fontSourceDir = rootProject.file("fonts")
+    inputs.files(ibmPlexFontFiles.keys.map { fontSourceDir.resolve(it) })
+    outputs.dir(generatedIbmPlexRes)
+    doLast {
+        val fontDir = generatedIbmPlexRes.get().dir("font").asFile
+        fontDir.mkdirs()
+        ibmPlexFontFiles.forEach { (encodedName, outputName) ->
+            val encodedFile = fontSourceDir.resolve(encodedName)
+            check(encodedFile.isFile) { "No se encontró la fuente requerida: ${encodedFile.absolutePath}" }
+            val decoded = java.util.Base64.getMimeDecoder().decode(encodedFile.readText())
+            fontDir.resolve(outputName).writeBytes(decoded)
+        }
+    }
+}
+
+android {
+    sourceSets.getByName("main").res.srcDir(generatedIbmPlexRes)
+    sourceSets.getByName("main").res.srcDir(generatedIbmPlexRes)
+
     namespace = "com.empa.facturasrapidas"
     compileSdk = 35
 
@@ -69,6 +96,8 @@ android {\n    sourceSets.getByName("main").res.srcDir(generatedIbmPlexRes)\n
         unitTests.isIncludeAndroidResources = true
     }
 }
+
+tasks.named("preBuild").configure { dependsOn(decodeIbmPlexFonts) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
