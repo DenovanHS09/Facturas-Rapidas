@@ -270,23 +270,22 @@ namespace FacturasRapidas.Windows
             ContentPanel.ControlRemoved += delegate { ScheduleLayout(); };
             _viewport.Resize += delegate { ScheduleLayout(); };
             Controls.Add(_viewport);
+            HandleCreated += delegate { ScheduleLayout(); };
+            VisibleChanged += delegate { if (Visible) ScheduleLayout(); };
             MouseWheel += HandleMouseWheel;
         }
 
-        private void AttachContentSize(Control control)
-        {
-            if (control == null) return;
-            control.SizeChanged += delegate { ScheduleLayout(); };
-        }
+        public void RefreshContentLayout() { ScheduleLayout(); }
 
         private void AttachWheel(Control control)
         {
             if (control == null) return;
             control.MouseWheel += HandleMouseWheel;
+            control.SizeChanged += delegate { ScheduleLayout(); };
             control.ControlAdded += delegate(object sender, ControlEventArgs e)
             {
                 AttachWheel(e.Control);
-                AttachContentSize(e.Control);
+                ScheduleLayout();
             };
             foreach (Control child in control.Controls) AttachWheel(child);
         }
@@ -336,6 +335,7 @@ namespace FacturasRapidas.Windows
                 _scrollBar.Bounds = new Rectangle(contentWidth, 0, _scrollBar.Width, viewportHeight);
                 if (ContentPanel.Width != contentWidth) ContentPanel.Width = contentWidth;
                 ContentPanel.PerformLayout();
+                foreach (Control child in ContentPanel.Controls) child.PerformLayout();
 
                 int contentHeight = 0;
                 foreach (Control child in ContentPanel.Controls)
