@@ -1,0 +1,55 @@
+name: "💡 Proponer una mejora"
+description: "Comparte una idea para mejorar las funciones o la experiencia de uso."
+title: "[Mejora]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe la necesidad que quieres resolver. Las propuestas claras ayudan a valorar su utilidad y alcance.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plataforma
+      description: ¿A qué edición afecta la propuesta?
+      options:
+        - Android
+        - Windows x86
+        - Ambas
+        - General
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Necesidad o problema
+      description: ¿Qué dificultad o limitación has encontrado?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Mejora propuesta
+      description: Explica cómo te gustaría que funcionara.
+    validations:
+      required: true
+  - type: textarea
+    id: benefit
+    attributes:
+      label: Beneficio esperado
+      description: ¿Cómo ayudaría esta mejora a los usuarios?
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas o referencias
+      description: Incluye ejemplos o imágenes si ayudan a explicar la propuesta.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Comprobaciones
+      options:
+        - label: He comprobado que no exista ya una propuesta equivalente.
+          required: true
