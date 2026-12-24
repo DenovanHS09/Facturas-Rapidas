@@ -186,7 +186,9 @@ internal object UpdateManager {
         if (downloaded.packageName != context.packageName) {
             throw SecurityException("El APK pertenece a otra aplicación. Se canceló la instalación.")
         }
-        if (downloaded.versionName != expectedVersionName) {\n            throw SecurityException("La versión del APK no coincide con la publicación consultada.")\n        }\n        val downloadedVersion = if (Build.VERSION.SDK_INT >= 28) downloaded.longVersionCode
+        if (downloaded.versionName != expectedVersionName) {
+            throw SecurityException("La versión del APK no coincide con la publicación consultada.")
+        }\n        val downloadedVersion = if (Build.VERSION.SDK_INT >= 28) downloaded.longVersionCode
             else downloaded.versionCode.toLong()
         if (downloadedVersion <= BuildConfig.VERSION_CODE.toLong()) {
             throw SecurityException("El APK no contiene una versión superior a la instalada.")
