@@ -151,7 +151,7 @@ namespace FacturasRapidas.Windows
             ScrollBars = ScrollBars.None;
             Padding = new Padding(0, 0, 12, 12);
             _verticalScrollBar = new MaterialScrollBar { Dock = DockStyle.Right, Width = 12, Visible = false };
-            _horizontalScrollBar = new MaterialScrollBar { Dock = DockStyle.Bottom, Height = 12, Width = 12, Orientation = Orientation.Horizontal, Visible = false };
+            _horizontalScrollBar = new MaterialScrollBar { Dock = DockStyle.Bottom, Height = 12, Width = 12, Margin = new Padding(0, 0, 12, 0), Orientation = Orientation.Horizontal, Visible = false };
             Controls.Add(_verticalScrollBar);
             Controls.Add(_horizontalScrollBar);
             _verticalScrollBar.BringToFront();
