@@ -28,10 +28,11 @@ namespace FacturasRapidas.Windows
             var customer=client.Rows.Count>0?client.Rows[0]:null;
             var brush=TextBrush();
             var dateFormat=Setting("pdf_date_format","dd/MM/yyyy");
-            var normal=new XFont("Arial",8.5);
-            var small=new XFont("Arial",7.5);
-            var bold=new XFont("Arial",9,XFontStyle.Bold);
-            var title=new XFont("Arial",17,XFontStyle.Bold);
+            var normal=new XFont(FontManager.SansFamily,8.5);
+            var small=new XFont(FontManager.SansFamily,7.5);
+            var bold=new XFont(FontManager.SansFamily,9,XFontStyle.Bold);
+            var title=new XFont(FontManager.SansFamily,17,XFontStyle.Bold);
+            var mono=new XFont(FontManager.MonoFamily,7.5);
             using(var document=new PdfDocument())
             {
                 document.Info.Title=type+" "+Convert.ToString(h["number"]);
@@ -50,7 +51,7 @@ namespace FacturasRapidas.Windows
                 }
                 y+=5;gfx.DrawLine(XPens.Gray,35,y,560,y);y+=22;
                 Draw(gfx,type,370,y,title,brush,190);
-                Draw(gfx,"Número: "+Value(h,"number"),370,y+21,bold,brush,190);
+                Draw(gfx,"Número: "+Value(h,"number"),370,y+21,mono,brush,190);
                 Draw(gfx,"Fecha emisión: "+FormatDate(Value(h,"issueDate"),dateFormat),35,y,bold,brush,300);
                 if(offer&&!String.IsNullOrWhiteSpace(Value(h,"validUntil")))Draw(gfx,"Válida hasta: "+FormatDate(Value(h,"validUntil"),dateFormat),35,y+15,small,brush,300);
                 if(!offer&&!String.IsNullOrWhiteSpace(Value(h,"dueDate")))Draw(gfx,"Vence: "+FormatDate(Value(h,"dueDate"),dateFormat),35,y+15,small,brush,300);
@@ -83,13 +84,13 @@ namespace FacturasRapidas.Windows
                         DrawTableHeader(gfx,y,bold,brush);y+=18;
                     }
                     for(int i=0;i<description.Count;i++)Draw(gfx,description[i],90,y+i*11,small,brush,185);
-                    Draw(gfx,Value(line,"productCode"),35,y,small,brush,52);
+                    Draw(gfx,Value(line,"productCode"),35,y,mono,brush,52);
                     Draw(gfx,Value(line,"unit"),282,y,small,brush,28);
-                    Draw(gfx,Value(line,"quantity"),312,y,small,brush,45);
-                    Draw(gfx,Value(line,"unitPrice"),360,y,small,brush,55);
-                    Draw(gfx,Value(line,"surchargePercent"),416,y,small,brush,35);
-                    Draw(gfx,sur.ToString("0.00"),452,y,small,brush,50);
-                    Draw(gfx,(baseAmount+sur).ToString("0.00"),505,y,small,brush,55);
+                    Draw(gfx,Value(line,"quantity"),312,y,mono,brush,45);
+                    Draw(gfx,Value(line,"unitPrice"),360,y,mono,brush,55);
+                    Draw(gfx,Value(line,"surchargePercent"),416,y,mono,brush,35);
+                    Draw(gfx,sur.ToString("0.00"),452,y,mono,brush,50);
+                    Draw(gfx,(baseAmount+sur).ToString("0.00"),505,y,mono,brush,55);
                     y+=rowHeight+3;
                 }
                 if(y+125>690){page=document.AddPage();page.Size=PdfSharp.PageSize.A4;gfx=XGraphics.FromPdfPage(page);y=40;Draw(gfx,type+" "+Value(h,"number")+" (continuación) — Totales",35,y,bold,brush,520);y+=22;}
@@ -97,10 +98,10 @@ namespace FacturasRapidas.Windows
                 surcharge=ResolveStoredAmount(Value(h,"surchargeTotal"),surcharge);
                 var total=ResolveStoredAmount(Value(h,"total"),subtotal+surcharge);
                 y+=8;gfx.DrawLine(XPens.Gray,35,y,560,y);y+=18;
-                Draw(gfx,"Subtotal productos",370,y,normal,brush,125);Draw(gfx,Money(subtotal),500,y,normal,brush,55);y+=14;
+                Draw(gfx,"Subtotal productos",370,y,normal,brush,125);Draw(gfx,Money(subtotal),500,y,mono,brush,55);y+=14;
                 Draw(gfx,"Subtotal",370,y,normal,brush,125);Draw(gfx,Money(subtotal),500,y,normal,brush,55);y+=14;
-                Draw(gfx,"Rec./Desc.",370,y,normal,brush,125);Draw(gfx,Money(surcharge),500,y,normal,brush,55);y+=17;
-                Draw(gfx,"Total Factura CUP",370,y,bold,brush,130);Draw(gfx,Money(total),500,y,bold,brush,55);y+=20;
+                Draw(gfx,"Rec./Desc.",370,y,normal,brush,125);Draw(gfx,Money(surcharge),500,y,mono,brush,55);y+=17;
+                Draw(gfx,"Total Factura CUP",370,y,bold,brush,130);Draw(gfx,Money(total),500,y,mono,brush,55);y+=20;
                 var words=Value(h,"totalInWords");
                 if(String.IsNullOrWhiteSpace(words))words=AmountWords(total);
                 y+=DrawWrapped(gfx,"Total en CUP: "+words,35,y,bold,brush,520,12)+8;

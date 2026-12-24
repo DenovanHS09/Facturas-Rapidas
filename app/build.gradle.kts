@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,7 +7,39 @@ plugins {
     id("org.jetbrains.kotlin.kapt")
 }
 
+
+val generatedIbmPlexRes = layout.buildDirectory.dir("generated/res/ibmPlex")
+val generatedIbmPlexAssets = layout.buildDirectory.dir("generated/assets/ibmPlex")
+val ibmPlexFontFiles = mapOf(
+    "IBMPlexSans-Regular.ttf.b64" to "ibm_plex_sans_regular.ttf",
+    "IBMPlexSans-Medium.ttf.b64" to "ibm_plex_sans_medium.ttf",
+    "IBMPlexSans-SemiBold.ttf.b64" to "ibm_plex_sans_semibold.ttf",
+    "IBMPlexMono-Regular.ttf.b64" to "ibm_plex_mono_regular.ttf"
+)
+val decodeIbmPlexFonts = tasks.register("decodeIbmPlexFonts") {
+    val fontSourceDir = rootProject.file("fonts")
+    inputs.files(ibmPlexFontFiles.keys.map { fontSourceDir.resolve(it) } + fontSourceDir.resolve("OFL.txt"))
+    outputs.dir(generatedIbmPlexRes)
+    outputs.dir(generatedIbmPlexAssets)
+    doLast {
+        val fontDir = generatedIbmPlexRes.get().dir("font").asFile
+        fontDir.mkdirs()
+        ibmPlexFontFiles.forEach { (encodedName, outputName) ->
+            val encodedFile = fontSourceDir.resolve(encodedName)
+            check(encodedFile.isFile) { "No se encontró la fuente requerida: ${encodedFile.absolutePath}" }
+            val decoded = Base64.getMimeDecoder().decode(encodedFile.readText())
+            fontDir.resolve(outputName).writeBytes(decoded)
+        }
+        val assetsDir = generatedIbmPlexAssets.get().dir("licenses").asFile
+        assetsDir.mkdirs()
+        fontSourceDir.resolve("OFL.txt").copyTo(assetsDir.resolve("IBM-Plex-OFL.txt"), overwrite = true)
+    }
+}
+
 android {
+    sourceSets.getByName("main").res.srcDir(generatedIbmPlexRes)
+    sourceSets.getByName("main").assets.srcDir(generatedIbmPlexAssets)
+
     namespace = "com.empa.facturasrapidas"
     compileSdk = 35
 
@@ -69,6 +103,8 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 }
+
+tasks.named("preBuild").configure { dependsOn(decodeIbmPlexFonts) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")

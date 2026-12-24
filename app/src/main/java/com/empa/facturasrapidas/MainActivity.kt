@@ -108,6 +108,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -126,6 +130,7 @@ import com.empa.facturasrapidas.data.local.DocumentRepository
 import com.empa.facturasrapidas.data.local.DraftLine
 import com.empa.facturasrapidas.data.local.ProductEntity
 import com.empa.facturasrapidas.ui.theme.FacturasRapidasTheme
+import com.empa.facturasrapidas.ui.theme.PlexMonoFontFamily
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -1394,18 +1399,25 @@ private fun DocumentEditor(
                                     }
                                 }
                             }
-                            OutlinedTextField(line.productCode, { lines[index] = line.copy(productCode = it) }, label = { Text("Código") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(line.productCode, { lines[index] = line.copy(productCode = it) }, label = { Text("Código") }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
                             OutlinedTextField(line.description, { lines[index] = line.copy(description = it) }, label = { Text("Descripción") }, modifier = Modifier.fillMaxWidth())
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(line.quantity, { lines[index] = line.copy(quantity = it) }, label = { Text("Cantidad") }, modifier = Modifier.weight(1f), singleLine = true)
-                                OutlinedTextField(line.unitPrice, { lines[index] = line.copy(unitPrice = it) }, label = { Text("Precio unitario") }, modifier = Modifier.weight(1f), singleLine = true)
+                                OutlinedTextField(line.quantity, { lines[index] = line.copy(quantity = it) }, label = { Text("Cantidad") }, modifier = Modifier.weight(1f), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
+                                OutlinedTextField(line.unitPrice, { lines[index] = line.copy(unitPrice = it) }, label = { Text("Precio unitario") }, modifier = Modifier.weight(1f), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
                             }
                             OutlinedTextField(line.unit, { lines[index] = line.copy(unit = it) }, label = { Text("Unidad de medida") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                            OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text("Recargo de este producto (%) — 0 = sin recargo") }, supportingText = { Text("Se aplica únicamente a este concepto.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                            OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text("Recargo de este producto (%) — 0 = sin recargo") }, supportingText = { Text("Se aplica únicamente a este concepto.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
                             val lineBase = lineTotal(line.quantity, line.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO
                             val linePercent = line.surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO }
                             val lineSurcharge = linePercent?.let { BillingRules.surchargeAmount(lineBase, it) } ?: BigDecimal.ZERO.setScale(2)
-                            Text("Importe base: ${formatMoney(lineBase)} · Recargo: ${formatMoney(lineSurcharge)} · Total línea: ${formatMoney(lineBase.add(lineSurcharge))}")
+                            Text(buildAnnotatedString {
+                                append("Importe base: ")
+                                withStyle(SpanStyle(fontFamily = PlexMonoFontFamily)) { append(formatMoney(lineBase)) }
+                                append(" · Recargo: ")
+                                withStyle(SpanStyle(fontFamily = PlexMonoFontFamily)) { append(formatMoney(lineSurcharge)) }
+                                append(" · Total línea: ")
+                                withStyle(SpanStyle(fontFamily = PlexMonoFontFamily)) { append(formatMoney(lineBase.add(lineSurcharge))) }
+                            })
                             if (lines.size > 1) TextButton(onClick = { lines.removeAt(index) }) { Text("Eliminar concepto") }
                         }
                     }
@@ -1422,9 +1434,9 @@ private fun DocumentEditor(
                     sum.add(BillingRules.surchargeAmount(base, percent))
                 }
                 val surchargeValue = surchargeRaw.setScale(2, RoundingMode.HALF_UP)
-                Text("Subtotal: ${formatMoney(baseTotal)}")
-                Text("Recargos por conceptos: ${formatMoney(surchargeValue)}")
-                Text("Total: ${formatMoney(baseTotal.add(surchargeValue))}", style = MaterialTheme.typography.titleMedium)
+                MoneyValueText("Subtotal", formatMoney(baseTotal))
+                MoneyValueText("Recargos por conceptos", formatMoney(surchargeValue))
+                MoneyValueText("Total", formatMoney(baseTotal.add(surchargeValue)), MaterialTheme.typography.titleMedium)
                 OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(operation, { operation = it }, label = { Text("Operación (MAYORISTA / MINORISTA)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(contract, { contract = it }, label = { Text("Contrato") }, modifier = Modifier.fillMaxWidth())
@@ -1585,6 +1597,12 @@ Everyone is permitted to copy and distribute copies of this Agreement, but in or
 The Eclipse Foundation may assign the responsibility to serve as the Agreement Steward to a suitable separate entity. Each new version of the Agreement will be given a distinguishing version number. The Program (including Contributions) may always be distributed subject to the version of the Agreement under which it was received. In addition, after a new version of the Agreement is published, Contributor may elect to distribute the Program (including its Contributions) under the new version.
 Except as expressly stated in Sections 2(a) and 2(b) above, Recipient receives no rights or licenses to the intellectual property of any Contributor under this Agreement, whether expressly, by implication, estoppel or otherwise. All rights in the Program not expressly granted under this Agreement are reserved.
 This Agreement is governed by the laws of the State of New York and the intellectual property laws of the United States of America. No party to this Agreement will bring a legal action under this Agreement more than one year after the cause of action arose. Each party waives its rights to a jury trial in any resulting litigation."""
+    val context = LocalContext.current
+    val ibmPlexOfl = remember(context) {
+        runCatching {
+            context.assets.open("licenses/IBM-Plex-OFL.txt").bufferedReader().use { it.readText() }
+        }.getOrDefault("SIL Open Font License 1.1. Consulta el archivo OFL incluido en la aplicación.")
+    }
     val mit = """MIT License
 
 Copyright (c) <year> <copyright holders>
@@ -1598,6 +1616,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
         Triple("Apache License 2.0", "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.", apache),
         Triple("Eclipse Public License 1.0", "JUnit 4.", epl),
         Triple("MIT License", "PDFsharp para la generación de documentos PDF en Windows.", mit),
+        Triple("SIL Open Font License 1.1", "IBM Plex Sans y IBM Plex Mono.", ibmPlexOfl),
         Triple("Dominio público", "SQLite y System.Data.SQLite.", "SQLite se distribuye en el dominio público. No se impone una licencia de copyright sobre el código SQLite; conserva los avisos de terceros que acompañen a cada distribución.")
     )
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1640,6 +1659,17 @@ internal fun lineTotal(quantity: String, price: String, roundToTwoDecimals: Bool
     val priceValue = BillingRules.precise(price.trim().replace(',', '.').toBigDecimal(), roundToTwoDecimals)
     quantityValue.multiply(priceValue).setScale(2, RoundingMode.HALF_UP).toPlainString()
 }.getOrDefault("0.00")
+
+@Composable
+private fun MoneyValueText(label: String, value: String, style: TextStyle = MaterialTheme.typography.bodyMedium) {
+    Text(
+        buildAnnotatedString {
+            append("$label: ")
+            withStyle(SpanStyle(fontFamily = PlexMonoFontFamily)) { append(value) }
+        },
+        style = style
+    )
+}
 
 internal fun formatMoney(value: BigDecimal): String = BillingRules.money(value)
 

@@ -38,7 +38,8 @@ namespace FacturasRapidas.Windows
         {
             _mode = String.IsNullOrWhiteSpace(mode) ? "adaptivo" : mode.Trim().ToLowerInvariant();
             _dark = _mode == "oscuro" || (_mode == "adaptivo" && SystemColors.Window.GetBrightness() < 0.48F);
-            TypeScale.SetFontFamily("Segoe UI", "Segoe UI Semibold");
+            FontManager.Initialize();
+            TypeScale.SetFontFamily(FontManager.SansFamily, FontManager.SemiboldFamily);
             ApplyMaterialTheme();
             Application.Idle += RefreshOpenForms;
         }
@@ -109,7 +110,7 @@ namespace FacturasRapidas.Windows
         {
             form.BackColor = MaterialColors.Surface;
             form.ForeColor = MaterialColors.OnSurface;
-            if (form.Font == null || !String.Equals(form.Font.Name, "Segoe UI", StringComparison.OrdinalIgnoreCase))
+            if (form.Font == null || !String.Equals(form.Font.Name, FontManager.SansFamily, StringComparison.OrdinalIgnoreCase))
                 form.Font = TypeScale.BodyMedium;
             ApplyChildren(form);
         }
@@ -150,7 +151,13 @@ namespace FacturasRapidas.Windows
             {
                 control.BackColor = MaterialColors.SurfaceContainerHighest;
                 control.ForeColor = MaterialColors.OnSurface;
-                control.Font = TypeScale.BodyMedium;
+                string inputKey = (control.Name ?? "").ToLowerInvariant();
+                bool monospacedInput = inputKey.Contains("number") || inputKey.Contains("date") ||
+                    inputKey.Contains("code") || inputKey.Contains("price") || inputKey.Contains("quantity") ||
+                    inputKey.Contains("amount") || inputKey.Contains("total");
+                control.Font = monospacedInput
+                    ? FontManager.CreateMonoFont(TypeScale.BodyMedium.Size)
+                    : TypeScale.BodyMedium;
                 ((TextBox)control).BorderStyle = BorderStyle.FixedSingle;
             }
             else if (control is ComboBox)
@@ -210,8 +217,8 @@ namespace FacturasRapidas.Windows
                 control.ForeColor = control.Parent is Panel && control.Parent.Dock == DockStyle.Left
                     ? MaterialColors.OnSurface
                     : (label.Font != null && label.Font.Size < 10F ? MaterialColors.OnSurfaceVariant : MaterialColors.OnSurface);
-                if (label.Font != null && !String.Equals(label.Font.Name, "Segoe UI", StringComparison.OrdinalIgnoreCase))
-                    label.Font = new Font("Segoe UI", label.Font.Size, label.Font.Style, GraphicsUnit.Point);
+                if (label.Font != null && !String.Equals(label.Font.Name, FontManager.SansFamily, StringComparison.OrdinalIgnoreCase))
+                    label.Font = FontManager.CreateFont(label.Font.Size, label.Font.Style);
                 if (control.BackColor != Color.Transparent) control.BackColor = Color.Transparent;
             }
             else if (control is MaterialCard)
@@ -257,6 +264,16 @@ namespace FacturasRapidas.Windows
             grid.DefaultCellStyle.BackColor = MaterialColors.Surface;
             grid.DefaultCellStyle.ForeColor = MaterialColors.OnSurface;
             grid.DefaultCellStyle.Font = TypeScale.BodyMedium;
+            foreach (DataGridViewColumn column in grid.Columns)
+            {
+                string key = ((column.Name ?? "") + " " + (column.HeaderText ?? "")).ToLowerInvariant();
+                if (key.Contains("cantidad") || key.Contains("quantity") || key.Contains("precio") ||
+                    key.Contains("price") || key.Contains("importe") || key.Contains("total") ||
+                    key.Contains("recargo") || key.Contains("surcharge") || key.Contains("código") ||
+                    key.Contains("codigo") || key.Contains("número") || key.Contains("numero") ||
+                    key.Contains("reference") || key.Contains("referencia"))
+                    column.DefaultCellStyle.Font = FontManager.CreateMonoFont(TypeScale.BodyMedium.Size);
+            }
             grid.DefaultCellStyle.SelectionBackColor = MaterialColors.PrimaryContainer;
             grid.DefaultCellStyle.SelectionForeColor = MaterialColors.OnPrimaryContainer;
             grid.AlternatingRowsDefaultCellStyle.BackColor = MaterialColors.SurfaceContainerLow;
