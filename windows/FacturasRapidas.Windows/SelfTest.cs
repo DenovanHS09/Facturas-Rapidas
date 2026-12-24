@@ -44,8 +44,8 @@ namespace FacturasRapidas.Windows
                 Assert(materialCard.CornerRadius == 12, "Tarjeta Material 3 con radio moderado");
             }
             Assert(DesktopLayoutMetrics.NavigationWidth(600) == 76, "Navegación compacta");
-            Assert(DesktopLayoutMetrics.NavigationWidth(820) == 144, "Navegación intermedia");
-            Assert(DesktopLayoutMetrics.NavigationWidth(1100) == 184, "Navegación amplia");
+            Assert(DesktopLayoutMetrics.NavigationWidth(820) == 136, "Navegación intermedia compacta");
+            Assert(DesktopLayoutMetrics.NavigationWidth(1100) == 172, "Navegación amplia compacta");
             Assert(DesktopLayoutMetrics.ContentPadding(600) == 8, "Margen compacto");
             Assert(DesktopLayoutMetrics.ContentPadding(900) == 14, "Margen normal");
             Assert(DesktopLayoutMetrics.DashboardCardWidth(520) >= 148 && DesktopLayoutMetrics.DashboardCardWidth(520) <= 220, "Ancho adaptable de tarjetas");
