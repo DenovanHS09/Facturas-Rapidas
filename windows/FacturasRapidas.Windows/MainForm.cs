@@ -187,7 +187,7 @@ namespace FacturasRapidas.Windows
 
         private DataGridView Grid()
         {
-            var g=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,AllowUserToResizeColumns=true,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=_surface,BorderStyle=BorderStyle.None,RowHeadersVisible=false,EnableHeadersVisualStyles=false,ColumnHeadersHeight=40,RowTemplate={Height=34}};
+            var g=new MaterialDataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,AllowUserToResizeColumns=true,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=_surface,BorderStyle=BorderStyle.None,RowHeadersVisible=false,EnableHeadersVisualStyles=false,ColumnHeadersHeight=40,RowTemplate={Height=34}};
             g.DataBindingComplete+=delegate{bool compact=g.ClientSize.Width<680;foreach(DataGridViewColumn column in g.Columns){var key=(column.Name+" "+column.HeaderText).ToLowerInvariant();if(key.Contains("precio")||key.Contains("unitprice")||key.Contains("total")||key.Contains("importe")){column.FillWeight=compact?62:55;column.MinimumWidth=compact?64:76;}else if(key.Contains("fecha")){column.FillWeight=compact?70:65;column.MinimumWidth=compact?74:88;}else if(key.Contains("código")||key.Contains("codigo")||key.Contains("taxcode")||key.Contains("um")||key.Contains("recargo")){column.FillWeight=compact?58:50;column.MinimumWidth=compact?54:58;}else if(key.Contains("descripción")||key.Contains("descripcion")||key.Contains("dirección")||key.Contains("direccion")||key.Contains("cliente")||key.Contains("nombre")){column.FillWeight=compact?125:150;column.MinimumWidth=compact?88:110;}else{column.FillWeight=compact?78:85;column.MinimumWidth=compact?60:72;}}};
             g.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(247,250,252);g.GridColor=Color.FromArgb(232,238,243);g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,240,245);g.ColumnHeadersDefaultCellStyle.ForeColor=_ink;g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9F,FontStyle.Bold);g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(211,243,247);g.DefaultCellStyle.SelectionForeColor=_ink;return g;
         }
@@ -703,8 +703,8 @@ namespace FacturasRapidas.Windows
         private readonly Database _db;
         private readonly string _id;
         private readonly bool _roundPrices;
-        private readonly DataGridView _invoices = new DataGridView();
-        private readonly DataGridView _offers = new DataGridView();
+        private readonly DataGridView _invoices = new MaterialDataGridView();
+        private readonly DataGridView _offers = new MaterialDataGridView();
         private readonly Label _summary = new Label();
 
         public C3DetailDialog(Database db,string id,bool roundPrices)
