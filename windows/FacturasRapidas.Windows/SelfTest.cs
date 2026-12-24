@@ -3,6 +3,7 @@ using System.Data;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Windows.Forms;
 using FacturasRapidas.Windows.Data;
 using PdfSharp.Pdf.IO;
 using Material3.WinForms.Controls;
@@ -14,6 +15,18 @@ namespace FacturasRapidas.Windows
     {
         public static void Run()
         {
+            using (var scrollBar = new MaterialScrollBar())
+            {
+                Assert(scrollBar.BackColor == System.Drawing.Color.Transparent, "Barra Material You admite fondo transparente");
+            }
+            using (var scrollPanel = new MaterialScrollPanel())
+            {
+                Assert(scrollPanel.ContentPanel != null, "Panel desplazable Material You se inicializa");
+            }
+            using (var grid = new MaterialDataGridView())
+            {
+                Assert(grid.ScrollBars == ScrollBars.None, "Tabla con barras Material You se inicializa");
+            }
             using (var materialButton = new MaterialButton())
             {
                 materialButton.Text = "Guardar";

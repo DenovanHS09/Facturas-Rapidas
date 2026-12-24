@@ -38,6 +38,12 @@ jobs:
           if (!(Test-Path $exe)) { throw "No se generó el ejecutable x86." }
           $test = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru -NoNewWindow
           if ($test.ExitCode -ne 0) { throw "Fallaron las pruebas automáticas de Windows. Código: $($test.ExitCode)" }
+      - name: Comprobar el arranque real de la interfaz principal
+        shell: pwsh
+        run: |
+          $exe = "windows/FacturasRapidas.Windows/bin/Release/FacturasRapidas.Windows.exe"
+          $startup = Start-Process -FilePath $exe -ArgumentList "--startup-smoke-test" -Wait -PassThru -NoNewWindow
+          if ($startup.ExitCode -ne 0) { throw "La ventana principal no pudo inicializarse. Código: $($startup.ExitCode)" }
       - name: Preparar paquete portable x86
         shell: pwsh
         run: |

@@ -17,6 +17,28 @@ namespace FacturasRapidas.Windows
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            if (args != null && Array.Exists(args, a => String.Equals(a, "--startup-smoke-test", StringComparison.OrdinalIgnoreCase)))
+            {
+                try
+                {
+                    MaterialYouTheme.Initialize("adaptivo");
+                    using (var smokeForm = new MainForm())
+                    {
+                        MaterialYouTheme.ApplyTo(smokeForm);
+                        smokeForm.Show();
+                        Application.DoEvents();
+                        if (!smokeForm.IsHandleCreated || !smokeForm.Visible)
+                            throw new InvalidOperationException("La ventana principal no llegó a mostrarse.");
+                        smokeForm.Close();
+                    }
+                    Environment.Exit(0);
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine("Windows startup smoke test failed: " + ex);
+                    Environment.Exit(1);
+                }
+            }
             string theme = "adaptivo";
             try
             {
