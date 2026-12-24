@@ -234,7 +234,7 @@ namespace FacturasRapidas.Windows
         {
             AutoScroll = false;
             _viewport = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), Padding = new Padding(0), BackColor = Color.Transparent };
-            ContentPanel = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0), Padding = new Padding(0), BackColor = Color.Transparent };
+            ContentPanel = new Panel { Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, Location = new Point(0, 0), AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0), Padding = new Padding(0), BackColor = Color.Transparent };
             _viewport.Controls.Add(ContentPanel);
             _scrollBar = new MaterialScrollBar { Dock = DockStyle.Right, Width = 12, Visible = false };
             _scrollBar.ValueChanged += delegate { ContentPanel.Top = -_scrollBar.Value; };
