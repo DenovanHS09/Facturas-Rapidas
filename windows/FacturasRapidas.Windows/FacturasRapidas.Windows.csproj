@@ -24,5 +24,12 @@
     <Content Include="Licenses\EPL-1.0.txt"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Licenses\MIT.txt"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\fonts\IBMPlexSans-Regular.ttf.b64"><Link>Fonts\IBMPlexSans-Regular.ttf.b64</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Content Include="..\..\fonts\IBMPlexSans-Medium.ttf.b64"><Link>Fonts\IBMPlexSans-Medium.ttf.b64</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Content Include="..\..\fonts\IBMPlexSans-SemiBold.ttf.b64"><Link>Fonts\IBMPlexSans-SemiBold.ttf.b64</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Content Include="..\..\fonts\IBMPlexMono-Regular.ttf.b64"><Link>Fonts\IBMPlexMono-Regular.ttf.b64</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Content Include="..\..\fonts\OFL.txt"><Link>Licenses\IBM-Plex-OFL.txt</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
