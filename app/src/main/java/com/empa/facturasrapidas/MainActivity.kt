@@ -1519,6 +1519,7 @@ private fun UpdateSection() {
     var checking by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
+    var showReleaseNotes by remember { mutableStateOf(false) }
     val currentVersion = BuildConfig.VERSION_NAME
 
     Column(
@@ -1545,33 +1546,45 @@ private fun UpdateSection() {
                                     "Nueva versión disponible: ${release.version}"
                                 else "La aplicación está actualizada."
                             }
-                            .onFailure { status = "No se pudo comprobar la versión. Comprueba tu conexión e inténtalo de nuevo." }
+                            .onFailure {
+                                latest = null
+                                status = "No se pudo comprobar la versión. Comprueba tu conexión e inténtalo de nuevo."
+                            }
                         checking = false
                     }
                 }
             ) { Text(if (checking) "Comprobando…" else "Buscar actualizaciones") }
-            if (latest != null && UpdateManager.isNewer(latest!!.version, currentVersion)) {
+
+            val release = latest
+            if (release != null && UpdateManager.isNewer(release.version, currentVersion)) {
                 Button(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !checking && !downloading,
                     onClick = {
-                        val release = latest!!
                         scope.launch {
                             downloading = true
                             progress = 0f
-                            status = "Descargando Facturas Rápidas…"
+                            status = "Descargando y verificando Facturas Rápidas…"
                             val updateDirectory = context.cacheDir.resolve("documentos").apply { mkdirs() }
                             val file = updateDirectory.resolve("Facturas-Rapidas-${release.version}.apk")
                             val result = runCatching {
                                 withContext(Dispatchers.IO) {
-                                    UpdateManager.downloadApk(release.apkUrl, file) { received, total ->
-                                        if (total > 0L) scope.launch { progress = received.toFloat() / total.toFloat() }
+                                    val downloaded = UpdateManager.downloadApk(
+                                        release.apkUrl,
+                                        file,
+                                        release.sha256
+                                    ) { received, total ->
+                                        if (total > 0L) scope.launch {
+                                            progress = (received.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                        }
                                     }
+                                    UpdateManager.validateDownloadedApk(context, downloaded)
+                                    downloaded
                                 }
                             }
                             downloading = false
-                            result.onSuccess {
-                                status = "Descarga completada. Preparando instalación…"
+                            result.onSuccess { verifiedApk ->
+                                status = "APK verificado. Preparando instalación…"
                                 val canInstall = android.os.Build.VERSION.SDK_INT < 26 ||
                                     context.packageManager.canRequestPackageInstalls()
                                 if (!canInstall) {
@@ -1582,26 +1595,113 @@ private fun UpdateSection() {
                                     }
                                     context.startActivity(settingsIntent)
                                 } else {
-                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it)
+                                    val uri = FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        verifiedApk
+                                    )
                                     val installIntent = Intent(Intent.ACTION_VIEW).apply {
                                         setDataAndType(uri, "application/vnd.android.package-archive")
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                                     }
                                     context.startActivity(installIntent)
                                 }
-                            }.onFailure { status = "No se pudo descargar la actualización: ${it.message ?: "error desconocido"}" }
+                            }.onFailure {
+                                status = "Actualización bloqueada: ${it.message ?: "no se pudo verificar el archivo"}"
+                            }
                         }
                     }
-                ) { Text(if (downloading) "Descargando…" else "Descargar") }
+                ) { Text(if (downloading) "Descargando…" else "Descargar actualización") }
+            }
+            if (release != null) {
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !checking,
+                    onClick = { showReleaseNotes = true }
+                ) { Text("Notas de versión") }
             }
         }
-        if (latest != null && latest!!.notes.isNotBlank()) {
-            Text("Novedades: ${latest!!.notes.take(500)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    if (showReleaseNotes) {
+        latest?.let { release ->
+            ReleaseNotesDialog(release = release, onDismiss = { showReleaseNotes = false })
         }
     }
 }
 
 @Composable
+private fun ReleaseNotesDialog(release: UpdateManager.ReleaseInfo, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Notas de versión")
+                Text(
+                    "Facturas Rápidas · v${release.version}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (release.notes.isBlank()) {
+                    Text("Esta publicación no incluye notas de versión.")
+                } else {
+                    release.notes.lineSequence().forEach { rawLine ->
+                        val line = rawLine.trim()
+                        when {
+                            line.isBlank() -> Spacer(Modifier.height(2.dp))
+                            line.startsWith("#") -> Text(
+                                line.trimStart('#', ' '),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            line.startsWith("- ") || line.startsWith("* ") -> Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("•", color = MaterialTheme.colorScheme.primary)
+                                Text(formatReleaseMarkdown(line.drop(2)), style = MaterialTheme.typography.bodyMedium)
+                            }
+                            else -> Text(formatReleaseMarkdown(line), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } }
+    )
+}
+
+private fun formatReleaseMarkdown(value: String): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        val token = Regex("\\*\\*(.+?)\\*\\*|\\x60([^\\x60]+)\\x60|\\[([^]]+)\\]\\((https?://[^)]+)\\)")
+        var cursor = 0
+        token.findAll(value).forEach { match ->
+            append(value.substring(cursor, match.range.first))
+            when {
+                match.groupValues[1].isNotEmpty() -> androidx.compose.ui.text.withStyle(
+                    androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                ) { append(match.groupValues[1]) }
+                match.groupValues[2].isNotEmpty() -> androidx.compose.ui.text.withStyle(
+                    androidx.compose.ui.text.SpanStyle(background = MaterialTheme.colorScheme.surfaceVariant)
+                ) { append(match.groupValues[2]) }
+                else -> {
+                    append(match.groupValues[3])
+                    append(" (")
+                    append(match.groupValues[4])
+                    append(")")
+                }
+            }
+            cursor = match.range.last + 1
+        }
+        append(value.substring(cursor))
+    }
+
 private fun AboutScreen(modifier: Modifier = Modifier) {
     var selectedLicense by remember { mutableStateOf<Pair<String, String>?>(null) }
     val context = LocalContext.current
