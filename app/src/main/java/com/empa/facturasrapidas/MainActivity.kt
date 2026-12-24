@@ -1684,12 +1684,16 @@ private fun formatReleaseMarkdown(value: String): androidx.compose.ui.text.Annot
         token.findAll(value).forEach { match ->
             append(value.substring(cursor, match.range.first))
             when {
-                match.groupValues[1].isNotEmpty() -> androidx.compose.ui.text.withStyle(
-                    androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                ) { append(match.groupValues[1]) }
-                match.groupValues[2].isNotEmpty() -> androidx.compose.ui.text.withStyle(
-                    androidx.compose.ui.text.SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                ) { append(match.groupValues[2]) }
+                match.groupValues[1].isNotEmpty() -> {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                    append(match.groupValues[1])
+                    pop()
+                }
+                match.groupValues[2].isNotEmpty() -> {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+                    append(match.groupValues[2])
+                    pop()
+                }
                 else -> {
                     append(match.groupValues[3])
                     append(" (")
@@ -1702,6 +1706,7 @@ private fun formatReleaseMarkdown(value: String): androidx.compose.ui.text.Annot
         append(value.substring(cursor))
     }
 
+@Composable
 private fun AboutScreen(modifier: Modifier = Modifier) {
     var selectedLicense by remember { mutableStateOf<Pair<String, String>?>(null) }
     val context = LocalContext.current
