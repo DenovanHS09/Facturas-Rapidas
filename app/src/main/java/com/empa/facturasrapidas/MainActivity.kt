@@ -1578,7 +1578,7 @@ private fun UpdateSection() {
                                             progress = (received.toFloat() / total.toFloat()).coerceIn(0f, 1f)
                                         }
                                     }
-                                    UpdateManager.validateDownloadedApk(context, downloaded)
+                                    UpdateManager.validateDownloadedApk(context, downloaded, release.version)
                                     downloaded
                                 }
                             }
@@ -1688,7 +1688,7 @@ private fun formatReleaseMarkdown(value: String): androidx.compose.ui.text.Annot
                     androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 ) { append(match.groupValues[1]) }
                 match.groupValues[2].isNotEmpty() -> androidx.compose.ui.text.withStyle(
-                    androidx.compose.ui.text.SpanStyle(background = MaterialTheme.colorScheme.surfaceVariant)
+                    androidx.compose.ui.text.SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 ) { append(match.groupValues[2]) }
                 else -> {
                     append(match.groupValues[3])
