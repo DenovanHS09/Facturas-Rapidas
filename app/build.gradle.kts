@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -25,7 +27,7 @@ val decodeIbmPlexFonts = tasks.register("decodeIbmPlexFonts") {
         ibmPlexFontFiles.forEach { (encodedName, outputName) ->
             val encodedFile = fontSourceDir.resolve(encodedName)
             check(encodedFile.isFile) { "No se encontró la fuente requerida: ${encodedFile.absolutePath}" }
-            val decoded = java.util.Base64.getMimeDecoder().decode(encodedFile.readText())
+            val decoded = Base64.getMimeDecoder().decode(encodedFile.readText())
             fontDir.resolve(outputName).writeBytes(decoded)
         }
         val assetsDir = generatedIbmPlexAssets.get().dir("licenses").asFile
