@@ -683,6 +683,38 @@ namespace FacturasRapidas.Windows
             using(var editor=new DocumentEditor(_db,isOffer,documentId,null,_roundPrices))
                 if(editor.ShowDialog(this)==DialogResult.OK)Reload();
         }
+        private void DuplicateSelected()
+        {
+            bool offer=Controls.OfType<TabControl>().First().SelectedIndex==1;
+            var grid=offer?_offers:_invoices;
+            if(grid.CurrentRow==null||!grid.Columns.Contains("id"))return;
+            var oldId=Convert.ToString(grid.CurrentRow.Cells["id"].Value);
+            var table=offer?"offers":"invoices";var type=offer?"OFERTA":"FACTURA";
+            var old=_db.Query("SELECT * FROM "+table+" WHERE id=@id",Database.P("@id",oldId));
+            if(old.Rows.Count==0)return;
+            var row=old.Rows[0];var issueDate=Convert.ToString(row["issueDate"]);
+            var month=issueDate.Length>=7?issueDate.Substring(0,7):DateTime.Today.ToString("yyyy-MM");
+            var numbers=_db.Query(offer?"SELECT number FROM offers WHERE substr(issueDate,1,7)=@month":"SELECT number FROM invoices WHERE substr(issueDate,1,7)=@month",Database.P("@month",month));
+            long max=0;
+            foreach(DataRow item in numbers.Rows){var digits=new string(Convert.ToString(item[0]).Reverse().TakeWhile(Char.IsDigit).Reverse().ToArray());long n;if(Int64.TryParse(digits,out n)&&n>max)max=n;}
+            var newId=Guid.NewGuid().ToString();var number=(offer?"OF-":"FA-")+(max+1).ToString("D6",CultureInfo.InvariantCulture);
+            _db.Transaction((connection,transaction)=>{
+                string sql=offer?
+                    "INSERT INTO offers(id,number,clientId,issueDate,validUntil,status,total,convertedInvoiceId,notes,paymentTerms,subtotal,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Id) VALUES(@id,@number,@client,@date,@valid,'EMITIDA',@total,NULL,@notes,@terms,@subtotal,@sur,@payment,@operation,@contract,@words,@c3)":
+                    "INSERT INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'EMITIDA',@subtotal,@total,@notes,@due,@terms,@sur,@payment,@operation,@contract,@words,@reference,@c3)";
+                using(var command=new SQLiteCommand(sql,connection,transaction)){
+                    command.Parameters.AddWithValue("@id",newId);command.Parameters.AddWithValue("@number",number);command.Parameters.AddWithValue("@client",row["clientId"]);command.Parameters.AddWithValue("@date",issueDate);command.Parameters.AddWithValue("@total",row["total"]);command.Parameters.AddWithValue("@notes",row["notes"]);command.Parameters.AddWithValue("@terms",row["paymentTerms"]);command.Parameters.AddWithValue("@subtotal",row["subtotal"]);command.Parameters.AddWithValue("@sur",row["surchargeTotal"]);command.Parameters.AddWithValue("@payment",row["paymentMethod"]);command.Parameters.AddWithValue("@operation",row["operation"]);command.Parameters.AddWithValue("@contract",row["contract"]);command.Parameters.AddWithValue("@words",row["totalInWords"]);command.Parameters.AddWithValue("@c3",row["c3Id"]);
+                    if(offer)command.Parameters.AddWithValue("@valid",row["validUntil"]);else{command.Parameters.AddWithValue("@due",row["dueDate"]);command.Parameters.AddWithValue("@reference",row["c3Reference"]);}
+                    command.ExecuteNonQuery();
+                }
+                using(var command=new SQLiteCommand("INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) SELECT lower(hex(randomblob(16))),@new,@type,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse FROM document_lines WHERE documentId=@old AND documentType=@type",connection,transaction)){
+                    command.Parameters.AddWithValue("@new",newId);command.Parameters.AddWithValue("@old",oldId);command.Parameters.AddWithValue("@type",type);command.ExecuteNonQuery();
+                }
+                return 0;
+            });
+            Reload();
+        }
+
         private void ExportBatch()
         {
             var number=_db.Query("SELECT number FROM c3_batches WHERE id=@id",Database.P("@id",_id));
