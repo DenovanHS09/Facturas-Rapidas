@@ -16,6 +16,8 @@ import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.print.PageRange
 import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
+import com.empa.facturasrapidas.R
 import com.empa.facturasrapidas.data.local.ClientEntity
 import com.empa.facturasrapidas.data.local.CompanyProfileEntity
 import com.empa.facturasrapidas.data.local.DocumentDetails
@@ -41,9 +43,19 @@ object PdfExporter {
             .let { File(it, "${number.replace(Regex("[^A-Za-z0-9_-]"), "_")}.pdf") }
         val document = PdfDocument()
         val selectedTextColor = when (fontColor.lowercase(Locale.ROOT)) { "azul" -> android.graphics.Color.rgb(20, 55, 145); "rojo" -> android.graphics.Color.rgb(170, 25, 35); else -> android.graphics.Color.BLACK }
-        val normal = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = selectedTextColor; textSize = 8.5f }
-        val bold = Paint(normal).apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+        val sansTypeface = ResourcesCompat.getFont(context, R.font.ibm_plex_sans_regular) ?: Typeface.DEFAULT
+        val semiboldTypeface = ResourcesCompat.getFont(context, R.font.ibm_plex_sans_semibold)
+            ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        val monoTypeface = ResourcesCompat.getFont(context, R.font.ibm_plex_mono_regular)
+            ?: Typeface.MONOSPACE
+        val normal = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = selectedTextColor
+            textSize = 8.5f
+            typeface = sansTypeface
+        }
+        val bold = Paint(normal).apply { typeface = semiboldTypeface }
         val small = Paint(normal).apply { textSize = 7.5f }
+        val mono = Paint(small).apply { typeface = monoTypeface }
         val title = Paint(bold).apply { textSize = 17f }
         var pageNumber = 0
         var page: PdfDocument.Page? = null
@@ -82,7 +94,7 @@ object PdfExporter {
             y += 4f
             line(y); y += 23f
             text(if (isOffer) "OFERTA" else "FACTURA", 395f, y, title)
-            text("Número: $number", 395f, y + 17f, bold)
+            text("Número: $number", 395f, y + 17f, mono)
             text("Fecha emisión: ${formatDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}", LEFT, y, bold)
             y += 30f
             text("NIT: ${company?.nit.orEmpty()}    Contrato: ${invoice?.contract ?: offer?.contract.orEmpty()}", LEFT, y, normal); y += 15f
@@ -119,18 +131,18 @@ object PdfExporter {
             val wrapped = wrapPdfText(item.description, 175f) { candidate -> small.measureText(candidate) }
             wrapped.forEachIndexed { index, part ->
                 if (y + 11f > 690f) nextPage()
-                text(if (index == 0) item.productCode else "", LEFT, y, small)
+                text(if (index == 0) item.productCode else "", LEFT, y, mono)
                 text(part, 88f, y, small)
                 if (index == 0) {
                     val lineBase = item.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO
                     val lineSurcharge = item.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO
                     val lineFinal = lineBase.add(lineSurcharge)
                     text(item.unit, 270f, y, small)
-                    text(item.quantity, 302f, y, small)
-                    text(item.unitPrice, 342f, y, small)
-                    text(item.surchargePercent, 405f, y, small)
-                    text(money(item.surchargeAmount), 447f, y, small)
-                    text(money(lineFinal.toPlainString()), 510f, y, small)
+                    text(item.quantity, 302f, y, mono)
+                    text(item.unitPrice, 342f, y, mono)
+                    text(item.surchargePercent, 405f, y, mono)
+                    text(money(item.surchargeAmount), 447f, y, mono)
+                    text(money(lineFinal.toPlainString()), 510f, y, mono)
                 }
                 y += 11f
             }
@@ -146,10 +158,10 @@ object PdfExporter {
         val subtotal = subtotalAmount.toPlainString()
         val surcharge = surchargeAmount.toPlainString()
         val total = totalAmount.toPlainString()
-        text("Subtotal productos", 390f, y, normal); text(money(subtotal), 500f, y, normal); y += 14f
+        text("Subtotal productos", 390f, y, normal); text(money(subtotal), 500f, y, mono); y += 14f
         text("Subtotal", 390f, y, normal); text(money(subtotal), 500f, y, normal); y += 14f
-        text("Rec./Desc.", 390f, y, normal); text(money(surcharge), 500f, y, normal); y += 17f
-        text("Total Factura CUP", 390f, y, bold); text(money(total), 500f, y, bold); y += 22f
+        text("Rec./Desc.", 390f, y, normal); text(money(surcharge), 500f, y, mono); y += 17f
+        text("Total Factura CUP", 390f, y, bold); text(money(total), 500f, y, mono); y += 22f
         val words = SpanishAmountWords.cup(total)
         y += wrappedText("Total en CUP: $words", LEFT, y, 520f, bold) * 13f + 9f
         val bank = listOf(company?.bankPayee, company?.bankAccount?.let { "Cuenta: $it" }, company?.bankBranch?.let { "Sucursal: $it" })
