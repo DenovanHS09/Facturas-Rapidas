@@ -1,11 +1,10 @@
-
 name: Lanzamiento conjunto
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Versión a publicar (ejemplo: 1.0.0)"
+        description: "Versión a publicar (MAJOR.MINOR.PATCH, por ejemplo 1.1.0)"
         required: true
         type: string
       release_title:
@@ -16,13 +15,16 @@ on:
         description: "Descripción del lanzamiento en Markdown. Vacía para notas automáticas."
         required: false
         type: string
-
   push:
     tags:
       - "v*"
 
+concurrency:
+  group: facturas-rapidas-release
+  cancel-in-progress: false
+
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   prepare:
@@ -30,46 +32,57 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.value }}
-
     steps:
       - id: version
-        name: Resolver versión
+        name: Resolver y validar versión
         shell: bash
         env:
           REQUESTED_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
             VERSION="${REQUESTED_VERSION}"
           fi
-
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Versión no válida: $VERSION"
+            echo "::error::Versión no válida: $VERSION. Usa MAJOR.MINOR.PATCH."
+            exit 1
+          fi
+          TAG="v${VERSION}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]] && \
+             gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::La etiqueta ${TAG} ya existe. Elige una versión nueva o inicia el flujo mediante la etiqueta existente."
+            exit 1
+          fi
+
+          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::La versión ${TAG} ya tiene un GitHub Release. Publica una versión nueva para evitar sobrescribir un lanzamiento existente."
             exit 1
           fi
 
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Versión de lanzamiento: $VERSION"
 
   android:
-    name: APK Android
+    name: APK Android firmado
     needs: prepare
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
+      - name: Obtener el código
+        uses: actions/checkout@v4
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Configurar Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-
       - name: Preparar firma Android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -79,46 +92,45 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Falta ANDROID_KEYSTORE_BASE64"; exit 1; }
-          test -n "$ANDROID_STORE_PASSWORD" || { echo "Falta ANDROID_STORE_PASSWORD"; exit 1; }
-          test -n "$ANDROID_KEY_ALIAS" || { echo "Falta ANDROID_KEY_ALIAS"; exit 1; }
-          test -n "$ANDROID_KEY_PASSWORD" || { echo "Falta ANDROID_KEY_PASSWORD"; exit 1; }
-
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/facturas-rapidas.jks"
-
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/facturas-rapidas.jks" >> "$GITHUB_ENV"
-          echo "ANDROID_STORE_PASSWORD=$ANDROID_STORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
-
-      - name: Compilar APK con versión de lanzamiento
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Falta ANDROID_KEYSTORE_BASE64"; exit 1; }
+          test -n "$ANDROID_STORE_PASSWORD" || { echo "::error::Falta ANDROID_STORE_PASSWORD"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "::error::Falta ANDROID_KEY_ALIAS"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "::error::Falta ANDROID_KEY_PASSWORD"; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/facturas-rapidas-release.jks"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE" || { echo "::error::El keystore está vacío o no se pudo decodificar."; exit 1; }
+          {
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE"
+            echo "ANDROID_STORE_PASSWORD=$ANDROID_STORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Compilar APK Release
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         run: gradle "-PreleaseVersion=$RELEASE_VERSION" :app:assembleRelease
-
-      - name: Preparar APK con versión en el nombre
+      - name: Verificar y preparar APK
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-
           mkdir -p artifacts
-
-          APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
-
-          if [[ -z "$APK" ]]; then
-            echo "No se encontró el APK generado."
+          mapfile -t APKS < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print)
+          if [[ "${#APKS[@]}" -ne 1 ]]; then
+            echo "::error::Se esperaba exactamente un APK Release y se encontraron ${#APKS[@]}."
             exit 1
           fi
-
-          cp "$APK" "artifacts/Facturas-Rapidas-Android-${RELEASE_VERSION}.apk"
-
-      - uses: actions/upload-artifact@v4
+          APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          test -n "$APK_SIGNER" || { echo "::error::No se encontró apksigner."; exit 1; }
+          "$APK_SIGNER" verify --verbose "${APKS[0]}"
+          cp "${APKS[0]}" "artifacts/Facturas-Rapidas-Android-${RELEASE_VERSION}.apk"
+          test -s "artifacts/Facturas-Rapidas-Android-${RELEASE_VERSION}.apk"
+      - name: Publicar artefacto Android
+        uses: actions/upload-artifact@v4
         with:
           name: Facturas-Rapidas-Android
-          path: artifacts/*.apk
+          path: artifacts/Facturas-Rapidas-Android-*.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -126,103 +138,103 @@ jobs:
     name: Windows Setup y ZIP portable x86
     needs: prepare
     runs-on: windows-2022
-
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Sincronizar versión del ejecutable Windows
+      - name: Obtener el código
+        uses: actions/checkout@v4
+      - name: Sincronizar versión Windows
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         shell: pwsh
         run: |
           $version = $env:RELEASE_VERSION
           $assemblyInfo = "windows/FacturasRapidas.Windows/Properties/AssemblyInfo.cs"
-
           $content = Get-Content -Raw $assemblyInfo
           $content = $content -replace 'AssemblyVersion\("[^"]+"\)', "AssemblyVersion(`"$version.0`")"
           $content = $content -replace 'AssemblyFileVersion\("[^"]+"\)', "AssemblyFileVersion(`"$version.0`")"
-
           Set-Content -Path $assemblyInfo -Value $content -Encoding UTF8
-
-      - uses: microsoft/setup-msbuild@v2
-
-      - name: Restaurar paquetes
+      - name: Configurar MSBuild
+        uses: microsoft/setup-msbuild@v2
+      - name: Restaurar paquetes NuGet
         run: nuget restore windows/FacturasRapidas.Windows.sln
-
       - name: Compilar Windows x86
         shell: pwsh
         run: msbuild windows/FacturasRapidas.Windows.sln /m /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
-
       - name: Preparar SQLite x86 y ejecutar pruebas
         shell: pwsh
         run: |
           $package = "windows/packages/SourceGear.sqlite3.3.55.0"
-
           $native = Get-ChildItem $package -Filter "e_sqlite3.dll" -Recurse |
-            Where-Object { $_.FullName -match "win-x86|x86" } |
+            Where-Object { $_.FullName -match '[\\/]win-x86[\\/]' } |
             Select-Object -First 1
-
           if ($null -eq $native) {
-            $native = Get-ChildItem $package -Filter "e_sqlite3.dll" -Recurse |
-              Select-Object -First 1
+            throw "No se encontró e_sqlite3.dll específico para win-x86."
           }
-
-          if ($null -eq $native) {
-            throw "No se encontró e_sqlite3.dll."
+          $output = "windows/FacturasRapidas.Windows/bin/Release"
+          Copy-Item $native.FullName "$output/e_sqlite3.dll" -Force
+          $exe = "$output/FacturasRapidas.Windows.exe"
+          if (!(Test-Path $exe)) { throw "No se generó el ejecutable Windows x86." }
+          $selfTest = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru -NoNewWindow
+          if ($selfTest.ExitCode -ne 0) { throw "Fallaron las pruebas Windows: $($selfTest.ExitCode)" }
+          $startupTest = Start-Process -FilePath $exe -ArgumentList "--startup-smoke-test" -PassThru -NoNewWindow
+          if (!$startupTest.WaitForExit(30000)) {
+            Stop-Process -Id $startupTest.Id -Force
+            throw "La prueba de arranque/redimensionamiento superó los 30 segundos."
           }
-
-          Copy-Item $native.FullName "windows/FacturasRapidas.Windows/bin/Release/e_sqlite3.dll" -Force
-
-          $exe = "windows/FacturasRapidas.Windows/bin/Release/FacturasRapidas.Windows.exe"
-          $test = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru -NoNewWindow
-
-          if ($test.ExitCode -ne 0) {
-            throw "Fallaron las pruebas Windows: $($test.ExitCode)"
-          }
-
+          if ($startupTest.ExitCode -ne 0) { throw "Falló la prueba de arranque: $($startupTest.ExitCode)" }
       - name: Crear ZIP portable
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $source = "windows/FacturasRapidas.Windows/bin/Release"
-
-          New-Item -ItemType Directory -Force -Path "artifacts/portable/Facturas-Rapidas-Windows-x86" | Out-Null
-
-          Copy-Item "$source/*" "artifacts/portable/Facturas-Rapidas-Windows-x86/" -Recurse -Force
-
-          Compress-Archive `
-            -Path "artifacts/portable/Facturas-Rapidas-Windows-x86" `
-            -DestinationPath "artifacts/Facturas-Rapidas-Windows-x86-$env:RELEASE_VERSION.zip" `
-            -Force
-
-      - name: Compilar Setup en español
+          $portable = "artifacts/portable/Facturas-Rapidas-Windows-x86"
+          if (!(Test-Path "$source/FacturasRapidas.Windows.exe")) {
+            throw "No se encontró el ejecutable para el paquete portable."
+          }
+          New-Item -ItemType Directory -Force -Path $portable | Out-Null
+          Copy-Item "$source/*" "$portable/" -Recurse -Force
+          $zip = "artifacts/Facturas-Rapidas-Windows-x86-$env:RELEASE_VERSION.zip"
+          Compress-Archive -Path $portable -DestinationPath $zip -Force
+          if (!(Test-Path $zip) -or (Get-Item $zip).Length -le 0) {
+            throw "No se generó correctamente el ZIP portable."
+          }
+      - name: Compilar instalador en español
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
-
           choco install innosetup --no-progress -y
-
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-
-          if (!(Test-Path $compiler)) {
-            throw "No se encontró Inno Setup."
-          }
-
+          if (!(Test-Path $compiler)) { throw "No se encontró el compilador Inno Setup." }
           & $compiler "/DAppVersion=$env:RELEASE_VERSION" windows/installer/FacturasRapidas.iss
-
-          if ($LASTEXITCODE -ne 0) {
-            throw "Falló el instalador."
+          if ($LASTEXITCODE -ne 0) { throw "Falló la compilación del instalador." }
+          $generated = "artifacts/FacturasRapidas-Setup-$env:RELEASE_VERSION.exe"
+          $installer = "artifacts/Facturas-Rapidas-Windows-Setup-$env:RELEASE_VERSION.exe"
+          if (!(Test-Path $generated) -or (Get-Item $generated).Length -le 0) {
+            throw "Inno Setup no generó el instalador esperado: $generated"
           }
-
-          Copy-Item `
-            "artifacts/FacturasRapidas-Setup-$env:RELEASE_VERSION.exe" `
-            "artifacts/Facturas-Rapidas-Windows-Setup-$env:RELEASE_VERSION.exe" `
-            -Force
-
-      - uses: actions/upload-artifact@v4
+          Move-Item $generated $installer -Force
+      - name: Verificar paquetes Windows
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        shell: pwsh
+        run: |
+          $files = @(
+            "artifacts/Facturas-Rapidas-Windows-x86-$env:RELEASE_VERSION.zip",
+            "artifacts/Facturas-Rapidas-Windows-Setup-$env:RELEASE_VERSION.exe"
+          )
+          foreach ($file in $files) {
+            if (!(Test-Path $file) -or (Get-Item $file).Length -le 0) {
+              throw "Falta un paquete Windows válido: $file"
+            }
+          }
+      - name: Publicar artefactos Windows
+        uses: actions/upload-artifact@v4
         with:
           name: Facturas-Rapidas-Windows
           path: |
@@ -235,61 +247,57 @@ jobs:
     name: Publicar instalables, SHA-256 y notas
     needs: [prepare, android, windows]
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: write
     steps:
-      # IMPORTANTE: checkout antes de descargar los artefactos.
-      # Así checkout no elimina los instaladores descargados.
       - name: Obtener el repositorio
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
-
       - name: Descargar instalables
         uses: actions/download-artifact@v4
         with:
           path: release-assets
-
-      - name: Verificar paquetes descargados
+          merge-multiple: true
+      - name: Verificar los tres paquetes oficiales
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-
-          echo "Archivos recibidos:"
-          find release-assets -type f -print
-
-          COUNT="$(find release-assets -type f \
-            \( -name '*.apk' -o -name '*.exe' -o -name '*.zip' \) | wc -l)"
-
+          APK="Facturas-Rapidas-Android-${VERSION}.apk"
+          SETUP="Facturas-Rapidas-Windows-Setup-${VERSION}.exe"
+          PORTABLE="Facturas-Rapidas-Windows-x86-${VERSION}.zip"
+          for file in "$APK" "$SETUP" "$PORTABLE"; do
+            if [[ ! -s "release-assets/$file" ]]; then
+              echo "::error::Falta el paquete o está vacío: $file"
+              exit 1
+            fi
+          done
+          COUNT="$(find release-assets -maxdepth 1 -type f | wc -l)"
           if [[ "$COUNT" -ne 3 ]]; then
-            echo "Se esperaban 3 paquetes y se encontraron $COUNT."
+            echo "::error::Se esperaban exactamente tres paquetes; se encontraron $COUNT archivos."
+            find release-assets -maxdepth 1 -type f -printf '%f\n'
             exit 1
           fi
-
-      - name: Generar sumas de comprobación SHA-256
+          echo "Los tres paquetes oficiales están presentes y no están vacíos."
+      - name: Generar y verificar sumas SHA-256
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-
-          mkdir -p release-assets/checksums
-
-          find release-assets \
-            -type f \
-            \( -name '*.apk' -o -name '*.exe' -o -name '*.zip' \) \
-            -print0 |
-            sort -z |
-            while IFS= read -r -d '' file; do
-              filename="$(basename "$file")"
-              sha256sum "$file" | awk -v name="$filename" '{ print $1 "  " name }'
-            done > release-assets/checksums/SHA256SUMS.txt
-
-          test -s release-assets/checksums/SHA256SUMS.txt
-
-          echo "Sumas SHA-256 generadas:"
-          cat release-assets/checksums/SHA256SUMS.txt
-
-      - name: Generar y guardar las notas de versión
-        id: notes
+          cd release-assets
+          sha256sum \
+            "Facturas-Rapidas-Android-${VERSION}.apk" \
+            "Facturas-Rapidas-Windows-Setup-${VERSION}.exe" \
+            "Facturas-Rapidas-Windows-x86-${VERSION}.zip" \
+            > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          test -s SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Generar y archivar notas de versión
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -299,61 +307,56 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           TAG="v${VERSION}"
           TITLE="${RELEASE_TITLE:-Facturas Rápidas ${TAG}}"
           NOTES="${RELEASE_NOTES}"
-
           if [[ -z "${NOTES//[[:space:]]/}" ]]; then
             NOTES="$(gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
               -f tag_name="${TAG}" \
               -f target_commitish="${GITHUB_SHA}" \
               --jq '.body')"
           fi
+          if [[ -z "${NOTES//[[:space:]]/}" ]]; then
+            echo "::error::No se generaron notas y tampoco se proporcionaron notas manuales."
+            exit 1
+          fi
 
           mkdir -p docs/releases
           NOTES_FILE="docs/releases/${TAG}.md"
-
           {
-            printf '# %s\n\n' "${TITLE}"
-            printf '> Versión: `%s`\n\n' "${VERSION}"
-            printf '%s\n\n' "${NOTES}"
+            printf '# %s\n\n' "$TITLE"
+            printf '> Versión: %s\n\n' "$VERSION"
+            printf '%s\n\n' "$NOTES"
             printf '%s\n' '## Verificación de integridad'
-            printf '%s\n\n' 'El lanzamiento incluye `SHA256SUMS.txt`, con las sumas SHA-256 de los tres paquetes.'
-            printf '%s\n' '### Windows'
-            printf '%s\n\n' 'En PowerShell ejecuta `Get-FileHash .\nombre-del-archivo -Algorithm SHA256` y compara el resultado con el valor correspondiente de `SHA256SUMS.txt`.'
-            printf '%s\n' '### Linux'
-            printf '%s\n\n' 'Descarga los tres paquetes y `SHA256SUMS.txt` en la misma carpeta y ejecuta `sha256sum -c SHA256SUMS.txt`.'
-          } > "${NOTES_FILE}"
+            printf '%s\n\n' 'El lanzamiento incluye SHA256SUMS.txt con las sumas SHA-256 de los tres paquetes oficiales.'
+            printf '%s\n' '### Windows (PowerShell)'
+            printf '%s\n\n' 'Ejecuta Get-FileHash .\nombre-del-archivo -Algorithm SHA256 y compara el campo Hash con la línea correspondiente del manifiesto.'
+            printf '%s\n' '### Linux y Android (Termux)'
+            printf '%s\n\n' 'Descarga los tres paquetes y SHA256SUMS.txt en la misma carpeta y ejecuta sha256sum -c SHA256SUMS.txt.'
+          } > "$NOTES_FILE"
 
           INDEX_FILE="docs/releases/README.md"
-
-          if [[ ! -f "${INDEX_FILE}" ]]; then
-            printf '# Historial de versiones\n\n' > "${INDEX_FILE}"
+          if [[ ! -f "$INDEX_FILE" ]]; then
+            printf '# Historial de versiones\n\n' > "$INDEX_FILE"
           fi
-
-          if ! grep -Fq "[${TAG}](${TAG}.md)" "${INDEX_FILE}"; then
+          if ! grep -Fq "[${TAG}](${TAG}.md)" "$INDEX_FILE"; then
             TEMP_INDEX="$(mktemp)"
-
             {
-              sed -n '1,2p' "${INDEX_FILE}"
-              printf -- '- [%s](%s.md)\n' "${TAG}" "${TAG}"
-              sed -n '3,$p' "${INDEX_FILE}"
-            } > "${TEMP_INDEX}"
-
-            mv "${TEMP_INDEX}" "${INDEX_FILE}"
+              sed -n '1,2p' "$INDEX_FILE"
+              printf -- '- [%s](%s.md)\n' "$TAG" "$TAG"
+              sed -n '3,$p' "$INDEX_FILE"
+            } > "$TEMP_INDEX"
+            mv "$TEMP_INDEX" "$INDEX_FILE"
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add "${NOTES_FILE}" "${INDEX_FILE}"
-
+          git add "$NOTES_FILE" "$INDEX_FILE"
           if ! git diff --cached --quiet; then
             git commit -m "docs: archivar notas de versión ${TAG}"
-            git push origin "HEAD:${DEFAULT_BRANCH}"
+            git pull --rebase origin "$DEFAULT_BRANCH"
+            git push origin "HEAD:$DEFAULT_BRANCH"
           fi
-
       - name: Publicar GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -362,7 +365,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           body_path: docs/releases/v${{ needs.prepare.outputs.version }}.md
           files: |
-            release-assets/Facturas-Rapidas-Android/*.apk
-            release-assets/Facturas-Rapidas-Windows/*.zip
-            release-assets/Facturas-Rapidas-Windows/*.exe
-            release-assets/checksums/SHA256SUMS.txt
+            release-assets/Facturas-Rapidas-Android-${{ needs.prepare.outputs.version }}.apk
+            release-assets/Facturas-Rapidas-Windows-Setup-${{ needs.prepare.outputs.version }}.exe
+            release-assets/Facturas-Rapidas-Windows-x86-${{ needs.prepare.outputs.version }}.zip
+            release-assets/SHA256SUMS.txt

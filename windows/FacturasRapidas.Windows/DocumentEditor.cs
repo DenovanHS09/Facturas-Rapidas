@@ -260,8 +260,47 @@ namespace FacturasRapidas.Windows
             root.Controls.Add(new Label{Text=label,TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},col,row);
             var host=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0)};
             field.Dock=DockStyle.Fill;
-            var calendar=new MaterialButton{Text="▦",AccessibleName="Elegir fecha",Variant=MaterialButtonVariant.Text,
-                Width=38,Height=30,ButtonHeight=28,CornerRadius=8,Dock=DockStyle.Right,Margin=new Padding(2)};
+            // El glifo Unicode anterior no existe en IBM Plex Sans y se mostraba como una cuadrícula vacía.
+            // Dibujamos el calendario con GDI+ para que sea visible en Windows 7 y en equipos sin fuentes de iconos.
+            var calendar=new Button
+            {
+                Text=String.Empty,
+                AccessibleName="Elegir fecha",
+                AccessibleDescription="Abrir el calendario para seleccionar una fecha",
+                FlatStyle=FlatStyle.Flat,
+                BackColor=Color.FromArgb(232,240,247),
+                ForeColor=Color.FromArgb(38,55,72),
+                Width=38,Height=30,
+                Dock=DockStyle.Right,
+                Margin=new Padding(2),
+                Cursor=Cursors.Hand,
+                TabStop=true,
+                UseVisualStyleBackColor=false
+            };
+            calendar.FlatAppearance.BorderSize=0;
+            calendar.FlatAppearance.MouseOverBackColor=Color.FromArgb(215,229,240);
+            calendar.FlatAppearance.MouseDownBackColor=Color.FromArgb(198,218,234);
+            calendar.Paint+=delegate(object sender,PaintEventArgs e)
+            {
+                var g=e.Graphics;
+                g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                var bounds=new Rectangle((calendar.ClientSize.Width-17)/2,(calendar.ClientSize.Height-17)/2,17,17);
+                using(var outline=new Pen(Color.FromArgb(38,91,130),1.6F))
+                using(var header=new SolidBrush(Color.FromArgb(38,91,130)))
+                using(var mark=new Pen(Color.FromArgb(38,91,130),1.5F))
+                using(var day=new SolidBrush(Color.FromArgb(38,91,130)))
+                {
+                    g.DrawRectangle(outline,bounds);
+                    g.FillRectangle(header,bounds.Left+1,bounds.Top+1,bounds.Width-2,4);
+                    g.DrawLine(mark,bounds.Left+4,bounds.Top-2,bounds.Left+4,bounds.Top+3);
+                    g.DrawLine(mark,bounds.Right-4,bounds.Top-2,bounds.Right-4,bounds.Top+3);
+                    g.FillEllipse(day,bounds.Left+4,bounds.Top+8,2,2);
+                    g.FillEllipse(day,bounds.Left+8,bounds.Top+8,2,2);
+                    g.FillEllipse(day,bounds.Left+12,bounds.Top+8,2,2);
+                    g.FillEllipse(day,bounds.Left+4,bounds.Top+12,2,2);
+                    g.FillEllipse(day,bounds.Left+8,bounds.Top+12,2,2);
+                }
+            };
             calendar.Click+=delegate
             {
                 if(field.ReadOnly)return;
