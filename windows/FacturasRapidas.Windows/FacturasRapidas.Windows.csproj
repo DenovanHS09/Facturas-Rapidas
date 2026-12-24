@@ -15,7 +15,7 @@
     <Reference Include="PdfSharp-gdi"><HintPath>..\packages\PDFsharp-gdi.1.50.5147\lib\net20\PdfSharp-gdi.dll</HintPath><Private>True</Private></Reference>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Program.cs" /><Compile Include="MaterialScrollControls.cs" /><Compile Include="C3XlsxImporter.cs" /><Compile Include="DesktopLayoutMetrics.cs" /><Compile Include="MaterialYouTheme.cs" /><Compile Include="MainForm.cs" /><Compile Include="BillingRules.cs" /><Compile Include="SelfTest.cs" /><Compile Include="PdfLayoutEditorForm.cs" />
+    <Compile Include="Program.cs" /><Compile Include="FontManager.cs" /><Compile Include="MaterialScrollControls.cs" /><Compile Include="C3XlsxImporter.cs" /><Compile Include="DesktopLayoutMetrics.cs" /><Compile Include="MaterialYouTheme.cs" /><Compile Include="MainForm.cs" /><Compile Include="BillingRules.cs" /><Compile Include="SelfTest.cs" /><Compile Include="PdfLayoutEditorForm.cs" />
     <Compile Include="Data\Database.cs" /><Compile Include="BackupService.cs" /><Compile Include="PdfService.cs" /><Compile Include="DocumentEditor.cs" /><Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup><None Include="App.config" /><None Include="packages.config" /><None Include="Assets\FacturasRapidas.ico" /></ItemGroup>
