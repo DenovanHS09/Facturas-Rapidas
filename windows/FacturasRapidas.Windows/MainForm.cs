@@ -564,6 +564,7 @@ namespace FacturasRapidas.Windows
             AddLicense(licenses,"Eclipse Public License 1.0","JUnit 4.");
             AddLicense(licenses,"MIT License","PDFsharp para la generación de documentos PDF en Windows.");
             AddLicense(licenses,"Dominio público","SQLite y System.Data.SQLite.");
+            AddLicense(licenses,"IBM Plex · SIL Open Font License 1.1","IBM Plex Sans y IBM Plex Mono, incluidas en la aplicación para la interfaz y los documentos PDF.");
             var note=new Label{Text="Se mantienen los avisos y condiciones de las bibliotecas de terceros. Las marcas y componentes externos pertenecen a sus respectivos titulares.",Dock=DockStyle.Top,Height=44,ForeColor=_muted};
             page.ContentPanel.Controls.Add(licenses);page.ContentPanel.Controls.Add(note);page.ContentPanel.Controls.Add(licenseTitle);page.ContentPanel.Controls.Add(intro);page.ContentPanel.Controls.Add(heading);_content.Controls.Add(page);
         }
@@ -580,7 +581,8 @@ namespace FacturasRapidas.Windows
 
         private static string LicenseText(string title)
         {
-            string file=title.StartsWith("Apache",StringComparison.OrdinalIgnoreCase)?"Apache-2.0.txt":
+            string file=title.StartsWith("IBM Plex",StringComparison.OrdinalIgnoreCase)?"IBM-Plex-OFL.txt":
+                title.StartsWith("Apache",StringComparison.OrdinalIgnoreCase)?"Apache-2.0.txt":
                 title.StartsWith("Eclipse",StringComparison.OrdinalIgnoreCase)?"EPL-1.0.txt":"MIT.txt";
             string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Licenses",file);
             string cached;
