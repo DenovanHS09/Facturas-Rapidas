@@ -64,7 +64,7 @@ internal object UpdateManager {
             if (connection.responseCode !in 200..299) {
                 throw IllegalStateException("No se pudo descargar el APK (${connection.responseCode}).")
             }
-            val total = connection.contentLengthLong
+            val total = connection.contentLength.toLong()
             destination.outputStream().use { output ->
                 connection.inputStream.use { input ->
                     val buffer = ByteArray(64 * 1024)
