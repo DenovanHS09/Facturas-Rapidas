@@ -63,16 +63,16 @@ namespace FacturasRapidas.Windows
             var notesLabel=new Label{Text="Observaciones / Comentario",Dock=DockStyle.Top,Height=24,ForeColor=Color.FromArgb(100,115,130),Font=new Font("Segoe UI",9F,FontStyle.Bold)};
             _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.Font=new Font("Segoe UI",9F); _notes.AcceptsReturn=true;
             notesPanel.Controls.Add(_notes); notesPanel.Controls.Add(notesLabel);
-            var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=3,Padding=new Padding(4,0,0,0)};
+            var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=4,Padding=new Padding(4,0,0,0)};
             details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            AddExtraField(details,"Condiciones de pago",_terms,0,0);
-            AddExtraField(details,"Forma de pago",_payment,1,0);
-            AddExtraField(details,"Tipo de operación",_operation,0,1);
-            AddExtraField(details,"Contrato",_contract,1,1);
+            details.RowStyles.Add(new RowStyle(SizeType.Absolute,42)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            AddExtraField(details,"Condiciones de pago",_terms,0,1);
+            AddExtraField(details,"Forma de pago",_payment,1,1);
+            AddExtraField(details,"Tipo de operación",_operation,0,2);
+            AddExtraField(details,"Contrato",_contract,1,2);
             var totalsPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(8,5,4,3),BackColor=Color.FromArgb(240,244,248)};
             _totals.Dock=DockStyle.Fill; _totals.AutoSize=false; _totals.TextAlign=ContentAlignment.MiddleLeft; _totals.Font=new Font("Segoe UI",10F,FontStyle.Bold); _totals.AutoEllipsis=true;
-            totalsPanel.Controls.Add(_totals); details.Controls.Add(totalsPanel,0,2); details.SetColumnSpan(totalsPanel,2);
+            totalsPanel.Controls.Add(_totals); details.Controls.Add(totalsPanel,0,0); details.SetColumnSpan(totalsPanel,2);
             bottom.Controls.Add(notesPanel,0,0); bottom.Controls.Add(details,1,0);
             Action adaptBottom=delegate
             {
