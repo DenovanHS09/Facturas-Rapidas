@@ -31,6 +31,10 @@ namespace FacturasRapidas.Windows
         private readonly DataGridView _lines = new MaterialDataGridView();
         private DataTable _products;
         private readonly Label _totals = new Label();
+        private MaterialButton _termsButton;
+        private MaterialButton _paymentButton;
+        private MaterialButton _operationButton;
+        private MaterialButton _contractButton;
 
         public DocumentEditor(Database db, bool offer, string documentId, string c3Id, bool roundPrices)
         {
@@ -39,6 +43,7 @@ namespace FacturasRapidas.Windows
             Build();
             _date.TextChanged+=delegate{if(_documentId==null&&!String.IsNullOrEmpty(_lastSuggestedNumber)&&_number.Text==_lastSuggestedNumber){_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;}};
             LoadData();
+            RefreshExtraButtons();
         }
 
         private void Build()
@@ -67,13 +72,17 @@ namespace FacturasRapidas.Windows
             var notesLabel=new Label{Text="Observaciones / Comentario",Dock=DockStyle.Top,Height=23,ForeColor=Color.FromArgb(100,115,130),Font=new Font("Segoe UI",9F,FontStyle.Bold)};
             _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.Font=new Font("Segoe UI",9F); _notes.AcceptsReturn=true; _notes.MinimumSize=new Size(0,76);
             notesPanel.Controls.Add(_notes); notesPanel.Controls.Add(notesLabel);
-            var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(4,0,0,0)};
+            var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(4,0,0,0),MinimumSize=new Size(0,92)};
             details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            details.RowStyles.Add(new RowStyle(SizeType.Absolute,46)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,46));
-            AddExtraField(details,"Condiciones de pago",_terms,0,0);
-            AddExtraField(details,"Forma de pago",_payment,1,0);
-            AddExtraField(details,"Tipo de operación",_operation,0,1);
-            AddExtraField(details,"Contrato",_contract,1,1);
+            details.RowStyles.Add(new RowStyle(SizeType.Percent,50)); details.RowStyles.Add(new RowStyle(SizeType.Percent,50));
+            _termsButton=CreateExtraButton("Condiciones de pago",_terms);
+            _paymentButton=CreateExtraButton("Forma de pago",_payment);
+            _operationButton=CreateExtraButton("Tipo de operación",_operation);
+            _contractButton=CreateExtraButton("Contrato",_contract);
+            details.Controls.Add(_termsButton,0,0);
+            details.Controls.Add(_paymentButton,1,0);
+            details.Controls.Add(_operationButton,0,1);
+            details.Controls.Add(_contractButton,1,1);
             bottom.Controls.Add(notesPanel,0,1); bottom.Controls.Add(details,1,1);
             Action adaptBottom=delegate
             {
@@ -142,12 +151,105 @@ namespace FacturasRapidas.Windows
             Recalculate();
         }
 
-        private static void AddExtraField(TableLayoutPanel parent,string label,TextBox field,int column,int row)
+        private MaterialButton CreateExtraButton(string label,TextBox value)
         {
-            var group=new Panel{Dock=DockStyle.Fill,Padding=new Padding(3,1,5,3),Margin=new Padding(0)};
-            var caption=new Label{Text=label,Dock=DockStyle.Top,Height=20,ForeColor=Color.FromArgb(100,115,130),AutoEllipsis=true};
-            field.Dock=DockStyle.Bottom;field.Height=28;field.Margin=new Padding(0);
-            group.Controls.Add(field);group.Controls.Add(caption);parent.Controls.Add(group,column,row);
+            var button=new MaterialButton
+            {
+                Text=label,
+                Glyph=MaterialIcons.Edit,
+                Variant=MaterialButtonVariant.Tonal,
+                Dock=DockStyle.Fill,
+                Height=38,
+                ButtonHeight=34,
+                CornerRadius=9,
+                Margin=new Padding(3),
+                AutoEllipsis=true
+            };
+            button.Click+=delegate
+            {
+                using(var dialog=new Form())
+                {
+                    dialog.Text=label;
+                    dialog.StartPosition=FormStartPosition.CenterParent;
+                    dialog.FormBorderStyle=FormBorderStyle.FixedDialog;
+                    dialog.MinimizeBox=false;
+                    dialog.MaximizeBox=false;
+                    dialog.ShowInTaskbar=false;
+                    dialog.ClientSize=new Size(420,170);
+                    dialog.MinimumSize=new Size(436,209);
+                    dialog.Font=Font;
+                    var editor=new TextBox
+                    {
+                        Multiline=true,
+                        AcceptsReturn=true,
+                        ScrollBars=ScrollBars.Vertical,
+                        Dock=DockStyle.Fill,
+                        Font=new Font("Segoe UI",10F),
+                        Text=value.Text,
+                        Margin=new Padding(10)
+                    };
+                    var actions=new FlowLayoutPanel
+                    {
+                        Dock=DockStyle.Bottom,
+                        Height=46,
+                        FlowDirection=FlowDirection.RightToLeft,
+                        WrapContents=false,
+                        Padding=new Padding(8,4,8,4)
+                    };
+                    var save=new MaterialButton
+                    {
+                        Text="Guardar",
+                        Glyph=MaterialIcons.Check,
+                        Variant=MaterialButtonVariant.Filled,
+                        Width=104,
+                        Height=32,
+                        ButtonHeight=32,
+                        CornerRadius=8,
+                        DialogResult=DialogResult.OK,
+                        Margin=new Padding(3)
+                    };
+                    var cancel=new MaterialButton
+                    {
+                        Text="Cancelar",
+                        Glyph=MaterialIcons.Close,
+                        Variant=MaterialButtonVariant.Text,
+                        Width=100,
+                        Height=32,
+                        ButtonHeight=32,
+                        CornerRadius=8,
+                        DialogResult=DialogResult.Cancel,
+                        Margin=new Padding(3)
+                    };
+                    actions.Controls.Add(save);
+                    actions.Controls.Add(cancel);
+                    dialog.Controls.Add(editor);
+                    dialog.Controls.Add(actions);
+                    dialog.AcceptButton=save;
+                    dialog.CancelButton=cancel;
+                    if(dialog.ShowDialog(this)==DialogResult.OK)
+                    {
+                        value.Text=editor.Text.Trim();
+                        RefreshExtraButtons();
+                    }
+                }
+            };
+            return button;
+        }
+
+        private void RefreshExtraButtons()
+        {
+            SetExtraButtonText(_termsButton,"Condiciones de pago",_terms.Text);
+            SetExtraButtonText(_paymentButton,"Forma de pago",_payment.Text);
+            SetExtraButtonText(_operationButton,"Tipo de operación",_operation.Text);
+            SetExtraButtonText(_contractButton,"Contrato",_contract.Text);
+        }
+
+        private static void SetExtraButtonText(MaterialButton button,string label,string value)
+        {
+            if(button==null)return;
+            var summary=(value??String.Empty).Replace(Environment.NewLine," ").Trim();
+            if(summary.Length>24)summary=summary.Substring(0,21)+"…";
+            button.Text=String.IsNullOrWhiteSpace(summary)?label:label+": "+summary;
         }
 
         private static void AddField(TableLayoutPanel root,string label,Control field,int col,int row)
