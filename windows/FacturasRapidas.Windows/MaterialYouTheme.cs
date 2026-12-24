@@ -151,7 +151,13 @@ namespace FacturasRapidas.Windows
             {
                 control.BackColor = MaterialColors.SurfaceContainerHighest;
                 control.ForeColor = MaterialColors.OnSurface;
-                control.Font = TypeScale.BodyMedium;
+                string inputKey = (control.Name ?? "").ToLowerInvariant();
+                bool monospacedInput = inputKey.Contains("number") || inputKey.Contains("date") ||
+                    inputKey.Contains("code") || inputKey.Contains("price") || inputKey.Contains("quantity") ||
+                    inputKey.Contains("amount") || inputKey.Contains("total");
+                control.Font = monospacedInput
+                    ? FontManager.CreateMonoFont(TypeScale.BodyMedium.Size)
+                    : TypeScale.BodyMedium;
                 ((TextBox)control).BorderStyle = BorderStyle.FixedSingle;
             }
             else if (control is ComboBox)
