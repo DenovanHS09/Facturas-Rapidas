@@ -234,29 +234,58 @@ namespace FacturasRapidas.Windows
         private readonly Panel _viewport;
         private readonly MaterialScrollBar _scrollBar;
         private bool _layoutPending;
+        private bool _updatingLayout;
         public Panel ContentPanel { get; private set; }
 
         public MaterialScrollPanel()
         {
             AutoScroll = false;
             _viewport = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), Padding = new Padding(0), BackColor = Color.Transparent };
-            ContentPanel = new Panel { Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, Location = new Point(0, 0), AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0), Padding = new Padding(0), BackColor = Color.Transparent };
+            ContentPanel = new Panel
+            {
+                AutoSize = false,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Location = new Point(0, 0),
+                Margin = new Padding(0),
+                Padding = new Padding(0),
+                BackColor = Color.Transparent
+            };
+            _scrollBar = new MaterialScrollBar
+            {
+                Width = 12,
+                Visible = false,
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right
+            };
             _viewport.Controls.Add(ContentPanel);
-            _scrollBar = new MaterialScrollBar { Dock = DockStyle.Right, Width = 12, Visible = false };
+            _viewport.Controls.Add(_scrollBar);
+            _scrollBar.BringToFront();
             _scrollBar.ValueChanged += delegate { ContentPanel.Top = -_scrollBar.Value; };
-            ContentPanel.ControlAdded += delegate(object sender, ControlEventArgs e) { AttachWheel(e.Control); ScheduleLayout(); };
-            ContentPanel.SizeChanged += delegate { ScheduleLayout(); };
+            ContentPanel.ControlAdded += delegate(object sender, ControlEventArgs e)
+            {
+                AttachWheel(e.Control);
+                ScheduleLayout();
+            };
+            ContentPanel.ControlRemoved += delegate { ScheduleLayout(); };
             _viewport.Resize += delegate { ScheduleLayout(); };
             Controls.Add(_viewport);
-            Controls.Add(_scrollBar);
+            HandleCreated += delegate { ScheduleLayout(); };
+            VisibleChanged += delegate { if (Visible) ScheduleLayout(); };
             MouseWheel += HandleMouseWheel;
         }
+
+        public void RefreshContentLayout() { ScheduleLayout(); }
 
         private void AttachWheel(Control control)
         {
             if (control == null) return;
             control.MouseWheel += HandleMouseWheel;
-            control.ControlAdded += delegate(object sender, ControlEventArgs e) { AttachWheel(e.Control); };
+            control.SizeChanged += delegate { ScheduleLayout(); };
+            control.ControlAdded += delegate(object sender, ControlEventArgs e)
+            {
+                AttachWheel(e.Control);
+                ScheduleLayout();
+            };
             foreach (Control child in control.Controls) AttachWheel(child);
         }
 
@@ -264,29 +293,70 @@ namespace FacturasRapidas.Windows
         {
             if (_scrollBar.Visible && e.Delta != 0)
             {
-                _scrollBar.SetPosition(_scrollBar.Value + (e.Delta > 0 ? -48 : 48));
+                int notches = Math.Max(1, Math.Abs(e.Delta) / 120);
+                int next = _scrollBar.Value + (e.Delta > 0 ? -48 : 48) * notches;
+                _scrollBar.SetPosition(next);
                 ContentPanel.Top = -_scrollBar.Value;
             }
         }
 
         private void ScheduleLayout()
         {
-            if (_layoutPending || IsDisposed) return;
+            if (_layoutPending || _updatingLayout || IsDisposed || !IsHandleCreated) return;
             _layoutPending = true;
-            if (IsHandleCreated) BeginInvoke((Action)delegate
+            try
+            {
+                BeginInvoke((Action)delegate
+                {
+                    _layoutPending = false;
+                    if (IsDisposed || !IsHandleCreated) return;
+                    UpdateContentLayout();
+                });
+            }
+            catch (InvalidOperationException)
             {
                 _layoutPending = false;
-                if (IsDisposed) return;
-                ContentPanel.Width = _viewport.ClientSize.Width;
-                int contentHeight = Math.Max(ContentPanel.Height, ContentPanel.GetPreferredSize(new Size(_viewport.ClientSize.Width, 0)).Height);
-                if (contentHeight > ContentPanel.Height) ContentPanel.Height = contentHeight;
-                int maximum = Math.Max(0, contentHeight - _viewport.ClientSize.Height);
-                _scrollBar.SetRange(maximum, Math.Max(1, _viewport.ClientSize.Height));
+            }
+        }
+
+        private void UpdateContentLayout()
+        {
+            if (_updatingLayout || IsDisposed || _viewport.IsDisposed || ContentPanel.IsDisposed) return;
+            _updatingLayout = true;
+            try
+            {
+                int viewportWidth = Math.Max(0, _viewport.ClientSize.Width);
+                int viewportHeight = Math.Max(0, _viewport.ClientSize.Height);
+                int contentWidth = Math.Max(0, viewportWidth - _scrollBar.Width);
+
+                // Reserve the scrollbar lane even while hidden. This prevents a width/height
+                // feedback loop when wrapped content crosses the vertical-scroll threshold.
+                _scrollBar.Bounds = new Rectangle(contentWidth, 0, _scrollBar.Width, viewportHeight);
+                if (ContentPanel.Width != contentWidth) ContentPanel.Width = contentWidth;
+                ContentPanel.PerformLayout();
+                foreach (Control child in ContentPanel.Controls) child.PerformLayout();
+
+                int contentHeight = 0;
+                foreach (Control child in ContentPanel.Controls)
+                {
+                    if (child.Visible)
+                        contentHeight = Math.Max(contentHeight, child.Bottom + child.Margin.Bottom);
+                }
+
+                int preferredHeight = ContentPanel.GetPreferredSize(new Size(viewportWidth, 0)).Height;
+                contentHeight = Math.Max(contentHeight, preferredHeight);
+                contentHeight = Math.Max(viewportHeight, contentHeight);
+                if (ContentPanel.Height != contentHeight) ContentPanel.Height = contentHeight;
+
+                int maximum = Math.Max(0, ContentPanel.Height - viewportHeight);
+                _scrollBar.SetRange(maximum, Math.Max(1, viewportHeight));
                 _scrollBar.SetPosition(Math.Min(_scrollBar.Value, maximum));
                 ContentPanel.Top = -_scrollBar.Value;
-            });
-            else _layoutPending = false;
+            }
+            finally
+            {
+                _updatingLayout = false;
+            }
         }
     }
-
 }

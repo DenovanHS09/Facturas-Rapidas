@@ -11,8 +11,8 @@ namespace FacturasRapidas.Windows
         public static int NavigationWidth(int clientWidth)
         {
             if (clientWidth < 760) return 76;
-            if (clientWidth < 1000) return 144;
-            return 184;
+            if (clientWidth < 1000) return 136;
+            return 172;
         }
 
         public static int ContentPadding(int clientWidth)
