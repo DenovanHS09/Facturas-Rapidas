@@ -19,6 +19,7 @@ namespace FacturasRapidas.Windows
         private static string _mode = "adaptivo";
         private static bool _dark;
         private static string _accentName = "cian";
+        public static Color ScrollbarColor { get { return AccentColor(_accentName); } }
 
         private static Color AccentColor(string name)
         {

@@ -13,16 +13,37 @@ android {
         applicationId = "com.empa.facturasrapidas"
         minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    val releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    val releaseStorePassword = System.getenv("ANDROID_STORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    val hasStableReleaseKey = !releaseStorePath.isNullOrBlank() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
+    signingConfigs {
+        create("release") {
+            if (hasStableReleaseKey) {
+                storeFile = file(releaseStorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
-            // Usa la firma debug predeterminada que Android Gradle Plugin genera localmente.
-            // En runners efímeros la clave puede cambiar entre ejecuciones.
-            signingConfig = signingConfigs.getByName("debug")
+            // Las versiones distribuibles usan siempre la clave privada estable guardada en Actions.
+            // Sin ella, la compilación local conserva la firma debug y no debe publicarse como actualización.
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("release")
+                else signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

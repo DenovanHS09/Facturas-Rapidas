@@ -1,7 +1,7 @@
 name: Validación Windows x86
 on:
   push:
-    branches: [main, "feature/**", "fix/**"]
+    branches: [main, "feature/**", "fix/**", "improve/**"]
     paths: ["windows/**", ".github/workflows/windows-ci.yml"]
   pull_request:
     branches: [main]
@@ -44,6 +44,22 @@ jobs:
           $source = "windows/FacturasRapidas.Windows/bin/Release"
           New-Item -ItemType Directory -Force -Path "artifacts/FacturasRapidas-Windows-x86" | Out-Null
           Copy-Item "$source/*" "artifacts/FacturasRapidas-Windows-x86/" -Recurse -Force
+      - name: Compilar instalador de actualización
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { throw "No se encontró el compilador Inno Setup." }
+          New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
+          & $compiler /DAppVersion=0.3.0 windows/installer/FacturasRapidas.iss
+          if ($LASTEXITCODE -ne 0) { throw "Falló la generación del instalador Windows." }
+      - name: Publicar instalador de actualización
+        uses: actions/upload-artifact@v4
+        with:
+          name: FacturasRapidas-Windows-Setup
+          path: artifacts/FacturasRapidas-Setup-0.3.0.exe
+          if-no-files-found: error
+          retention-days: 14
       - name: Publicar paquete de prueba
         uses: actions/upload-artifact@v4
         with:

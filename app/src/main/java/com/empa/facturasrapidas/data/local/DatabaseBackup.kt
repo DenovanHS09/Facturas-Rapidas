@@ -104,6 +104,7 @@ object DatabaseBackup {
     )
 
     fun export(context: Context, database: AppDatabase, destination: Uri) {
+        persistPdfLayoutPreferences(context)
         checkpoint(database, "No se pudo consolidar la base de datos para crear el respaldo.")
         val source = context.getDatabasePath(DATABASE_NAME)
         require(source.exists() && source.length() > 0L) { "La base de datos todavía no contiene información." }
@@ -190,6 +191,7 @@ object DatabaseBackup {
                 }
                 validateDatabase(target)
                 rollback.delete()
+                restorePdfLayoutPreferences(context)
             } catch (restoreError: Exception) {
                 if (rollback.exists()) {
                     target.delete()
@@ -211,6 +213,60 @@ object DatabaseBackup {
         } finally {
             temporary.delete()
             if (!preserveRollback && target.exists()) rollback.delete()
+        }
+    }
+
+    private val pdfLayoutKeys = listOf(
+        "signature_x", "signature_y", "signature_width", "signature_height",
+        "stamp_x", "stamp_y", "stamp_width", "stamp_height"
+    )
+
+    private fun persistPdfLayoutPreferences(context: Context) {
+        val preferences = context.getSharedPreferences("pdf_layout_preferences", Context.MODE_PRIVATE)
+        val databaseFile = context.getDatabasePath(DATABASE_NAME)
+        val settingsDb = SQLiteDatabase.openDatabase(databaseFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
+        try {
+            settingsDb.execSQL("CREATE TABLE IF NOT EXISTS desktop_settings (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL)")
+            pdfLayoutKeys.forEach { key ->
+                val fallback = when {
+                    key == "signature_x" -> 45
+                    key == "signature_y" -> 735
+                    key == "signature_width" -> 110
+                    key == "signature_height" -> 45
+                    key == "stamp_x" -> 170
+                    key == "stamp_y" -> 720
+                    key == "stamp_width" -> 75
+                    else -> 75
+                }
+                settingsDb.execSQL(
+                    "INSERT OR REPLACE INTO desktop_settings(key,value) VALUES(?,?)",
+                    arrayOf(key, preferences.getInt(key, fallback).toString())
+                )
+            }
+        } finally {
+            settingsDb.close()
+        }
+    }
+
+    private fun restorePdfLayoutPreferences(context: Context) {
+        val databaseFile = context.getDatabasePath(DATABASE_NAME)
+        if (!databaseFile.exists()) return
+        val settingsDb = SQLiteDatabase.openDatabase(databaseFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+        try {
+            val hasSettings = settingsDb.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='desktop_settings' LIMIT 1", null
+            ).use { it.moveToFirst() }
+            if (!hasSettings) return
+            val editor = context.getSharedPreferences("pdf_layout_preferences", Context.MODE_PRIVATE).edit()
+            settingsDb.rawQuery("SELECT key,value FROM desktop_settings", null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val key = cursor.getString(0)
+                    if (key in pdfLayoutKeys) cursor.getString(1).toIntOrNull()?.let { editor.putInt(key, it) }
+                }
+            }
+            editor.apply()
+        } finally {
+            settingsDb.close()
         }
     }
 

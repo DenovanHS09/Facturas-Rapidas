@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -125,7 +126,7 @@ internal fun C3ListScreen(
 
     Box(modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp).padding(bottom = 76.dp),
+            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -218,7 +219,7 @@ internal fun C3ListScreen(
                 }
             }
 
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyColumn(contentPadding = PaddingValues(bottom = 88.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (!hasFilters && recentBatches.isNotEmpty()) {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
