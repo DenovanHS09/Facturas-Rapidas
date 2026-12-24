@@ -22,15 +22,15 @@ namespace FacturasRapidas.Windows
 
         public PdfLayoutEditorForm(Database db)
         {
-            _db=db;Text="Ubicación y tamaño de firma y cuño";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;Width=640;Height=760;MinimumSize=new Size(520,560);AutoScaleMode=AutoScaleMode.Dpi;AutoScroll=false;Font=new Font("Segoe UI",9F);BackColor=Color.FromArgb(242,246,249);
-            var instructions=new Label{Dock=DockStyle.Top,Height=58,Text="MOVER: arrastra el interior del recuadro.\r\nREDIMENSIONAR: arrastra el tirador azul grande de la esquina inferior derecha.",Padding=new Padding(14,9,12,0),ForeColor=Color.FromArgb(45,58,72),Font=new Font("Segoe UI",9.5F,FontStyle.Bold)};
+            _db=db;Text="Ubicación y tamaño de firma y cuño";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;Width=640;Height=760;MinimumSize=new Size(520,560);AutoScaleMode=AutoScaleMode.Dpi;AutoScroll=false;Font=new Font(FontManager.SansFamily,9F);BackColor=Color.FromArgb(242,246,249);
+            var instructions=new Label{Dock=DockStyle.Top,Height=58,Text="MOVER: arrastra el interior del recuadro.\r\nREDIMENSIONAR: arrastra el tirador azul grande de la esquina inferior derecha.",Padding=new Padding(14,9,12,0),ForeColor=Color.FromArgb(45,58,72),Font=new Font(FontManager.SansFamily,9.5F,FontStyle.Bold)};
             var pageScroll=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=Color.FromArgb(242,246,249)};
             _page.Size=new Size(420,594);_page.BackColor=Color.White;_page.BorderStyle=BorderStyle.FixedSingle;_page.Location=new Point(Math.Max(12,(pageScroll.ClientSize.Width-420)/2),0);_page.Anchor=AnchorStyles.Top;
             _page.Paint+=DrawSamplePage;
             _signature=CreateBox("FIRMA",Color.FromArgb(100,103,80,190),"signature",GetInt("signature_x",45),GetInt("signature_y",735),GetInt("signature_width",110),GetInt("signature_height",45));
             _stamp=CreateBox("CUÑO",Color.FromArgb(105,190,145,45),"stamp",GetInt("stamp_x",170),GetInt("stamp_y",720),GetInt("stamp_width",75),GetInt("stamp_height",75));
             _page.Controls.Add(_signature);_page.Controls.Add(_stamp);
-            _coordinates.Dock=DockStyle.Bottom;_coordinates.Height=42;_coordinates.TextAlign=ContentAlignment.MiddleCenter;_coordinates.ForeColor=Color.FromArgb(25,42,58);_coordinates.BackColor=Color.FromArgb(225,235,242);_coordinates.Font=new Font("Segoe UI",9F,FontStyle.Bold);
+            _coordinates.Dock=DockStyle.Bottom;_coordinates.Height=42;_coordinates.TextAlign=ContentAlignment.MiddleCenter;_coordinates.ForeColor=Color.FromArgb(25,42,58);_coordinates.BackColor=Color.FromArgb(225,235,242);_coordinates.Font=new Font(FontManager.SansFamily,9F,FontStyle.Bold);
             var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=48,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8)};
             var save=new MaterialButton{Text="Guardar",Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,Width=112,DialogResult=DialogResult.OK};var cancel=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,Width=100,DialogResult=DialogResult.Cancel};buttons.Controls.Add(save);buttons.Controls.Add(cancel);
             pageScroll.ContentPanel.Controls.Add(_page);
@@ -60,7 +60,7 @@ namespace FacturasRapidas.Windows
         {
             using(var pen=new Pen(Color.FromArgb(225,230,235)))
             using(var brush=new SolidBrush(Color.FromArgb(65,80,95)))
-            using(var font=new Font("Segoe UI",9F,FontStyle.Bold))
+            using(var font=new Font(FontManager.SansFamily,9F,FontStyle.Bold))
             {
                 e.Graphics.DrawString("FACTURAS RÁPIDAS · EMPRESA DE EJEMPLO",font,brush,22,22);
                 e.Graphics.DrawString("FACTURA  FA-000001",font,brush,22,68);
@@ -105,7 +105,7 @@ namespace FacturasRapidas.Windows
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            using(var font=new Font("Segoe UI",9F,FontStyle.Bold))
+            using(var font=new Font(FontManager.SansFamily,9F,FontStyle.Bold))
             using(var brush=new SolidBrush(Color.FromArgb(24,38,52)))
             using(var outline=new Pen(Color.FromArgb(28,92,125),3F))
             using(var handleBrush=new SolidBrush(Color.FromArgb(0,145,190)))
