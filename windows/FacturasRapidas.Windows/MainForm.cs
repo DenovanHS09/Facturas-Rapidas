@@ -108,7 +108,7 @@ namespace FacturasRapidas.Windows
             cards.Resize+=delegate{resizeCards();};
             resizeCards();
             var recent=Grid();recent.DataSource=_db.Query("SELECT number AS Número,issueDate AS Fecha,total AS Total FROM invoices ORDER BY rowid DESC LIMIT 12");
-            var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48,WrapContents=false,AutoScroll=true,BackColor=Color.Transparent,Padding=new Padding(0,3,0,3)};
+            var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=72,WrapContents=true,AutoScroll=false,BackColor=Color.Transparent,Padding=new Padding(0,3,0,3)};
             actions.Controls.Add(Button("Importar C3 XLSX",true,ImportC3Xlsx));
             _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text="Facturas recientes",Font=TypeScale.TitleMedium,ForeColor=_ink});_content.Controls.Add(actions);_content.Controls.Add(cards);
         }
@@ -232,7 +232,7 @@ namespace FacturasRapidas.Windows
             var b=new MaterialButton{Text=text,Glyph=ActionGlyph(text),Width=buttonWidth,Height=34,ButtonHeight=34,CornerRadius=8,Variant=primary?MaterialButtonVariant.Filled:MaterialButtonVariant.Tonal,Cursor=Cursors.Hand,Margin=new Padding(0,3,8,3)};
             b.Click+=delegate{action();};return b;
         }
-        private void Toolbar(DataGridView grid,params Button[] buttons){var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=52,WrapContents=false,AutoScroll=true,BackColor=Color.Transparent,Padding=new Padding(0,2,0,2)};foreach(var b in buttons)bar.Controls.Add(b);_content.Controls.Add(grid);_content.Controls.Add(bar);}
+        private void Toolbar(DataGridView grid,params Button[] buttons){var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=76,WrapContents=true,AutoScroll=false,BackColor=Color.Transparent,Padding=new Padding(0,2,0,2)};foreach(var b in buttons)bar.Controls.Add(b);_content.Controls.Add(grid);_content.Controls.Add(bar);}
         private string Selected(DataGridView g){return g.CurrentRow==null||!g.Columns.Contains("id")?null:Convert.ToString(g.CurrentRow.Cells["id"].Value);}
         private void ShowClients()
         {
@@ -723,7 +723,7 @@ namespace FacturasRapidas.Windows
             var invoicePage=new TabPage("Facturas");var offerPage=new TabPage("Ofertas");
             StyleGrid(_invoices);StyleGrid(_offers);
             invoicePage.Controls.Add(_invoices);offerPage.Controls.Add(_offers);tabs.TabPages.Add(invoicePage);tabs.TabPages.Add(offerPage);
-            var footer=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=54,Padding=new Padding(12,7,12,5),FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoScroll=true,BackColor=Color.White};
+            var footer=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=84,Padding=new Padding(12,7,12,5),FlowDirection=FlowDirection.LeftToRight,WrapContents=true,AutoScroll=false,BackColor=Color.White};
             footer.Controls.Add(ActionButton("Añadir factura",true,delegate{AddDocument(false);}));
             footer.Controls.Add(ActionButton("Añadir oferta",false,delegate{AddDocument(true);}));
             footer.Controls.Add(ActionButton("Editar documento",false,delegate{EditSelected();}));
