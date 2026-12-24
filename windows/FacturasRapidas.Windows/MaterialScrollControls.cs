@@ -123,6 +123,66 @@ namespace FacturasRapidas.Windows
         }
     }
 
+    internal sealed class MaterialScrollPanel : Panel
+    {
+        private readonly Panel _viewport;
+        private readonly MaterialScrollBar _scrollBar;
+        private bool _layoutPending;
+        public Panel ContentPanel { get; private set; }
+
+        public MaterialScrollPanel()
+        {
+            AutoScroll = false;
+            _viewport = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), Padding = new Padding(0), BackColor = Color.Transparent };
+            ContentPanel = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0), Padding = new Padding(0), BackColor = Color.Transparent };
+            _viewport.Controls.Add(ContentPanel);
+            _scrollBar = new MaterialScrollBar { Dock = DockStyle.Right, Width = 12, Visible = false };
+            _scrollBar.ValueChanged += delegate { ContentPanel.Top = -_scrollBar.Value; };
+            ContentPanel.ControlAdded += delegate(object sender, ControlEventArgs e) { AttachWheel(e.Control); ScheduleLayout(); };
+            ContentPanel.SizeChanged += delegate { ScheduleLayout(); };
+            _viewport.Resize += delegate { ScheduleLayout(); };
+            Controls.Add(_viewport);
+            Controls.Add(_scrollBar);
+            MouseWheel += HandleMouseWheel;
+        }
+
+        private void AttachWheel(Control control)
+        {
+            if (control == null) return;
+            control.MouseWheel += HandleMouseWheel;
+            control.ControlAdded += delegate(object sender, ControlEventArgs e) { AttachWheel(e.Control); };
+            foreach (Control child in control.Controls) AttachWheel(child);
+        }
+
+        private void HandleMouseWheel(object sender, MouseEventArgs e)
+        {
+            if (_scrollBar.Visible && e.Delta != 0)
+            {
+                _scrollBar.SetPosition(_scrollBar.Value + (e.Delta > 0 ? -48 : 48));
+                ContentPanel.Top = -_scrollBar.Value;
+            }
+        }
+
+        private void ScheduleLayout()
+        {
+            if (_layoutPending || IsDisposed) return;
+            _layoutPending = true;
+            if (IsHandleCreated) BeginInvoke((Action)delegate
+            {
+                _layoutPending = false;
+                if (IsDisposed) return;
+                ContentPanel.Width = _viewport.ClientSize.Width;
+                int contentHeight = Math.Max(ContentPanel.Height, ContentPanel.GetPreferredSize(new Size(_viewport.ClientSize.Width, 0)).Height);
+                if (contentHeight > ContentPanel.Height) ContentPanel.Height = contentHeight;
+                int maximum = Math.Max(0, contentHeight - _viewport.ClientSize.Height);
+                _scrollBar.SetRange(maximum, Math.Max(1, _viewport.ClientSize.Height));
+                _scrollBar.SetPosition(Math.Min(_scrollBar.Value, maximum));
+                ContentPanel.Top = -_scrollBar.Value;
+            });
+            else _layoutPending = false;
+        }
+    }
+
     internal sealed class MaterialDataGridView : DataGridView
     {
         private readonly MaterialScrollBar _verticalScrollBar;
