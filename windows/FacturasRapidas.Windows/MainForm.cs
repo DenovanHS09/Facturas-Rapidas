@@ -585,9 +585,10 @@ namespace FacturasRapidas.Windows
             {
                 dialog.Text=title;dialog.StartPosition=FormStartPosition.CenterParent;dialog.FormBorderStyle=FormBorderStyle.SizableToolWindow;
                 dialog.MinimizeBox=false;dialog.MaximizeBox=true;dialog.Size=new Size(700,560);dialog.MinimumSize=new Size(420,320);
-                var content=new TextBox{Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Both,WordWrap=true,Text=text,BorderStyle=BorderStyle.None,Font=new Font("Consolas",9F)};
+                var scroll=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=SystemColors.Window};
+                var content=new Label{Dock=DockStyle.Top,AutoSize=true,MaximumSize=new Size(620,0),Text=text,Padding=new Padding(16),Font=new Font("Segoe UI",9.5F),ForeColor=Color.FromArgb(35,43,54)};
                 var close=new Button{Text="Cerrar",Dock=DockStyle.Bottom,Height=38,DialogResult=DialogResult.OK};
-                dialog.Controls.Add(content);dialog.Controls.Add(close);dialog.AcceptButton=close;dialog.ShowDialog();
+                scroll.ContentPanel.Controls.Add(content);dialog.Controls.Add(scroll);dialog.Controls.Add(close);dialog.AcceptButton=close;dialog.ShowDialog();
             }
         }
         private void ShowBackups()
