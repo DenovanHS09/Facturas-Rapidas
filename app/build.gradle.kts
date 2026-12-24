@@ -43,6 +43,10 @@ val decodeIbmPlexFonts = tasks.register("decodeIbmPlexFonts") {
 }
 
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     sourceSets.getByName("main").res.srcDir(generatedIbmPlexRes)
     sourceSets.getByName("main").assets.srcDir(generatedIbmPlexAssets)
 
