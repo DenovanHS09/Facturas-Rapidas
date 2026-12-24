@@ -79,14 +79,14 @@ namespace FacturasRapidas.Windows
                 if(Math.Abs(_title.Font.Size-titleSize)>0.01F)_title.Font=new Font("Segoe UI",titleSize,FontStyle.Bold);
                 foreach(Control control in menu.Controls)
                 {
-                    var button=control as Button;
+                    var button=control as MaterialButton;
                     if(button==null)continue;
                     string item=Convert.ToString(button.Tag);
                     button.Width=Math.Max(54,navScroll.ClientSize.Width-12);
                     button.Text=collapsed?String.Empty:item;
                     button.TextAlign=collapsed?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
                     button.Padding=collapsed?new Padding(0):new Padding(10,0,0,0);
-                    var materialButton=button as MaterialButton;if(materialButton!=null){materialButton.ButtonHeight=36;materialButton.Height=40;materialButton.CornerRadius=18;}
+                    button.ButtonHeight=36;button.Height=40;button.CornerRadius=18;
                     navigationToolTip.SetToolTip(button,item);
                 }
             };
