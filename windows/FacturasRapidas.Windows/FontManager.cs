@@ -12,6 +12,7 @@ namespace FacturasRapidas.Windows
     {
         private const string SansName = "IBM Plex Sans";
         private const string MonoName = "IBM Plex Mono";
+        // Keep the GDI resource handles alive until process exit so every open form and PDF can use them.
         private static readonly List<IntPtr> FontHandles = new List<IntPtr>();
         private static readonly Dictionary<string, Font> CachedFonts = new Dictionary<string, Font>(StringComparer.OrdinalIgnoreCase);
         private static bool _initialized;
