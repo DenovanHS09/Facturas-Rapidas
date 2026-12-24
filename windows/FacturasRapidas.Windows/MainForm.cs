@@ -607,10 +607,14 @@ namespace FacturasRapidas.Windows
                     ScrollBars=RichTextBoxScrollBars.Vertical,
                     Text=text,
                     Padding=new Padding(12),
-                    Font=new Font("Segoe UI",9.5F),
-                    BackColor=SystemColors.Window,
-                    ForeColor=Color.FromArgb(35,43,54)
+                    Font=new Font("Segoe UI",10.5F),
+                    BackColor=Color.FromArgb(246,248,251),
+                    ForeColor=Color.FromArgb(24,32,44)
                 };
+                content.SelectAll();
+                content.SelectionColor=Color.FromArgb(24,32,44);
+                content.SelectionBackColor=Color.FromArgb(246,248,251);
+                content.SelectionLength=0;
                 var close=new Button{Text="Cerrar",Dock=DockStyle.Bottom,Height=38,DialogResult=DialogResult.OK};
                 dialog.Controls.Add(content);dialog.Controls.Add(close);dialog.AcceptButton=close;dialog.ShowDialog();
             }
