@@ -7,6 +7,12 @@ plugins {
     id("org.jetbrains.kotlin.kapt")
 }
 
+val releaseVersionName = providers.gradleProperty("releaseVersion").orElse("0.3.0").get()
+val releaseVersionParts = releaseVersionName.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+require(releaseVersionParts.size == 3) { "releaseVersion debe usar MAJOR.MINOR.PATCH" }
+val releaseVersionCode = releaseVersionParts[0] * 1_000_000 + releaseVersionParts[1] * 1_000 + releaseVersionParts[2]
+
+
 
 val generatedIbmPlexRes = layout.buildDirectory.dir("generated/res/ibmPlex")
 val generatedIbmPlexAssets = layout.buildDirectory.dir("generated/assets/ibmPlex")
@@ -37,6 +43,10 @@ val decodeIbmPlexFonts = tasks.register("decodeIbmPlexFonts") {
 }
 
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     sourceSets.getByName("main").res.srcDir(generatedIbmPlexRes)
     sourceSets.getByName("main").assets.srcDir(generatedIbmPlexAssets)
 
@@ -47,8 +57,8 @@ android {
         applicationId = "com.empa.facturasrapidas"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = releaseVersionCode
+        versionName = releaseVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
