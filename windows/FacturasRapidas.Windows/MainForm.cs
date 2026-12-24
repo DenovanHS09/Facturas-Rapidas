@@ -47,7 +47,8 @@ namespace FacturasRapidas.Windows
             Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
             var nav=new Panel{Dock=DockStyle.Left,Width=184,MinimumSize=new Size(76,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(8,12,8,8)};
             var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=TypeScale.TitleLarge,ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
-            var menu=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,BackColor=nav.BackColor,Padding=new Padding(0,12,0,0)};
+            var navScroll=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=nav.BackColor};
+            var menu=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=false,BackColor=nav.BackColor,Padding=new Padding(0,12,0,0)};
             var navigationToolTip=new ToolTip();
             foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos","Info"})
             {
@@ -55,7 +56,7 @@ namespace FacturasRapidas.Windows
                 navigationToolTip.SetToolTip(b,item);
                 b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};_navigationButtons.Add(b);menu.Controls.Add(b);
             }
-            nav.Controls.Add(menu);nav.Controls.Add(brand);
+            navScroll.ContentPanel.Controls.Add(menu);nav.Controls.Add(navScroll);nav.Controls.Add(brand);
             var main=new Panel{Dock=DockStyle.Fill,Padding=new Padding(14,14,14,14),BackColor=BackColor};
             var header=new Panel{Dock=DockStyle.Top,Height=76};
             _title.AutoSize=true;_title.Font=TypeScale.HeadlineMedium;_title.ForeColor=_ink;_title.Location=new Point(0,0);
