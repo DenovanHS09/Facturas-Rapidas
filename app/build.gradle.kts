@@ -37,7 +37,6 @@ val decodeIbmPlexFonts = tasks.register("decodeIbmPlexFonts") {
 android {
     sourceSets.getByName("main").res.srcDir(generatedIbmPlexRes)
     sourceSets.getByName("main").assets.srcDir(generatedIbmPlexAssets)
-    sourceSets.getByName("main").res.srcDir(generatedIbmPlexRes)
 
     namespace = "com.empa.facturasrapidas"
     compileSdk = 35
