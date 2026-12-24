@@ -92,8 +92,8 @@ jobs:
           $version = "${{ needs.prepare.outputs.version }}"
           $assemblyInfo = "windows/FacturasRapidas.Windows/Properties/AssemblyInfo.cs"
           $content = Get-Content -Raw $assemblyInfo
-          $content = $content -replace 'AssemblyVersion\\("[^"]+"\\)', "AssemblyVersion(`"$version.0`")"
-          $content = $content -replace 'AssemblyFileVersion\\("[^"]+"\\)', "AssemblyFileVersion(`"$version.0`")"
+          $content = $content -replace 'AssemblyVersion\("[^"]+"\)', "AssemblyVersion(`"$version.0`")"
+          $content = $content -replace 'AssemblyFileVersion\("[^"]+"\)', "AssemblyFileVersion(`"$version.0`")"
           Set-Content -Path $assemblyInfo -Value $content -Encoding UTF8
       - uses: microsoft/setup-msbuild@v2
       - name: Restaurar paquetes
