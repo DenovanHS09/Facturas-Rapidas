@@ -13,7 +13,7 @@ namespace FacturasRapidas.Windows
         private bool _hovered;
         private bool _dragging;
         private int _dragOffset;
-
+        public Orientation Orientation { get; set; } = Orientation.Vertical;
         public event EventHandler ValueChanged;
         public int Value { get { return _value; } }
 
@@ -42,14 +42,18 @@ namespace FacturasRapidas.Windows
 
         private Rectangle ThumbBounds()
         {
-            if (_maximum <= 0 || Height <= 0) return Rectangle.Empty;
+            int axisLength = Orientation == Orientation.Vertical ? Height : Width;
+            int crossLength = Orientation == Orientation.Vertical ? Width : Height;
+            if (_maximum <= 0 || axisLength <= 0) return Rectangle.Empty;
             int total = _maximum + _page;
-            int thumbHeight = Math.Max(28, (int)Math.Round(Height * (_page / (double)total)));
-            thumbHeight = Math.Min(Height, thumbHeight);
-            int travel = Math.Max(0, Height - thumbHeight);
-            int top = _maximum == 0 ? 0 : (int)Math.Round(travel * (_value / (double)_maximum));
-            int width = _hovered || _dragging ? 8 : 5;
-            return new Rectangle((Width - width) / 2, top, width, thumbHeight);
+            int thumbLength = Math.Max(28, (int)Math.Round(axisLength * (_page / (double)total)));
+            thumbLength = Math.Min(axisLength, thumbLength);
+            int travel = Math.Max(0, axisLength - thumbLength);
+            int position = _maximum == 0 ? 0 : (int)Math.Round(travel * (_value / (double)_maximum));
+            int thickness = _hovered || _dragging ? 8 : 5;
+            if (Orientation == Orientation.Vertical)
+                return new Rectangle((crossLength - thickness) / 2, position, thickness, thumbLength);
+            return new Rectangle(position, (crossLength - thickness) / 2, thumbLength, thickness);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -59,13 +63,24 @@ namespace FacturasRapidas.Windows
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             var thumb = ThumbBounds();
             var color = MaterialYouTheme.ScrollbarColor;
+            int radius = Math.Min(thumb.Width, thumb.Height);
             using (var brush = new SolidBrush(Color.FromArgb(_dragging ? 230 : _hovered ? 190 : 145, color)))
             using (var path = new GraphicsPath())
             {
-                path.AddArc(thumb.Left, thumb.Top, thumb.Width, thumb.Width, 180, 90);
-                path.AddArc(thumb.Right - thumb.Width, thumb.Top, thumb.Width, thumb.Width, 270, 90);
-                path.AddArc(thumb.Right - thumb.Width, thumb.Bottom - thumb.Width, thumb.Width, thumb.Width, 0, 90);
-                path.AddArc(thumb.Left, thumb.Bottom - thumb.Width, thumb.Width, thumb.Width, 90, 90);
+                if (Orientation == Orientation.Vertical)
+                {
+                    path.AddArc(thumb.Left, thumb.Top, radius, radius, 180, 90);
+                    path.AddArc(thumb.Right - radius, thumb.Top, radius, radius, 270, 90);
+                    path.AddArc(thumb.Right - radius, thumb.Bottom - radius, radius, radius, 0, 90);
+                    path.AddArc(thumb.Left, thumb.Bottom - radius, radius, radius, 90, 90);
+                }
+                else
+                {
+                    path.AddArc(thumb.Left, thumb.Top, radius, radius, 180, 90);
+                    path.AddArc(thumb.Right - radius, thumb.Top, radius, radius, 270, 90);
+                    path.AddArc(thumb.Right - radius, thumb.Bottom - radius, radius, radius, 0, 90);
+                    path.AddArc(thumb.Left, thumb.Bottom - radius, radius, radius, 90, 90);
+                }
                 path.CloseFigure();
                 e.Graphics.FillPath(brush, path);
             }
@@ -79,15 +94,15 @@ namespace FacturasRapidas.Windows
             base.OnMouseDown(e);
             if (e.Button != MouseButtons.Left || _maximum <= 0) return;
             var thumb = ThumbBounds();
-            if (thumb.Contains(e.Location))
+            int position = Orientation == Orientation.Vertical ? e.Y : e.X;
+            int thumbStart = Orientation == Orientation.Vertical ? thumb.Top : thumb.Left;
+            int thumbEnd = Orientation == Orientation.Vertical ? thumb.Bottom : thumb.Right;
+            if (position >= thumbStart && position <= thumbEnd)
             {
                 _dragging = true;
-                _dragOffset = e.Y - thumb.Top;
+                _dragOffset = position - thumbStart;
             }
-            else
-            {
-                SetValue(_value + (e.Y < thumb.Top ? -_page : _page));
-            }
+            else SetValue(_value + (position < thumbStart ? -_page : _page));
             Capture = true;
             Invalidate();
         }
@@ -97,10 +112,12 @@ namespace FacturasRapidas.Windows
             base.OnMouseMove(e);
             if (!_dragging || _maximum <= 0) return;
             var thumb = ThumbBounds();
-            int thumbHeight = thumb.Height;
-            int travel = Math.Max(1, Height - thumbHeight);
-            int top = Math.Max(0, Math.Min(travel, e.Y - _dragOffset));
-            SetValue((int)Math.Round(_maximum * (top / (double)travel)));
+            int axisLength = Orientation == Orientation.Vertical ? Height : Width;
+            int thumbLength = Orientation == Orientation.Vertical ? thumb.Height : thumb.Width;
+            int travel = Math.Max(1, axisLength - thumbLength);
+            int position = Orientation == Orientation.Vertical ? e.Y : e.X;
+            int start = Math.Max(0, Math.Min(travel, position - _dragOffset));
+            SetValue((int)Math.Round(_maximum * (start / (double)travel)));
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
@@ -120,6 +137,89 @@ namespace FacturasRapidas.Windows
             Invalidate();
             var handler = ValueChanged;
             if (handler != null) handler(this, EventArgs.Empty);
+        }
+    }
+
+    internal sealed class MaterialDataGridView : DataGridView
+    {
+        private readonly MaterialScrollBar _verticalScrollBar;
+        private readonly MaterialScrollBar _horizontalScrollBar;
+        private bool _syncing;
+
+        public MaterialDataGridView()
+        {
+            ScrollBars = ScrollBars.None;
+            Padding = new Padding(0, 0, 12, 12);
+            _verticalScrollBar = new MaterialScrollBar { Dock = DockStyle.Right, Width = 12, Visible = false };
+            _horizontalScrollBar = new MaterialScrollBar { Dock = DockStyle.Bottom, Height = 12, Width = 12, Orientation = Orientation.Horizontal, Visible = false };
+            Controls.Add(_verticalScrollBar);
+            Controls.Add(_horizontalScrollBar);
+            _verticalScrollBar.BringToFront();
+            _horizontalScrollBar.BringToFront();
+            _verticalScrollBar.ValueChanged += delegate { ScrollToRow(_verticalScrollBar.Value); };
+            _horizontalScrollBar.ValueChanged += delegate { ScrollToColumn(_horizontalScrollBar.Value); };
+            DataBindingComplete += delegate { UpdateMaterialScrollBars(); };
+            RowsAdded += delegate { UpdateMaterialScrollBars(); };
+            RowsRemoved += delegate { UpdateMaterialScrollBars(); };
+            ColumnAdded += delegate { UpdateMaterialScrollBars(); };
+            ColumnRemoved += delegate { UpdateMaterialScrollBars(); };
+            Resize += delegate { UpdateMaterialScrollBars(); };
+            Scroll += delegate { UpdateMaterialScrollBars(); };
+            Sorted += delegate { UpdateMaterialScrollBars(); };
+        }
+
+        private void ScrollToRow(int index)
+        {
+            if (_syncing || Rows.Count == 0) return;
+            try
+            {
+                int row = Math.Max(0, Math.Min(Rows.Count - 1, index));
+                while (row < Rows.Count && !Rows[row].Visible) row++;
+                if (row < Rows.Count) FirstDisplayedScrollingRowIndex = row;
+            }
+            catch { }
+        }
+
+        private void ScrollToColumn(int index)
+        {
+            if (_syncing || Columns.Count == 0) return;
+            try
+            {
+                int column = Math.Max(0, Math.Min(Columns.Count - 1, index));
+                while (column < Columns.Count && !Columns[column].Visible) column++;
+                if (column < Columns.Count) FirstDisplayedScrollingColumnIndex = column;
+            }
+            catch { }
+        }
+
+        private void UpdateMaterialScrollBars()
+        {
+            if (_verticalScrollBar == null || _horizontalScrollBar == null || IsDisposed || !IsHandleCreated) return;
+            try
+            {
+                _syncing = true;
+                int visibleRows = Math.Max(1, DisplayedRowCount(false));
+                int totalRows = 0;
+                foreach (DataGridViewRow row in Rows) if (row.Visible) totalRows++;
+                int maxRows = Math.Max(0, totalRows - visibleRows);
+                int currentRow = 0;
+                if (FirstDisplayedScrollingRowIndex >= 0)
+                    for (int i = 0; i < FirstDisplayedScrollingRowIndex && i < Rows.Count; i++) if (Rows[i].Visible) currentRow++;
+                _verticalScrollBar.SetRange(maxRows, visibleRows);
+                _verticalScrollBar.SetPosition(currentRow);
+
+                int visibleColumns = Math.Max(1, DisplayedColumnCount(false));
+                int totalColumns = 0;
+                foreach (DataGridViewColumn column in Columns) if (column.Visible) totalColumns++;
+                int maxColumns = Math.Max(0, totalColumns - visibleColumns);
+                int currentColumn = 0;
+                if (FirstDisplayedScrollingColumnIndex >= 0)
+                    for (int i = 0; i < FirstDisplayedScrollingColumnIndex && i < Columns.Count; i++) if (Columns[i].Visible) currentColumn++;
+                _horizontalScrollBar.SetRange(maxColumns, visibleColumns);
+                _horizontalScrollBar.SetPosition(currentColumn);
+            }
+            catch { }
+            finally { _syncing = false; }
         }
     }
 
