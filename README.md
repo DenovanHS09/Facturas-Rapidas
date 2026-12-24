@@ -1,24 +1,86 @@
-# Facturas Rápidas
+<div align="center">
 
-Aplicación Android ligera para agilizar el trabajo diario de facturación de la EMPA. El proyecto se limita a facturas, ofertas, clientes, productos y datos de la empresa.
+  <img src="https://raw.githubusercontent.com/DenovanHS09/Facturas-Rapidas/main/app/src/main/res/drawable/ic_launcher_art.png" alt="Icono de Facturas Rápidas" width="150">
 
-## Tecnología
+  <h1>Facturas Rápidas</h1>
 
-- Kotlin y Jetpack Compose.
+  <p><strong>Facturación local, sencilla y sin conexión.</strong></p>
+
+  <p>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/android-ci.yml"><img src="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/android-ci.yml/badge.svg?branch=main" alt="Validación Android"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/windows-ci.yml"><img src="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Validación Windows x86"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/codeql.yml"><img src="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/codeql.yml/badge.svg?branch=main" alt="Análisis CodeQL"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/releases"><img src="https://img.shields.io/github/v/release/DenovanHS09/Facturas-Rapidas?display_name=tag&label=última%20versión" alt="Última versión"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/releases"><img src="https://img.shields.io/github/downloads/DenovanHS09/Facturas-Rapidas/total?label=descargas" alt="Descargas totales"></a>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas"><img src="https://img.shields.io/github/stars/DenovanHS09/Facturas-Rapidas?style=flat&label=estrellas" alt="Estrellas del repositorio"></a>
+  </p>
+
+  <p>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/releases">Descargar</a> ·
+    <a href="docs/releases/README.md">Historial de versiones</a> ·
+    <a href="windows/README.md">Edición Windows</a>
+  </p>
+
+</div>
+
+Aplicación de facturación **local y sin conexión**, desarrollada para agilizar la gestión de facturas, ofertas y comprobantes C3. El proyecto ofrece dos ediciones: **Android** y **Windows x86**, con intercambio de respaldos de base de datos SQLite entre ambas.
+
+> Creado por **Daniel Antonio García Gutiérrez**.
+
+## Características principales
+
+- **Facturas y ofertas:** creación, consulta y edición de documentos, con numeración independiente y conversión de ofertas en facturas.
+- **Comprobantes C3:** creación y gestión de grupos C3, además de importación desde libros Excel; las hojas con datos se procesan como documentos independientes por bodega.
+- **Clientes y productos:** catálogo local para reutilizar la información en los documentos.
+- **Documentos PDF:** generación, vista previa, impresión y uso compartido de facturas y ofertas.
+- **Datos de empresa:** configuración de la información institucional y de los elementos gráficos utilizados en los documentos.
+- **Respaldo y restauración:** exportación e importación de la base SQLite para trasladar la información entre Android y Windows.
+- **Uso sin conexión:** los datos de trabajo se mantienen localmente; no se necesita una cuenta ni sincronización en la nube.
+
+Las funciones disponibles pueden variar ligeramente entre las ediciones Android y Windows.
+
+## Plataformas
+
+### Android
+
+- Kotlin, Jetpack Compose y Material 3.
 - Room sobre SQLite.
-- Material 3.
-- Gradle y GitHub Actions.
-- Funcionamiento local sin conexión.
+- JDK 17, Gradle 8.9 y Android SDK API 35 para compilar.
+- La aplicación está orientada a dispositivos Android compatibles con la configuración del proyecto.
 
-## Aplicación de escritorio Windows
+### Windows
 
-El proyecto incluye una edición WinForms offline para Windows 7 SP1 de 32 bits, basada en .NET Framework 4.8 y SQLite. Permite intercambiar respaldos SQLite con Android; no requiere sincronización por red. La interfaz utiliza Material3.WinForms 0.11.0 y Material3.Core 0.10.0 para controles Material You, botones compactos, tarjetas, iconografía Material Symbols y temas claro/oscuro.
+- Aplicación de escritorio WinForms en C# 7.3.
+- .NET Framework 4.8 y arquitectura **x86 (32 bits)**.
+- Interfaz Material You mediante Material3.WinForms y Material3.Core.
+- Windows 7 SP1 x86 es el objetivo de compatibilidad técnica. La compilación automatizada en Windows moderno no sustituye las pruebas en un equipo Windows 7 real.
 
-Consulta [windows/README.md](windows/README.md) para los criterios de diseño, compatibilidad y evaluación de bibliotecas WinForms abiertas. La compilación CI x86 no sustituye las pruebas en el equipo Windows 7 SP1 real.
+Consulta [windows/README.md](windows/README.md) para conocer los criterios de diseño, bibliotecas y detalles de compatibilidad de la edición de escritorio.
 
-## Compilar
+## Obtener versiones
 
-Se requiere JDK 17 y Android SDK con API 35. Con Gradle 8.9:
+Las versiones publicadas reúnen los tres paquetes del proyecto:
+
+| Paquete | Contenido |
+|---|---|
+| Android APK | Instalador para dispositivos Android |
+| Windows Setup | Instalador de Windows x86 |
+| Windows ZIP portable | Aplicación Windows x86 sin asistente de instalación |
+
+Consulta [Releases](../../releases) para descargar la versión publicada más reciente.
+
+### Historial de versiones
+
+Las notas de cada versión se conservan también dentro del repositorio:
+
+- [Historial completo de versiones](docs/releases/README.md)
+- Cada lanzamiento tiene su propio archivo `docs/releases/vX.Y.Z.md`.
+
+## Compilar desde el código fuente
+
+### Android
+
+Se requiere JDK 17, Android SDK con API 35 y Gradle 8.9.
 
 ```bash
 gradle :app:assembleDebug
@@ -26,38 +88,44 @@ gradle :app:assembleRelease
 gradle :app:testDebugUnitTest
 ```
 
-## APK y firma
+### Windows x86
 
-Los workflows de GitHub Actions compilan tanto la APK Debug como la APK Release usando la firma de depuración predeterminada que Android Gradle Plugin genera automáticamente. No se necesita configurar contraseñas, secretos, variables, archivos de keystore ni instalar JDK en el teléfono.
+En un entorno Windows con MSBuild y NuGet:
 
-El workflow **APK Release** se ejecuta manualmente desde Actions o al publicar una etiqueta `v*`. La APK se publica como artefacto descargable durante 30 días; con una etiqueta también se adjunta a GitHub Release.
+```powershell
+nuget restore windows/FacturasRapidas.Windows.sln
+msbuild windows/FacturasRapidas.Windows.sln /m /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
+```
 
-**Importante:** GitHub Actions utiliza runners efímeros. La firma debug predeterminada puede regenerarse en cada ejecución, por lo que una APK Release nueva podría no instalarse como actualización encima de una compilación anterior. Si Android informa que la firma no coincide, desinstala la versión anterior antes de instalar la nueva; esto puede borrar los datos locales de la aplicación. Exporta o respalda los datos antes de hacerlo.
+La validación automatizada de Windows también prepara SQLite x86 y ejecuta pruebas del núcleo y de arranque de la interfaz. Para más información, consulta [windows/README.md](windows/README.md).
 
-## Alcance funcional
+## Automatización con GitHub Actions
 
-1. Perfil de empresa.
-2. Clientes y catálogo de productos.
-3. Ofertas: creación, edición, consulta y conversión.
-4. Facturas: creación, edición, consulta y numeración; recargo independiente por concepto y observaciones generales.
-5. PDF: plantilla institucional, vista previa, impresión y compartir; detalle del recargo por línea.
-6. Importación de libros Excel C3: cada hoja se convierte en una factura independiente por bodega, con fecha, producto, cantidad, precio, recargo y comentario; se evita repetir una referencia C3 ya importada.
-7. Respaldo y restauración de la base SQLite, con comprobación de integridad antes de sustituir los datos.
+El repositorio incluye workflows para validar y compilar las aplicaciones:
 
-La importación se ha contrastado con los libros C3 de ejemplo disponibles (hojas con campos Fecha, C3, Cuenta, Cliente, Producto, Código, Precio Unitario, Bodega, Cantidad y Comentario, así como el formato Campo/Valor). Los manuales de Versat Facturación servirán como referencia funcional; no se copiará código propietario.\n\n**Validación física pendiente:** probar la importación y separación por bodega con libros C3 actuales y completar una restauración en el teléfono. Las imágenes nuevas del perfil de empresa se guardan incrustadas como datos portables en SQLite (logotipo, firma y cuño), por lo que viajan con el respaldo entre Android y Windows. Si una instalación antigua conserva una referencia externa `content://` que ya no puede leerse, vuelve a seleccionar esa imagen antes de crear el respaldo.
+- **Validación Android:** compila APK Debug y Release y ejecuta pruebas unitarias.
+- **Validación Windows x86:** compila la edición de escritorio, ejecuta pruebas y prepara paquetes de prueba.
+- **Generar APK para probar:** permite solicitar manualmente una APK Debug, Release o ambas.
+- **Lanzamiento conjunto:** compila Android y Windows, y publica una GitHub Release con los tres instalables.
 
-## Acerca de y licencias
+### Publicar un lanzamiento conjunto
 
-**Creado por:** Daniel Antonio García Gutiérrez.
+1. Abre la pestaña **Actions** del repositorio.
+2. Selecciona **Lanzamiento conjunto** y pulsa **Run workflow**.
+3. Introduce la versión con formato `MAJOR.MINOR.PATCH`, por ejemplo `0.9.0`.
+4. Opcionalmente, introduce el título y las notas del lanzamiento en Markdown.
+5. Ejecuta el workflow. La publicación se realiza únicamente si las compilaciones requeridas terminan correctamente.
 
-Facturas Rápidas es una aplicación local y sin conexión para gestionar facturas, ofertas, comprobantes C3, clientes y productos, generar documentos PDF e intercambiar copias de seguridad entre Android y Windows.
+Para firmar la APK de lanzamiento, el repositorio debe tener configurados los secretos de Actions `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`. Estos contienen la información de la clave privada de firma y no deben incluirse en el código fuente.
 
-Bibliotecas y componentes de código abierto utilizados:
+Si las notas se dejan vacías, GitHub genera automáticamente las notas del lanzamiento. El workflow archiva el mismo contenido en `docs/releases/vX.Y.Z.md` y actualiza el índice del historial.
 
-- **Apache License 2.0:** Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.
-- **Eclipse Public License 1.0:** JUnit 4.
-- **MIT License:** PDFsharp, Material3.WinForms y Material3.Core.
-- **Apache License 2.0:** Material Symbols incluidos en Material3.WinForms.
-- **Dominio público:** SQLite y System.Data.SQLite.
+## Datos y seguridad
 
-Se mantienen los avisos y condiciones de cada biblioteca de terceros. Las marcas y componentes externos pertenecen a sus respectivos titulares.
+La aplicación trabaja con datos locales. Antes de reinstalar, cambiar de dispositivo o realizar pruebas de restauración, se recomienda exportar un respaldo y comprobar que puede recuperarse correctamente. La APK Release debe instalarse respetando la continuidad de su firma; si Android indica que la firma no coincide con una versión instalada, no desinstales la aplicación sin antes respaldar los datos locales.
+
+## Licencias
+
+Facturas Rápidas incorpora bibliotecas y componentes de terceros distribuidos bajo distintas licencias, entre ellas Apache License 2.0, MIT, Eclipse Public License 1.0 y componentes de dominio público. Se mantienen los avisos y condiciones correspondientes a cada dependencia.
+
+Consulta la sección **Acerca de** de la aplicación y los avisos incluidos en el repositorio para obtener el detalle de las bibliotecas utilizadas. Las marcas y componentes externos pertenecen a sus respectivos titulares.
