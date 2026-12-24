@@ -22,6 +22,7 @@ namespace FacturasRapidas.Windows
             using (var scrollPanel = new MaterialScrollPanel())
             {
                 Assert(scrollPanel.ContentPanel != null, "Panel desplazable Material You se inicializa");
+                Assert(!scrollPanel.ContentPanel.AutoSize, "Panel desplazable usa altura controlada para evitar ciclos de AutoSize");
             }
             using (var grid = new MaterialDataGridView())
             {
