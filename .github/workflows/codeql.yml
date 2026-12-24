@@ -44,7 +44,7 @@ jobs:
           java-version: "17"
       - name: Configurar Gradle 8.9
         if: matrix.language == 'java-kotlin'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
       - name: Compilar Android para CodeQL
