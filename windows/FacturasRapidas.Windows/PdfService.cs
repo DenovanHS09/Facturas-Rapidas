@@ -300,7 +300,7 @@ namespace FacturasRapidas.Windows
         {
             var color=Setting("pdf_font_color","negro");
             if(color=="azul")return new XSolidBrush(XColor.FromArgb(35,65,105));
-            if(color=="gris")return new XSolidBrush(XColor.FromArgb(75,82,90));
+            if(color=="rojo")return new XSolidBrush(XColor.FromArgb(190,35,45));
             return XBrushes.Black;
         }
         private static string FormatDate(string value,string pattern)
