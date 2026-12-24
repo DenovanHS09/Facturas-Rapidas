@@ -339,6 +339,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     BackHandler(enabled = section == "Inicio" && !showEditor && details == null) { confirmExit = true }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             TopAppBar(
                 title = {
