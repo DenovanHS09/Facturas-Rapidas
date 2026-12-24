@@ -39,6 +39,7 @@ namespace FacturasRapidas.Windows
         public DocumentEditor(Database db, bool offer, string documentId, string c3Id, bool roundPrices)
         {
             _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;
+            _number.Name="documentNumber"; _date.Name="issueDate"; _due.Name="dueDate";
             Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=760; MinimumSize=new Size(680,520); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font(FontManager.SansFamily,9);
             Build();
             _date.TextChanged+=delegate{if(_documentId==null&&!String.IsNullOrEmpty(_lastSuggestedNumber)&&_number.Text==_lastSuggestedNumber){_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;}};
