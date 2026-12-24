@@ -18,6 +18,7 @@ namespace FacturasRapidas.Windows
 {
     public sealed class MainForm : Form
     {
+        private static readonly Dictionary<string,string> _licenseTextCache = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         private readonly Database _db = new Database();
         private readonly Panel _content = new Panel();
         private readonly Label _title = new Label();
@@ -45,14 +46,14 @@ namespace FacturasRapidas.Windows
             MaterialYouTheme.SetAccent(_accentMode);
             Text="Facturas Rápidas"; try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { } StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.Sizable; MinimizeBox=true; MaximizeBox=true; MinimumSize=new Size(560,360); Size=new Size(1100,720); AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=false;
             Font=new Font("Segoe UI",9F); BackColor=Color.FromArgb(242,246,249);
-            var nav=new Panel{Dock=DockStyle.Left,Width=184,MinimumSize=new Size(76,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(8,12,8,8)};
+            var nav=new Panel{Dock=DockStyle.Left,Width=172,MinimumSize=new Size(76,0),BackColor=Color.FromArgb(24,34,46),Padding=new Padding(6,10,6,6)};
             var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=TypeScale.TitleLarge,ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
             var navScroll=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=nav.BackColor};
-            var menu=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=false,BackColor=nav.BackColor,Padding=new Padding(0,12,0,0)};
+            var menu=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=false,BackColor=nav.BackColor,Padding=new Padding(0,8,0,0)};
             var navigationToolTip=new ToolTip();
             foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos","Info"})
             {
-                var b=new MaterialButton{Text=item,Glyph=NavigationGlyph(item),Tag=item,AccessibleName=item,Width=160,Height=42,ButtonHeight=40,CornerRadius=22,Variant=MaterialButtonVariant.Text,TextAlign=ContentAlignment.MiddleLeft,Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
+                var b=new MaterialButton{Text=item,Glyph=NavigationGlyph(item),Tag=item,AccessibleName=item,Width=150,Height=40,ButtonHeight=36,CornerRadius=18,Variant=MaterialButtonVariant.Text,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,0,0),Margin=new Padding(0,2,0,2),Cursor=Cursors.Hand};
                 navigationToolTip.SetToolTip(b,item);
                 b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};_navigationButtons.Add(b);menu.Controls.Add(b);
             }
@@ -81,17 +82,24 @@ namespace FacturasRapidas.Windows
                     var button=control as Button;
                     if(button==null)continue;
                     string item=Convert.ToString(button.Tag);
-                    button.Width=Math.Max(54,nav.ClientSize.Width-16);
+                    button.Width=Math.Max(54,navScroll.ClientSize.Width-12);
                     button.Text=collapsed?String.Empty:item;
                     button.TextAlign=collapsed?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
-                    button.Padding=collapsed?new Padding(0):new Padding(3,0,0,0);
+                    button.Padding=collapsed?new Padding(0):new Padding(10,0,0,0);
+                    var materialButton=button as MaterialButton;if(materialButton!=null){materialButton.ButtonHeight=36;materialButton.Height=40;materialButton.CornerRadius=18;}
                     navigationToolTip.SetToolTip(button,item);
                 }
             };
             Resize+=delegate{applyResponsiveLayout();};
-            Shown+=delegate{applyResponsiveLayout();};
+            Shown+=delegate{
+                menu.PerformLayout();
+                applyResponsiveLayout();
+                navScroll.RefreshContentLayout();
+            };
             Navigate("Inicio");
         }
+        internal bool NavigationItemsLaidOut { get { return _navigationButtons.Count==10 && _navigationButtons.All(b=>b.Visible && b.Parent!=null && b.Width>0 && b.Height>0); } }
+
         private void Navigate(string page)
         {
             _title.Text=page;_subtitle.Text=page=="Inicio"?"Resumen de actividad y documentos":"Administración local · Sin conexión";foreach(Control old in _content.Controls.Cast<Control>().ToArray()){_content.Controls.Remove(old);old.Dispose();}
@@ -492,7 +500,7 @@ namespace FacturasRapidas.Windows
             var themeChoices=new List<ThemeModeButton>();
             foreach(var item in new[]{new[]{"claro","Claro"},new[]{"oscuro","Oscuro"},new[]{"adaptivo","Adaptativo"}})
             {
-                var choice=new ThemeModeButton(item[0],item[1],_themeMode==item[0],_cyan){Width=112,Height=54,Margin=new Padding(4)};
+                var choice=new ThemeModeButton(item[0],item[1],_themeMode==item[0],_cyan){Width=96,Height=46,Margin=new Padding(3)};
                 choice.Click+=delegate{
                     _themeMode=choice.Mode;MaterialYouTheme.SetMode(_themeMode);ApplyPalette();page.BackColor=_background;card.BackColor=_surface;
                     foreach(var option in themeChoices)option.SetSelected(option.Mode==_themeMode,_cyan);
@@ -575,8 +583,12 @@ namespace FacturasRapidas.Windows
             string file=title.StartsWith("Apache",StringComparison.OrdinalIgnoreCase)?"Apache-2.0.txt":
                 title.StartsWith("Eclipse",StringComparison.OrdinalIgnoreCase)?"EPL-1.0.txt":"MIT.txt";
             string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Licenses",file);
+            string cached;
+            if(_licenseTextCache.TryGetValue(path,out cached))return cached;
             if(!File.Exists(path))throw new FileNotFoundException("No se encontró el texto completo de la licencia "+title+".",path);
-            return File.ReadAllText(path);
+            string text=File.ReadAllText(path);
+            _licenseTextCache[path]=text;
+            return text;
         }
 
         private static void ShowLicenseDialog(string title,string text)
@@ -585,10 +597,22 @@ namespace FacturasRapidas.Windows
             {
                 dialog.Text=title;dialog.StartPosition=FormStartPosition.CenterParent;dialog.FormBorderStyle=FormBorderStyle.SizableToolWindow;
                 dialog.MinimizeBox=false;dialog.MaximizeBox=true;dialog.Size=new Size(700,560);dialog.MinimumSize=new Size(420,320);
-                var scroll=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=SystemColors.Window};
-                var content=new Label{Dock=DockStyle.Top,AutoSize=true,MaximumSize=new Size(620,0),Text=text,Padding=new Padding(16),Font=new Font("Segoe UI",9.5F),ForeColor=Color.FromArgb(35,43,54)};
+                var content=new RichTextBox
+                {
+                    Dock=DockStyle.Fill,
+                    ReadOnly=true,
+                    WordWrap=true,
+                    DetectUrls=false,
+                    BorderStyle=BorderStyle.FixedSingle,
+                    ScrollBars=RichTextBoxScrollBars.Vertical,
+                    Text=text,
+                    Padding=new Padding(12),
+                    Font=new Font("Segoe UI",9.5F),
+                    BackColor=SystemColors.Window,
+                    ForeColor=Color.FromArgb(35,43,54)
+                };
                 var close=new Button{Text="Cerrar",Dock=DockStyle.Bottom,Height=38,DialogResult=DialogResult.OK};
-                scroll.ContentPanel.Controls.Add(content);dialog.Controls.Add(scroll);dialog.Controls.Add(close);dialog.AcceptButton=close;dialog.ShowDialog();
+                dialog.Controls.Add(content);dialog.Controls.Add(close);dialog.AcceptButton=close;dialog.ShowDialog();
             }
         }
         private void ShowBackups()
