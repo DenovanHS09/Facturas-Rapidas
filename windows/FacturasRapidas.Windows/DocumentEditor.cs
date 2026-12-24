@@ -45,7 +45,7 @@ namespace FacturasRapidas.Windows
         {
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(10),ColumnCount=4,RowCount=5};
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,4)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,236));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,4)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,260));
             AddField(root,"Cliente",_client,0,0); AddField(root,"Número",_number,2,0); AddField(root,"Fecha",_date,0,1); AddField(root,_offer?"Válida hasta":"Vence",_due,2,1);
             _client.DropDownStyle=ComboBoxStyle.DropDownList;
             _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código interno"); _lines.Columns["code"].Visible=false; _lines.Columns.Add("unit","UM"); _lines.Columns.Add("lineTotal","Importe"); _lines.Columns["lineTotal"].ReadOnly=true;
@@ -65,7 +65,7 @@ namespace FacturasRapidas.Windows
             notesPanel.Controls.Add(_notes); notesPanel.Controls.Add(notesLabel);
             var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=3,Padding=new Padding(4,0,0,0)};
             details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,58));
+            details.RowStyles.Add(new RowStyle(SizeType.Absolute,48)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,46)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,46));
             AddExtraField(details,"Condiciones de pago",_terms,0,1);
             AddExtraField(details,"Forma de pago",_payment,1,1);
             AddExtraField(details,"Tipo de operación",_operation,0,2);
@@ -89,7 +89,7 @@ namespace FacturasRapidas.Windows
                 else
                 {
                     bottom.ColumnCount=2; bottom.RowCount=1;
-                    bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,35)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,65));
+                    bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));
                     bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
                     bottom.Controls.Add(notesPanel,0,0); bottom.Controls.Add(details,1,0);
                 }
