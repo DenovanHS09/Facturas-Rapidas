@@ -90,7 +90,7 @@ internal fun C3ListScreen(
     var showDateFilter by remember { mutableStateOf(false) }
     var monthFilterExpanded by remember { mutableStateOf(false) }
     var selectedMonth by remember(batches) {
-        mutableStateOf(batches.maxOfOrNull { it.issueDate.take(7) } ?: currentC3MonthKey())
+        mutableStateOf<String?>(batches.maxOfOrNull { it.issueDate.take(7) } ?: currentC3MonthKey())
     }
     val availableMonths = remember(batches) { batches.map { it.issueDate.take(7) }.distinct().sortedDescending() }
     val context = LocalContext.current
