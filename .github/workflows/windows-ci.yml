@@ -42,8 +42,12 @@ jobs:
         shell: pwsh
         run: |
           $exe = "windows/FacturasRapidas.Windows/bin/Release/FacturasRapidas.Windows.exe"
-          $startup = Start-Process -FilePath $exe -ArgumentList "--startup-smoke-test" -Wait -PassThru -NoNewWindow
-          if ($startup.ExitCode -ne 0) { throw "La ventana principal no pudo inicializarse. Código: $($startup.ExitCode)" }
+          $startup = Start-Process -FilePath $exe -ArgumentList "--startup-smoke-test" -PassThru -NoNewWindow
+          if (!$startup.WaitForExit(30000)) {
+            Stop-Process -Id $startup.Id -Force
+            throw "La interfaz quedó bloqueada durante la prueba de redimensionamiento (30 segundos)."
+          }
+          if ($startup.ExitCode -ne 0) { throw "La ventana principal o la prueba de redimensionamiento falló. Código: $($startup.ExitCode)" }
       - name: Preparar paquete portable x86
         shell: pwsh
         run: |
