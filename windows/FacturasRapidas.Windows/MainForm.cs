@@ -365,9 +365,17 @@ namespace FacturasRapidas.Windows
                 if(i>=15)
                 {
                     var holder=new Panel{Dock=DockStyle.Fill,Margin=new Padding(4,5,8,5)};
-                    var browse=new MaterialButton{Text="Examinar…",Glyph=MaterialIcons.FolderOpen,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=32,Height=32,Dock=DockStyle.Right,Width=96};
-                    var field=controls[i];browse.Click+=delegate{using(var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar "+fieldLabel.ToLowerInvariant()})if(picker.ShowDialog(this)==DialogResult.OK)field.Text=picker.FileName;};
-                    holder.Controls.Add(field);holder.Controls.Add(browse);editor=holder;
+                    var browse=new MaterialButton{Text="Examinar…",Glyph=MaterialIcons.FolderOpen,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=32,Height=32,Dock=DockStyle.Right,Width=92};
+                    var preview=new MaterialButton{Text="Ver",Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=32,Height=32,Dock=DockStyle.Left,Width=56};
+                    var field=controls[i];
+                    browse.Click+=delegate{using(var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar "+fieldLabel.ToLowerInvariant()})if(picker.ShowDialog(this)==DialogResult.OK)field.Text=picker.FileName;};
+                    preview.Click+=delegate{
+                        var previewValue=field.Text;
+                        if((previewValue=="[Imagen incrustada]"||previewValue=="[Imagen vinculada en Android]")&&old.Rows.Count>0)
+                            previewValue=Convert.ToString(old.Rows[0][keys[Array.IndexOf(controls,field)]]);
+                        ShowCompanyImagePreview(previewValue,fieldLabel);
+                    };
+                    holder.Controls.Add(field);holder.Controls.Add(browse);holder.Controls.Add(preview);editor=holder;
                 }
                 fieldEditors[i]=editor;
             }
@@ -411,6 +419,36 @@ namespace FacturasRapidas.Windows
             var extension=Path.GetExtension(input).ToLowerInvariant();
             var mime=extension==".jpg"||extension==".jpeg"?"image/jpeg":extension==".gif"?"image/gif":extension==".bmp"?"image/bmp":"image/png";
             return "data:"+mime+";base64,"+Convert.ToBase64String(File.ReadAllBytes(input));
+        }
+
+        private void ShowCompanyImagePreview(string source,string title)
+        {
+            if(String.IsNullOrWhiteSpace(source))
+            {
+                MessageBox.Show(this,"Todavía no hay una imagen configurada para "+title.ToLowerInvariant()+".","Vista previa",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                return;
+            }
+            try
+            {
+                byte[] bytes;
+                if(source.StartsWith("data:image/",StringComparison.OrdinalIgnoreCase))
+                    bytes=Convert.FromBase64String(source.Substring(source.IndexOf("base64,",StringComparison.OrdinalIgnoreCase)+7));
+                else if(File.Exists(source))bytes=File.ReadAllBytes(source);
+                else throw new InvalidOperationException("No se encuentra el archivo de imagen configurado.");
+                using(var stream=new MemoryStream(bytes))
+                using(var image=Image.FromStream(stream))
+                using(var dialog=new Form())
+                {
+                    dialog.Text="Vista previa · "+title;dialog.StartPosition=FormStartPosition.CenterParent;
+                    dialog.FormBorderStyle=FormBorderStyle.SizableToolWindow;dialog.MinimizeBox=false;dialog.MaximizeBox=true;
+                    dialog.Size=new Size(560,500);dialog.MinimumSize=new Size(360,300);dialog.BackColor=_surface;
+                    var picture=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,BackColor=_surface,Padding=new Padding(14),Image=(Image)image.Clone()};
+                    var close=Button("Cerrar",true,delegate{dialog.Close();});close.Dock=DockStyle.Bottom;close.Height=42;
+                    dialog.Controls.Add(picture);dialog.Controls.Add(close);dialog.ShowDialog(this);
+                    if(picture.Image!=null)picture.Image.Dispose();
+                }
+            }
+            catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo mostrar la imagen",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
         }
 
         private string GetSetting(string key,string fallback)
