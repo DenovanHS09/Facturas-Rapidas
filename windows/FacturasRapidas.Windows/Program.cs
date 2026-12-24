@@ -29,6 +29,20 @@ namespace FacturasRapidas.Windows
                         Application.DoEvents();
                         if (!smokeForm.IsHandleCreated || !smokeForm.Visible)
                             throw new InvalidOperationException("La ventana principal no llegó a mostrarse.");
+
+                        // Exercise the same resize path that previously left Windows 7 unresponsive.
+                        foreach (var size in new[] {
+                            new System.Drawing.Size(1100, 720),
+                            new System.Drawing.Size(820, 600),
+                            new System.Drawing.Size(600, 420),
+                            new System.Drawing.Size(760, 520),
+                            new System.Drawing.Size(1100, 720)
+                        })
+                        {
+                            smokeForm.Size = size;
+                            Application.DoEvents();
+                        }
+
                         smokeForm.Close();
                     }
                     Environment.Exit(0);
