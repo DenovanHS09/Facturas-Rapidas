@@ -1663,7 +1663,7 @@ This Agreement is governed by the laws of the State of New York and the intellec
         Triple("Apache License 2.0", "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.", apache),
         Triple("Eclipse Public License 1.0", "JUnit 4.", epl),
         Triple("SIL Open Font License 1.1", "IBM Plex Sans y IBM Plex Mono.", ibmPlexOfl),
-        Triple("Dominio público", "SQLite y System.Data.SQLite.", sqlitePublicDomain)
+        Triple("Dominio público", "SQLite integrado en Android.", sqlitePublicDomain)
     )
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
