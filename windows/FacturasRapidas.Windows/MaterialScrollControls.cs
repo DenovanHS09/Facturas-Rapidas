@@ -194,7 +194,7 @@ namespace FacturasRapidas.Windows
 
         private void UpdateMaterialScrollBars()
         {
-            if (_verticalScrollBar == null || _horizontalScrollBar == null || IsDisposed || !IsHandleCreated) return;
+            if (_verticalScrollBar == null || _horizontalScrollBar == null || IsDisposed || !IsHandleCreated || _syncing) return;
             try
             {
                 _syncing = true;
@@ -217,6 +217,12 @@ namespace FacturasRapidas.Windows
                     for (int i = 0; i < FirstDisplayedScrollingColumnIndex && i < Columns.Count; i++) if (Columns[i].Visible) currentColumn++;
                 _horizontalScrollBar.SetRange(maxColumns, visibleColumns);
                 _horizontalScrollBar.SetPosition(currentColumn);
+                var nextPadding = new Padding(0, 0, _verticalScrollBar.Visible ? 12 : 0, _horizontalScrollBar.Visible ? 12 : 0);
+                if (Padding != nextPadding)
+                {
+                    Padding = nextPadding;
+                    BeginInvoke((Action)UpdateMaterialScrollBars);
+                }
             }
             catch { }
             finally { _syncing = false; }
