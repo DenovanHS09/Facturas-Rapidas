@@ -156,14 +156,12 @@ namespace FacturasRapidas.Windows
             var button=new MaterialButton
             {
                 Text=label,
-                Glyph=MaterialIcons.Edit,
                 Variant=MaterialButtonVariant.Tonal,
                 Dock=DockStyle.Fill,
                 Height=38,
                 ButtonHeight=34,
                 CornerRadius=9,
                 Margin=new Padding(3),
-                AutoEllipsis=true
             };
             button.Click+=delegate
             {
@@ -247,9 +245,7 @@ namespace FacturasRapidas.Windows
         private static void SetExtraButtonText(MaterialButton button,string label,string value)
         {
             if(button==null)return;
-            var summary=(value??String.Empty).Replace(Environment.NewLine," ").Trim();
-            if(summary.Length>24)summary=summary.Substring(0,21)+"…";
-            button.Text=String.IsNullOrWhiteSpace(summary)?label:label+": "+summary;
+            button.Text=String.IsNullOrWhiteSpace(value)?label:label+"  ✓";
         }
 
         private static void AddField(TableLayoutPanel root,string label,Control field,int col,int row)
