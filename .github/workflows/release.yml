@@ -51,6 +51,12 @@ jobs:
             exit 1
           fi
           TAG="v${VERSION}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]] && \
+             gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::La etiqueta ${TAG} ya existe. Elige una versión nueva o inicia el flujo mediante la etiqueta existente."
+            exit 1
+          fi
+
           if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" >/dev/null 2>&1; then
             echo "::error::La versión ${TAG} ya tiene un GitHub Release. Publica una versión nueva para evitar sobrescribir un lanzamiento existente."
             exit 1
