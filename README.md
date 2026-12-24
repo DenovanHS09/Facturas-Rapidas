@@ -98,6 +98,45 @@ sha256sum -c SHA256SUMS.txt
 
 En Termux puede ser necesario instalar coreutils previamente. Una suma coincidente confirma que el archivo descargado coincide con el manifiesto publicado; no sustituye una firma digital ni demuestra por sí sola la identidad del publicador.
 
+## Estructura del proyecto
+
+El repositorio separa la aplicación Android, la edición de escritorio Windows, la documentación y las automatizaciones de GitHub:
+
+```text
+Facturas-Rapidas/
+├── .github/
+│   ├── assets/                 # Recursos gráficos del repositorio
+│   ├── ISSUE_TEMPLATE/         # Formularios para reportar y proponer
+│   └── workflows/              # Compilación, validación y lanzamientos
+├── app/
+│   └── src/
+│       ├── main/
+│       │   ├── java/com/empa/facturasrapidas/
+│       │   │   ├── data/local/ # SQLite, repositorios, respaldos e importación
+│       │   │   ├── ui/theme/   # Tema visual de Android
+│       │   │   └── *.kt        # Interfaz, C3, PDF y actualizaciones
+│       │   └── res/            # Iconos, recursos y configuración Android
+│       └── test/               # Pruebas unitarias Android
+├── docs/
+│   ├── releases/               # Historial y notas de versión
+│   ├── WINDOWS-PORT.md         # Criterios del port Windows
+│   └── OPEN_SOURCE_QUALITY_AUDIT.md
+├── fonts/                      # Fuentes y sus licencias
+├── windows/
+│   ├── FacturasRapidas.Windows/
+│   │   ├── Data/               # Acceso a la base de datos
+│   │   ├── Domain/             # Reglas de negocio
+│   │   ├── Assets/             # Iconos de escritorio
+│   │   └── Licenses/           # Licencias de componentes
+│   ├── installer/              # Script del instalador
+│   └── FacturasRapidas.Windows.sln
+├── build.gradle.kts
+├── settings.gradle.kts
+└── README.md
+```
+
+La edición Android se desarrolla principalmente en Kotlin y Jetpack Compose. La edición Windows está implementada en C# con WinForms. Ambas mantienen sus propios puntos de entrada y presentación, y comparten el objetivo de trabajar con datos locales e intercambiar respaldos compatibles.
+
 ## Compilar desde el código fuente
 
 ### Android
@@ -156,6 +195,18 @@ No reutilices una versión ya publicada para un lanzamiento nuevo. Incrementa la
 ## Datos y seguridad
 
 La aplicación trabaja con datos locales. Antes de reinstalar, cambiar de dispositivo o realizar pruebas de restauración, exporta un respaldo y comprueba que puede recuperarse correctamente. La APK Release debe instalarse respetando la continuidad de su firma; si Android indica que la firma no coincide con una versión instalada, no desinstales la aplicación sin antes respaldar los datos locales.
+
+## Informar errores y proponer mejoras
+
+¿Encontraste un problema o tienes una idea para mejorar Facturas Rápidas? Utiliza los formularios del repositorio para que la información llegue organizada:
+
+- [🐞 Reportar un error](https://github.com/DenovanHS09/Facturas-Rapidas/issues/new?template=bug_report.yml)
+- [💡 Proponer una mejora](https://github.com/DenovanHS09/Facturas-Rapidas/issues/new?template=feature_request.yml)
+- [Ver incidencias existentes](https://github.com/DenovanHS09/Facturas-Rapidas/issues)
+
+Antes de abrir un reporte, comprueba si ya existe una incidencia sobre el mismo asunto. Describe los pasos para reproducir el problema e indica la versión y la plataforma afectada. No adjuntes contraseñas, claves de firma, bases de datos reales ni información personal o comercial confidencial.
+
+Las contribuciones deben mantener la separación entre Android y Windows, respetar la compatibilidad Windows x86 y evitar cambios que comprometan los datos locales o la continuidad de las copias de seguridad.
 
 ## Licencias
 
