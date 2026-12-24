@@ -12,9 +12,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.empa.facturasrapidas.R
 
 // Tonal Material You fallback for Android 6–11.
 // Android 12+ uses the wallpaper-derived system palette in every theme mode.
@@ -63,16 +66,33 @@ private val YouShapes = Shapes(
     extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
 )
 
+private val PlexSans = FontFamily(
+    Font(R.font.ibm_plex_sans_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_sans_medium, FontWeight.Medium),
+    Font(R.font.ibm_plex_sans_semibold, FontWeight.SemiBold)
+)
+
+val PlexMonoFontFamily = FontFamily(
+    Font(R.font.ibm_plex_mono_regular, FontWeight.Normal)
+)
+
 private val YouTypography = Typography().run {
     copy(
-        displayLarge = displayLarge.copy(fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp),
-        headlineLarge = headlineLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.25).sp),
-        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-        titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
-        titleMedium = titleMedium.copy(fontWeight = FontWeight.Medium),
-        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold),
-        bodyLarge = bodyLarge.copy(lineHeight = 24.sp),
-        bodyMedium = bodyMedium.copy(lineHeight = 20.sp)
+        displayLarge = displayLarge.copy(fontFamily = PlexSans, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp),
+        displayMedium = displayMedium.copy(fontFamily = PlexSans),
+        displaySmall = displaySmall.copy(fontFamily = PlexSans),
+        headlineLarge = headlineLarge.copy(fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.25).sp),
+        headlineMedium = headlineMedium.copy(fontFamily = PlexSans, fontWeight = FontWeight.SemiBold),
+        headlineSmall = headlineSmall.copy(fontFamily = PlexSans),
+        titleLarge = titleLarge.copy(fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+        titleMedium = titleMedium.copy(fontFamily = PlexSans, fontWeight = FontWeight.Medium),
+        titleSmall = titleSmall.copy(fontFamily = PlexSans),
+        bodyLarge = bodyLarge.copy(fontFamily = PlexSans, lineHeight = 24.sp),
+        bodyMedium = bodyMedium.copy(fontFamily = PlexSans, lineHeight = 20.sp),
+        bodySmall = bodySmall.copy(fontFamily = PlexSans),
+        labelLarge = labelLarge.copy(fontFamily = PlexSans, fontWeight = FontWeight.SemiBold),
+        labelMedium = labelMedium.copy(fontFamily = PlexSans),
+        labelSmall = labelSmall.copy(fontFamily = PlexSans)
     )
 }
 
