@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.kapt")
 }
 
-android {
+android {\n    sourceSets.getByName("main").res.srcDir(generatedIbmPlexRes)\n
     namespace = "com.empa.facturasrapidas"
     compileSdk = 35
 
