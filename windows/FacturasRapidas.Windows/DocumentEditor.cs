@@ -45,33 +45,33 @@ namespace FacturasRapidas.Windows
         {
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(10),ColumnCount=4,RowCount=5};
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,4)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,224));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,4)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,236));
             AddField(root,"Cliente",_client,0,0); AddField(root,"Número",_number,2,0); AddField(root,"Fecha",_date,0,1); AddField(root,_offer?"Válida hasta":"Vence",_due,2,1);
             _client.DropDownStyle=ComboBoxStyle.DropDownList;
-            _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código"); _lines.Columns.Add("unit","UM"); _lines.Columns.Add("lineTotal","Importe"); _lines.Columns["lineTotal"].ReadOnly=true;
+            _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código interno"); _lines.Columns["code"].Visible=false; _lines.Columns.Add("unit","UM"); _lines.Columns.Add("lineTotal","Importe"); _lines.Columns["lineTotal"].ReadOnly=true;
             var productCol=new DataGridViewComboBoxColumn{HeaderText="Producto",Name="product",DisplayStyle=DataGridViewComboBoxDisplayStyle.ComboBox,FlatStyle=FlatStyle.Flat,Width=280,MinimumWidth=150,AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,FillWeight=125};
             _products=_db.Query("SELECT id,code,name,CASE WHEN TRIM(COALESCE(code,''))='' THEN name ELSE code || ' · ' || name END AS displayName FROM products ORDER BY name");
             productCol.ValueMember="id"; productCol.DisplayMember="displayName"; productCol.DataSource=_products; productCol.DisplayStyleForCurrentCellOnly=true; productCol.DropDownWidth=380; productCol.MaxDropDownItems=18;
             _lines.Columns.Insert(0,productCol);
-            _lines.Columns["description"].FillWeight=145; _lines.Columns["description"].MinimumWidth=120; _lines.Columns["quantity"].FillWeight=55; _lines.Columns["quantity"].MinimumWidth=58; _lines.Columns["unitPrice"].FillWeight=48; _lines.Columns["unitPrice"].MinimumWidth=68; _lines.Columns["surcharge"].FillWeight=42; _lines.Columns["surcharge"].MinimumWidth=62; _lines.Columns["code"].FillWeight=48; _lines.Columns["code"].MinimumWidth=72; _lines.Columns["unit"].FillWeight=35; _lines.Columns["unit"].MinimumWidth=42; _lines.Columns["lineTotal"].FillWeight=52; _lines.Columns["lineTotal"].MinimumWidth=76;
+            _lines.Columns["description"].FillWeight=145; _lines.Columns["description"].MinimumWidth=120; _lines.Columns["quantity"].FillWeight=55; _lines.Columns["quantity"].MinimumWidth=58; _lines.Columns["unitPrice"].FillWeight=48; _lines.Columns["unitPrice"].MinimumWidth=68; _lines.Columns["surcharge"].FillWeight=42; _lines.Columns["surcharge"].MinimumWidth=62; _lines.Columns["unit"].FillWeight=35; _lines.Columns["unit"].MinimumWidth=42; _lines.Columns["lineTotal"].FillWeight=52; _lines.Columns["lineTotal"].MinimumWidth=76;
             _lines.DataError+=delegate(object sender,DataGridViewDataErrorEventArgs e){e.ThrowException=false;e.Cancel=true;};
-            _lines.CellFormatting+=delegate(object sender,DataGridViewCellFormattingEventArgs e){if(e.RowIndex>=0&&e.ColumnIndex==_lines.Columns["product"].Index&&e.Value!=null){var productId=Convert.ToString(e.Value);var match=_products.Select("id='"+productId.Replace("'","''")+"'");if(match.Length>0){e.Value=Convert.ToString(match[0]["displayName"]);e.FormattingApplied=true;}else{e.Value="Producto no disponible";e.FormattingApplied=true;}}}; _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
+            _lines.CellFormatting+=delegate(object sender,DataGridViewCellFormattingEventArgs e){if(e.RowIndex>=0&&e.ColumnIndex==_lines.Columns["product"].Index&&e.Value!=null){var productId=Convert.ToString(e.Value);var match=_products.Select("id='"+productId.Replace("'","''")+"'");if(match.Length>0){var code=Convert.ToString(match[0]["code"]);e.Value=String.IsNullOrWhiteSpace(code)?Convert.ToString(match[0]["name"]):code;e.FormattingApplied=true;}else{e.Value="Producto no disponible";e.FormattingApplied=true;}}}; _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
             root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
             var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(0,8,0,0)};
-            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,35)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,65));
-            var notesPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,1,8,1)};
-            var notesLabel=new Label{Text="Observaciones / Comentario",Dock=DockStyle.Top,Height=21,ForeColor=Color.FromArgb(100,115,130),Font=new Font("Segoe UI",9F,FontStyle.Bold)};
-            _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.Font=new Font("Segoe UI",9F); _notes.AcceptsReturn=true;
+            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));
+            var notesPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,1,8,1),MinimumSize=new Size(0,112)};
+            var notesLabel=new Label{Text="Observaciones / Comentario",Dock=DockStyle.Top,Height=23,ForeColor=Color.FromArgb(100,115,130),Font=new Font("Segoe UI",9F,FontStyle.Bold)};
+            _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.Font=new Font("Segoe UI",9F); _notes.AcceptsReturn=true; _notes.MinimumSize=new Size(0,84);
             notesPanel.Controls.Add(_notes); notesPanel.Controls.Add(notesLabel);
-            var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=4,Padding=new Padding(4,0,0,0)};
+            var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=3,Padding=new Padding(4,0,0,0)};
             details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            details.RowStyles.Add(new RowStyle(SizeType.Absolute,38)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,58)); details.RowStyles.Add(new RowStyle(SizeType.Absolute,58));
             AddExtraField(details,"Condiciones de pago",_terms,0,1);
             AddExtraField(details,"Forma de pago",_payment,1,1);
             AddExtraField(details,"Tipo de operación",_operation,0,2);
             AddExtraField(details,"Contrato",_contract,1,2);
-            var totalsPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(8,5,4,3),BackColor=Color.FromArgb(240,244,248)};
-            _totals.Dock=DockStyle.Fill; _totals.AutoSize=false; _totals.TextAlign=ContentAlignment.MiddleLeft; _totals.Font=new Font("Segoe UI",10F,FontStyle.Bold); _totals.AutoEllipsis=true;
+            var totalsPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(8,3,10,3),BackColor=Color.FromArgb(240,244,248),MinimumSize=new Size(0,54)};
+            _totals.Dock=DockStyle.Fill; _totals.AutoSize=false; _totals.TextAlign=ContentAlignment.MiddleRight; _totals.Font=new Font("Segoe UI",9F,FontStyle.Bold); _totals.AutoEllipsis=true;
             totalsPanel.Controls.Add(_totals); details.Controls.Add(totalsPanel,0,0); details.SetColumnSpan(totalsPanel,2);
             bottom.Controls.Add(notesPanel,0,0); bottom.Controls.Add(details,1,0);
             Action adaptBottom=delegate
@@ -83,7 +83,7 @@ namespace FacturasRapidas.Windows
                 {
                     bottom.ColumnCount=1; bottom.RowCount=2;
                     bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,52)); bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,112)); bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
                     bottom.Controls.Add(notesPanel,0,0); bottom.Controls.Add(details,0,1);
                 }
                 else
@@ -98,12 +98,12 @@ namespace FacturasRapidas.Windows
             bottom.Resize+=delegate{adaptBottom();};
             adaptBottom();
             root.Controls.Add(bottom,0,4); root.SetColumnSpan(bottom,4);
-            var footer=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=78,Padding=new Padding(8,2,8,3),ColumnCount=1,RowCount=2,BackColor=Color.FromArgb(239,243,248)};
-            footer.RowStyles.Add(new RowStyle(SizeType.Absolute,32));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            var editActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=true,AutoScroll=false,Padding=new Padding(0,1,0,1)};
-            var addLine=new MaterialButton{Text="Añadir concepto",Glyph=MaterialIcons.Add,Variant=MaterialButtonVariant.Tonal,Width=132,Height=28,ButtonHeight=28,CornerRadius=8,Margin=new Padding(2)};
+            var footer=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=84,Padding=new Padding(8,2,8,3),ColumnCount=1,RowCount=2,BackColor=Color.FromArgb(239,243,248)};
+            footer.RowStyles.Add(new RowStyle(SizeType.Absolute,38));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            var editActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoScroll=true,Padding=new Padding(0,1,0,1),Margin=new Padding(0)};
+            var addLine=new MaterialButton{Text="Añadir concepto",Glyph=MaterialIcons.Add,Variant=MaterialButtonVariant.Tonal,Width=132,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(3,2,3,2)};
             addLine.Click+=delegate{int index=_lines.Rows.Add();if(index>=0&&_lines.Columns.Contains("description"))_lines.CurrentCell=_lines.Rows[index].Cells["description"];};
-            var removeLine=new MaterialButton{Text="Quitar seleccionado",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,Width=140,Height=28,ButtonHeight=28,CornerRadius=8,Margin=new Padding(2)};
+            var removeLine=new MaterialButton{Text="Quitar seleccionado",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,Width=140,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(3,2,3,2)};
             removeLine.Click+=delegate{if(_lines.CurrentRow!=null&&!_lines.CurrentRow.IsNewRow)_lines.Rows.Remove(_lines.CurrentRow);};
             editActions.Controls.Add(addLine);editActions.Controls.Add(removeLine);
             var saveActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=false,Padding=new Padding(0),Margin=new Padding(0)};
@@ -198,7 +198,7 @@ namespace FacturasRapidas.Windows
                 }
                 catch { row.Cells["lineTotal"].Value=""; }
             }
-            _totals.Text="Subtotal: "+subtotal.ToString("0.00")+"   Recargos: "+surcharge.ToString("0.00")+"   TOTAL: "+(subtotal+surcharge).ToString("0.00");
+            _totals.Text="Subtotal: "+subtotal.ToString("0.00")+Environment.NewLine+"Recargo: "+surcharge.ToString("0.00")+Environment.NewLine+"Total: "+(subtotal+surcharge).ToString("0.00");
         }
 
         private void SaveDocument()
