@@ -1,7 +1,7 @@
 name: Validación Windows x86
 on:
   push:
-    branches: [main, "feature/**", "fix/**"]
+    branches: [main, "feature/**", "fix/**", "improve/**"]
     paths: ["windows/**", ".github/workflows/windows-ci.yml"]
   pull_request:
     branches: [main]
