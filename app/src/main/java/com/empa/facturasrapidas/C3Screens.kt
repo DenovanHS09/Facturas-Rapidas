@@ -87,8 +87,11 @@ internal fun C3ListScreen(
     var dateFilter by remember { mutableStateOf("") }
     var showDateFilter by remember { mutableStateOf(false) }
     var monthFilterExpanded by remember { mutableStateOf(false) }
-    var selectedMonth by remember { mutableStateOf<String?>(null) }
+    var selectedMonth by remember(batches) {
+        mutableStateOf(batches.maxOfOrNull { it.issueDate.take(7) })
+    }
     val availableMonths = remember(batches) { batches.map { it.issueDate.take(7) }.distinct().sortedDescending() }
+    val context = LocalContext.current
     var clientFilterExpanded by remember { mutableStateOf(false) }
     var sortExpanded by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf("recent") }
@@ -167,6 +170,16 @@ internal fun C3ListScreen(
                         Text(selectedMonth?.let { c3MonthLabel(it) } ?: "Mes", maxLines = 1)
                     }
                     DropdownMenu(expanded = monthFilterExpanded, onDismissRequest = { monthFilterExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Cambiar mes…") }, onClick = {
+                            monthFilterExpanded = false
+                            val initial = runCatching { selectedMonth?.let { java.time.YearMonth.parse(it) } ?: java.time.YearMonth.now() }
+                                .getOrDefault(java.time.YearMonth.now())
+                            android.app.DatePickerDialog(
+                                context,
+                                { _, year, month, _ -> selectedMonth = java.time.YearMonth.of(year, month + 1).toString() },
+                                initial.year, initial.monthValue - 1, 1
+                            ).show()
+                        })
                         DropdownMenuItem(text = { Text("Todos los meses") }, onClick = { selectedMonth = null; monthFilterExpanded = false })
                         availableMonths.forEach { month ->
                             DropdownMenuItem(text = { Text(c3MonthLabel(month)) }, onClick = { selectedMonth = month; monthFilterExpanded = false })

@@ -87,6 +87,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -389,9 +390,10 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
                     BoxWithConstraints(Modifier.widthIn(max = 368.dp).fillMaxWidth()) {
-                        val slotWidth = maxWidth / destinations.size
+                        val innerWidth = (maxWidth - 10.dp).coerceAtLeast(0.dp)
+                        val slotWidth = innerWidth / destinations.size
                         val indicatorWidth = minOf(96.dp, slotWidth * 0.92f)
-                        val targetOffset = (slotWidth * selectedIndex + (slotWidth - indicatorWidth) / 2)
+                        val targetOffset = (5.dp + slotWidth * selectedIndex + (slotWidth - indicatorWidth) / 2)
                             .coerceIn(0.dp, maxWidth - indicatorWidth)
                         val indicatorOffset by androidx.compose.animation.core.animateDpAsState(
                             targetValue = targetOffset,
@@ -420,6 +422,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                         val active = index == selectedIndex
                                         Box(
                                             modifier = Modifier.weight(1f).fillMaxSize()
+                                                .clip(CircleShape)
                                                 .clickable {
                                                     if (index != selectedIndex) haptics.performHapticFeedback(
                                                         androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
@@ -1213,14 +1216,19 @@ private fun DocumentList(
     onDuplicate: (String) -> Unit,
     onDelete: (Pair<String, Boolean>) -> Unit
 ) {
+    val context = LocalContext.current
     var searchText by remember { mutableStateOf("") }
     var selectedClientId by remember { mutableStateOf<String?>(null) }
     var clientMenu by remember { mutableStateOf(false) }
-    val filteredDocuments = remember(documents, clients, searchText, selectedClientId) {
+    var selectedMonth by remember(documents) {
+        mutableStateOf(documents.maxOfOrNull { it.date.take(7) } ?: java.time.YearMonth.now().toString())
+    }
+    val filteredDocuments = remember(documents, clients, searchText, selectedClientId, selectedMonth) {
         val query = searchText.trim().lowercase()
         documents.filter { document ->
             val clientName = clients.firstOrNull { it.id == document.clientId }?.name.orEmpty()
-            (query.isBlank() || document.number.lowercase().contains(query) || clientName.lowercase().contains(query)) &&
+            document.date.take(7) == selectedMonth &&
+                (query.isBlank() || document.number.lowercase().contains(query) || clientName.lowercase().contains(query)) &&
                 (selectedClientId == null || document.clientId == selectedClientId)
         }
     }
@@ -1233,7 +1241,7 @@ private fun DocumentList(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(clients.firstOrNull { it.id == selectedClientId }?.name ?: "Todos los clientes", maxLines = 1)
@@ -1245,12 +1253,27 @@ private fun DocumentList(
                     }
                 }
             }
+            val monthValue = runCatching { java.time.YearMonth.parse(selectedMonth) }.getOrDefault(java.time.YearMonth.now())
+            OutlinedButton(onClick = {
+                android.app.DatePickerDialog(
+                    context,
+                    { _, year, month, _ -> selectedMonth = java.time.YearMonth.of(year, month + 1).toString() },
+                    monthValue.year, monthValue.monthValue - 1, 1
+                ).show()
+            }) { Text("Cambiar mes") }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(monthLabel(selectedMonth), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Row {
+                TextButton(onClick = { selectedMonth = java.time.YearMonth.parse(selectedMonth).minusMonths(1).toString() }) { Text("‹") }
+                TextButton(onClick = { selectedMonth = java.time.YearMonth.parse(selectedMonth).plusMonths(1).toString() }) { Text("›") }
+            }
         }
         if (documents.isEmpty()) {
             Text(if (isOffer) "Todavía no hay ofertas. Pulsa + para crear la primera." else "Todavía no hay facturas. Pulsa + para crear la primera.", style = MaterialTheme.typography.bodyMedium)
         } else if (filteredDocuments.isEmpty()) {
             Text("No hay documentos que coincidan con esos filtros.", style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { searchText = ""; selectedClientId = null }) { Text("Limpiar filtros") }
+            TextButton(onClick = { searchText = ""; selectedClientId = null; selectedMonth = documents.maxOfOrNull { it.date.take(7) } ?: java.time.YearMonth.now().toString() }) { Text("Limpiar filtros") }
         } else {
             Text("${filteredDocuments.size} resultado(s)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1467,74 +1490,97 @@ private fun DocumentEditor(
 }
 
 @Composable
+private fun UpdateSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var latest by remember { mutableStateOf<UpdateManager.ReleaseInfo?>(null) }
+    var status by remember { mutableStateOf("Consulta si existe una versión más reciente.") }
+    var checking by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0f) }
+    val currentVersion = BuildConfig.VERSION_NAME
+
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("Actualizaciones", style = MaterialTheme.typography.titleMedium)
+        Text("Versión instalada: $currentVersion", style = MaterialTheme.typography.bodyMedium)
+        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (downloading) LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = !checking && !downloading, onClick = {
+                scope.launch {
+                    checking = true
+                    status = "Comprobando versiones disponibles…"
+                    runCatching { withContext(Dispatchers.IO) { UpdateManager.checkLatestRelease() } }
+                        .onSuccess { release ->
+                            latest = release
+                            status = if (UpdateManager.isNewer(release.version, currentVersion))
+                                "Nueva versión disponible: ${release.version}"
+                            else "La aplicación está actualizada."
+                        }
+                        .onFailure { status = "No se pudo comprobar la versión. Comprueba tu conexión e inténtalo de nuevo." }
+                    checking = false
+                }
+            }) { Text(if (checking) "Comprobando…" else "Buscar actualizaciones") }
+            if (latest != null && UpdateManager.isNewer(latest!!.version, currentVersion)) {
+                Button(enabled = !checking && !downloading, onClick = {
+                    val release = latest!!
+                    scope.launch {
+                        downloading = true
+                        progress = 0f
+                        status = "Descargando Facturas Rápidas…"
+                        val updateDirectory = context.cacheDir.resolve("documentos").apply { mkdirs() }
+                        val file = updateDirectory.resolve("Facturas-Rapidas-${release.version}.apk")
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                UpdateManager.downloadApk(release.apkUrl, file) { received, total ->
+                                    if (total > 0L) scope.launch { progress = received.toFloat() / total.toFloat() }
+                                }
+                            }
+                        }
+                        downloading = false
+                        result.onSuccess {
+                            status = "Descarga completada. Preparando instalación…"
+                            val canInstall = android.os.Build.VERSION.SDK_INT < 26 ||
+                                context.packageManager.canRequestPackageInstalls()
+                            if (!canInstall) {
+                                status = "Permite instalar aplicaciones desde esta fuente y vuelve a pulsar Descargar."
+                                val settingsIntent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                                    data = android.net.Uri.parse("package:${context.packageName}")
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(settingsIntent)
+                            } else {
+                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it)
+                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(uri, "application/vnd.android.package-archive")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(installIntent)
+                            }
+                        }.onFailure { status = "No se pudo descargar la actualización: ${it.message ?: "error desconocido"}" }
+                    }
+                }) { Text(if (downloading) "Descargando…" else "Descargar") }
+            }
+        }
+    }
+}
+
+@Composable
 private fun AboutScreen(modifier: Modifier = Modifier) {
     var selectedLicense by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val apache = """Apache License
-Version 2.0, January 2004
-http://www.apache.org/licenses/
-
-TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
-
-1. Definitions.
-
-"License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.
-"Licensor" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.
-"Legal Entity" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, "control" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.
-"You" (or "Your") shall mean an individual or Legal Entity exercising permissions granted by this License.
-"Source" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.
-"Object" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.
-"Work" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).
-"Derivative Works" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.
-"Contribution" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner.
-For the purposes of this definition, "submitted" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as "Not a Contribution."
-"Contributor" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.
-
-2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.
-
-3. Grant of Patent License.
-Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted.
-If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.
-
-4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:
-(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and
-(b) You must cause any modified files to carry prominent notices stating that You changed the files; and
-(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and
-(d) If the Work includes a "NOTICE" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear.
-The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.
-You may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.
-
-5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.
-
-6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.
-
-7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE.
-You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.
-
-8. Limitation of Liability.
-In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.
-
-9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License.
-However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.
-
-END OF TERMS AND CONDITIONS
-
-APPENDIX: How to apply the Apache License to your work.
-Include a copy of the Apache License, typically in a file called LICENSE, in your work, and consider also including a NOTICE file that references the License.
-To apply the Apache License to specific files in your work, attach the following boilerplate declaration, replacing the fields enclosed by brackets "[]" with your own identifying information. Do not include the brackets. Enclose the text in the appropriate comment syntax for the file format. We also recommend that a file or class name and description of purpose be included on the same printed page as the copyright notice for easier identification within third-party archives.
-
-Copyright [yyyy] [name of copyright owner]
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License."""
+    val context = LocalContext.current
+    val apache = remember(context) {
+        runCatching { context.assets.open("licenses/Apache-2.0.txt").bufferedReader().use { it.readText() } }
+            .getOrDefault("Apache License 2.0. No se pudo cargar el texto completo incluido.")
+    }
+    val sqlitePublicDomain = remember(context) {
+        runCatching { context.assets.open("licenses/Public-Domain-SQLite.txt").bufferedReader().use { it.readText() } }
+            .getOrDefault("SQLite se encuentra en el dominio público.")
+    }
     val epl = """Eclipse Public License - v 1.0
 
 THE ACCOMPANYING PROGRAM IS PROVIDED UNDER THE TERMS OF THIS ECLIPSE PUBLIC LICENSE ("AGREEMENT"). ANY USE, REPRODUCTION OR DISTRIBUTION OF THE PROGRAM CONSTITUTES RECIPIENT'S ACCEPTANCE OF THIS AGREEMENT.
@@ -1597,27 +1643,16 @@ Everyone is permitted to copy and distribute copies of this Agreement, but in or
 The Eclipse Foundation may assign the responsibility to serve as the Agreement Steward to a suitable separate entity. Each new version of the Agreement will be given a distinguishing version number. The Program (including Contributions) may always be distributed subject to the version of the Agreement under which it was received. In addition, after a new version of the Agreement is published, Contributor may elect to distribute the Program (including its Contributions) under the new version.
 Except as expressly stated in Sections 2(a) and 2(b) above, Recipient receives no rights or licenses to the intellectual property of any Contributor under this Agreement, whether expressly, by implication, estoppel or otherwise. All rights in the Program not expressly granted under this Agreement are reserved.
 This Agreement is governed by the laws of the State of New York and the intellectual property laws of the United States of America. No party to this Agreement will bring a legal action under this Agreement more than one year after the cause of action arose. Each party waives its rights to a jury trial in any resulting litigation."""
-    val context = LocalContext.current
     val ibmPlexOfl = remember(context) {
         runCatching {
             context.assets.open("licenses/IBM-Plex-OFL.txt").bufferedReader().use { it.readText() }
         }.getOrDefault("SIL Open Font License 1.1. Consulta el archivo OFL incluido en la aplicación.")
     }
-    val mit = """MIT License
-
-Copyright (c) <year> <copyright holders>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
     val licenses = listOf(
         Triple("Apache License 2.0", "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.", apache),
         Triple("Eclipse Public License 1.0", "JUnit 4.", epl),
-        Triple("MIT License", "PDFsharp para la generación de documentos PDF en Windows.", mit),
         Triple("SIL Open Font License 1.1", "IBM Plex Sans y IBM Plex Mono.", ibmPlexOfl),
-        Triple("Dominio público", "SQLite y System.Data.SQLite.", "SQLite se distribuye en el dominio público. No se impone una licencia de copyright sobre el código SQLite; conserva los avisos de terceros que acompañen a cada distribución.")
+        Triple("Dominio público", "SQLite y System.Data.SQLite.", sqlitePublicDomain)
     )
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
@@ -1629,6 +1664,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
                 Text("Daniel Antonio García Gutiérrez", style = MaterialTheme.typography.titleMedium)
             }
         }
+        UpdateSection()
         Text("Licencias de código abierto", style = MaterialTheme.typography.titleLarge)
         Text("Selecciona una licencia para consultar sus condiciones completas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         licenses.forEach { (name, details, fullText) ->

@@ -52,7 +52,7 @@ namespace FacturasRapidas.Windows
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(10),ColumnCount=4,RowCount=5};
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,4)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,260));
-            AddField(root,"Cliente",_client,0,0); AddField(root,"Número",_number,2,0); AddField(root,"Fecha",_date,0,1); AddField(root,_offer?"Válida hasta":"Vence",_due,2,1);
+            AddField(root,"Cliente",_client,0,0); AddField(root,"Número",_number,2,0); AddDateField(root,"Fecha",_date,0,1); AddDateField(root,_offer?"Válida hasta":"Vence",_due,2,1);
             _client.DropDownStyle=ComboBoxStyle.DropDownList;
             _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código interno"); _lines.Columns["code"].Visible=false; _lines.Columns.Add("unit","UM"); _lines.Columns.Add("lineTotal","Importe"); _lines.Columns["lineTotal"].ReadOnly=true;
             var productCol=new DataGridViewComboBoxColumn{HeaderText="Producto",Name="product",DisplayStyle=DataGridViewComboBoxDisplayStyle.ComboBox,FlatStyle=FlatStyle.Flat,Width=280,MinimumWidth=150,AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,FillWeight=125};
@@ -86,56 +86,31 @@ namespace FacturasRapidas.Windows
             };
             _lines.CurrentCellDirtyStateChanged+=delegate{if(_lines.IsCurrentCellDirty)_lines.CommitEdit(DataGridViewDataErrorContexts.Commit);}; _lines.CellValueChanged+=OnLineChanged; _lines.RowsRemoved+=delegate{Recalculate();};
             root.Controls.Add(_lines,0,3); root.SetColumnSpan(_lines,4);
-            var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(0,8,0,0)};
-            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));
-            bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,54)); bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            var totalsPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(8,3,10,3),BackColor=Color.FromArgb(240,244,248),MinimumSize=new Size(0,54)};
+            var bottom=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Padding=new Padding(0,8,0,0)};
+            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,48));
+            bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
+            bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            var totalsPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(8,3,10,3),BackColor=Color.FromArgb(240,244,248),MinimumSize=new Size(0,48)};
             _totals.Dock=DockStyle.Fill; _totals.AutoSize=false; _totals.TextAlign=ContentAlignment.MiddleRight; _totals.Font=new Font(FontManager.SansFamily,9F,FontStyle.Bold); _totals.AutoEllipsis=true;
-            totalsPanel.Controls.Add(_totals); bottom.Controls.Add(totalsPanel,0,0); bottom.SetColumnSpan(totalsPanel,2);
-            var notesPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,1,8,1),MinimumSize=new Size(0,104)};
-            var notesLabel=new Label{Text="Observaciones / Comentario",Dock=DockStyle.Top,Height=23,ForeColor=Color.FromArgb(100,115,130),Font=new Font(FontManager.SansFamily,9F,FontStyle.Bold)};
-            _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.Font=new Font(FontManager.SansFamily,9F); _notes.AcceptsReturn=true; _notes.MinimumSize=new Size(0,76);
-            notesPanel.Controls.Add(_notes); notesPanel.Controls.Add(notesLabel);
-            var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(4,0,0,0),MinimumSize=new Size(0,92)};
-            details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            details.RowStyles.Add(new RowStyle(SizeType.Percent,50)); details.RowStyles.Add(new RowStyle(SizeType.Percent,50));
+            totalsPanel.Controls.Add(_totals); bottom.Controls.Add(totalsPanel,0,0);
+            var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=1,Padding=new Padding(0),Margin=new Padding(0)};
+            for(int i=0;i<4;i++)details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,25));
+            details.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             _termsButton=CreateExtraButton("Condiciones de pago",_terms);
             _paymentButton=CreateExtraButton("Forma de pago",_payment);
             _operationButton=CreateExtraButton("Tipo de operación",_operation);
             _contractButton=CreateExtraButton("Contrato",_contract);
             details.Controls.Add(_termsButton,0,0);
             details.Controls.Add(_paymentButton,1,0);
-            details.Controls.Add(_operationButton,0,1);
-            details.Controls.Add(_contractButton,1,1);
-            bottom.Controls.Add(notesPanel,0,1); bottom.Controls.Add(details,1,1);
-            Action adaptBottom=delegate
-            {
-                bool narrow=ClientSize.Width<820;
-                bottom.SuspendLayout(); details.SuspendLayout();
-                bottom.Controls.Clear(); bottom.ColumnStyles.Clear(); bottom.RowStyles.Clear();
-                if(narrow)
-                {
-                    bottom.ColumnCount=1; bottom.RowCount=3;
-                    bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,54));
-                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,104));
-                    bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-                    bottom.Controls.Add(totalsPanel,0,0);
-                    bottom.Controls.Add(notesPanel,0,1);
-                    bottom.Controls.Add(details,0,2);
-                }
-                else
-                {
-                    bottom.ColumnCount=2; bottom.RowCount=2;
-                    bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));
-                    bottom.RowStyles.Add(new RowStyle(SizeType.Absolute,54)); bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-                    bottom.Controls.Add(totalsPanel,0,0); bottom.SetColumnSpan(totalsPanel,2);
-                    bottom.Controls.Add(notesPanel,0,1); bottom.Controls.Add(details,1,1);
-                }
-                details.ResumeLayout(true); bottom.ResumeLayout(true);
-            };
-            bottom.Resize+=delegate{adaptBottom();};
-            adaptBottom();
+            details.Controls.Add(_operationButton,2,0);
+            details.Controls.Add(_contractButton,3,0);
+            bottom.Controls.Add(details,0,1);
+            var notesPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,1,0,1),MinimumSize=new Size(0,76)};
+            var notesLabel=new Label{Text="Observaciones / Comentario",Dock=DockStyle.Top,Height=23,ForeColor=Color.FromArgb(100,115,130),Font=new Font(FontManager.SansFamily,9F,FontStyle.Bold)};
+            _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.Font=new Font(FontManager.SansFamily,9F); _notes.AcceptsReturn=true; _notes.MinimumSize=new Size(0,54);
+            notesPanel.Controls.Add(_notes); notesPanel.Controls.Add(notesLabel);
+            bottom.Controls.Add(notesPanel,0,2);
             root.Controls.Add(bottom,0,4); root.SetColumnSpan(bottom,4);
             var footer=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=84,Padding=new Padding(8,2,8,3),ColumnCount=1,RowCount=2,BackColor=Color.FromArgb(239,243,248)};
             footer.RowStyles.Add(new RowStyle(SizeType.Absolute,38));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
@@ -182,10 +157,11 @@ namespace FacturasRapidas.Windows
                 Text=label,
                 Variant=MaterialButtonVariant.Tonal,
                 Dock=DockStyle.Fill,
-                Height=38,
-                ButtonHeight=34,
+                Height=30,
+                ButtonHeight=28,
                 CornerRadius=9,
-                Margin=new Padding(3),
+                Font=new Font(FontManager.SansFamily,8.25F,FontStyle.Bold),
+                Margin=new Padding(2,1,2,1),
             };
             button.Click+=delegate
             {
@@ -278,13 +254,75 @@ namespace FacturasRapidas.Windows
             field.Dock=DockStyle.Fill; root.Controls.Add(field,col+1,row);
         }
 
+        private void AddDateField(TableLayoutPanel root,string label,TextBox field,int col,int row)
+        {
+            root.Controls.Add(new Label{Text=label,TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},col,row);
+            var host=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0)};
+            field.Dock=DockStyle.Fill;
+            var calendar=new MaterialButton{Text="▦",AccessibleName="Elegir fecha",Variant=MaterialButtonVariant.Text,
+                Width=38,Height=30,ButtonHeight=28,CornerRadius=8,Dock=DockStyle.Right,Margin=new Padding(2)};
+            calendar.Click+=delegate
+            {
+                if(field.ReadOnly)return;
+                DateTime initial;
+                var iso=ParseDateToIso(field.Text);
+                if(!DateTime.TryParseExact(iso??String.Empty,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out initial))
+                    initial=DateTime.Today;
+                using(var dialog=new Form())
+                {
+                    dialog.Text="Elegir fecha";dialog.StartPosition=FormStartPosition.CenterParent;
+                    dialog.FormBorderStyle=FormBorderStyle.FixedDialog;dialog.MinimizeBox=false;dialog.MaximizeBox=false;
+                    dialog.ShowInTaskbar=false;dialog.ClientSize=new Size(310,118);dialog.Font=Font;
+                    var picker=new DateTimePicker{Dock=DockStyle.Top,Format=DateTimePickerFormat.Custom,
+                        CustomFormat=DatePickerFormat(),Value=initial,Margin=new Padding(10)};
+                    var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=46,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8,4,8,4)};
+                    var accept=new MaterialButton{Text="Aceptar",Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
+                    var cancel=new MaterialButton{Text="Cancelar",Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
+                    actions.Controls.Add(accept);actions.Controls.Add(cancel);dialog.Controls.Add(picker);dialog.Controls.Add(actions);
+                    dialog.AcceptButton=accept;dialog.CancelButton=cancel;
+                    if(dialog.ShowDialog(this)==DialogResult.OK)field.Text=picker.Value.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
+                }
+            };
+            host.Controls.Add(field);host.Controls.Add(calendar);root.Controls.Add(host,col+1,row);
+        }
+
+        private string GetDateFormat()
+        {
+            var result=_db.Query("SELECT value FROM desktop_settings WHERE key='pdf_date_format'");
+            var format=result.Rows.Count==0?"dd/MM/yyyy":Convert.ToString(result.Rows[0][0]);
+            return new[]{"dd/MM/yyyy","yyyy/MM/dd","MM/dd/yyyy","yyyy/dd/MM"}.Contains(format)?format:"dd/MM/yyyy";
+        }
+
+        private string DatePickerFormat()
+        {
+            return GetDateFormat().Replace("yyyy","yyyy").Replace("MM","MM").Replace("dd","dd");
+        }
+
+        private string FormatDateForInput(string raw)
+        {
+            if(String.IsNullOrWhiteSpace(raw))return String.Empty;
+            DateTime parsed;
+            return DateTime.TryParseExact(raw,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed)
+                ? parsed.ToString(GetDateFormat(),CultureInfo.InvariantCulture) : raw;
+        }
+
+        private string ParseDateToIso(string value)
+        {
+            if(String.IsNullOrWhiteSpace(value))return String.Empty;
+            DateTime parsed;
+            if(DateTime.TryParseExact(value,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))
+                return parsed.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+            return DateTime.TryParseExact(value,GetDateFormat(),CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed)
+                ? parsed.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) : null;
+        }
+
         private void LoadData()
         {
-            _date.Text=DateTime.Today.ToString("yyyy-MM-dd");
-            if(_documentId==null){if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException("El C3 ya no existe.");_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=Convert.ToString(batch.Rows[0]["issueDate"]);_date.ReadOnly=true;}_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;return;}
+            _date.Text=DateTime.Today.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
+            if(_documentId==null){if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException("El C3 ya no existe.");_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=FormatDateForInput(Convert.ToString(batch.Rows[0]["issueDate"]));_date.ReadOnly=true;}_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;return;}
             var h=_db.Query(_offer?"SELECT * FROM offers WHERE id=@id":"SELECT * FROM invoices WHERE id=@id",Database.P("@id",_documentId));
             if(h.Rows.Count==0)throw new InvalidOperationException("El documento no existe.");
-            var r=h.Rows[0]; _number.Text=Convert.ToString(r["number"]); _date.Text=Convert.ToString(r["issueDate"]); _due.Text=Convert.ToString(r[_offer?"validUntil":"dueDate"]); _notes.Text=Convert.ToString(r["notes"]); _terms.Text=Convert.ToString(r["paymentTerms"]); _payment.Text=Convert.ToString(r["paymentMethod"]); _operation.Text=Convert.ToString(r["operation"]); _contract.Text=Convert.ToString(r["contract"]);
+            var r=h.Rows[0]; _number.Text=Convert.ToString(r["number"]); _date.Text=FormatDateForInput(Convert.ToString(r["issueDate"])); _due.Text=FormatDateForInput(Convert.ToString(r[_offer?"validUntil":"dueDate"])); _notes.Text=Convert.ToString(r["notes"]); _terms.Text=Convert.ToString(r["paymentTerms"]); _payment.Text=Convert.ToString(r["paymentMethod"]); _operation.Text=Convert.ToString(r["operation"]); _contract.Text=Convert.ToString(r["contract"]);
             if(r["clientId"]!=DBNull.Value)_client.SelectedValue=Convert.ToString(r["clientId"]);
             var lines=_db.Query("SELECT * FROM document_lines WHERE documentId=@id AND documentType=@type ORDER BY rowid",Database.P("@id",_documentId),Database.P("@type",_offer?"OFERTA":"FACTURA"));
             foreach(DataRow line in lines.Rows)
@@ -302,7 +340,9 @@ namespace FacturasRapidas.Windows
 
         private string NextNumber()
         {
-            var table=_db.Query(_offer?"SELECT number FROM offers WHERE substr(issueDate,1,7)=@month":"SELECT number FROM invoices WHERE substr(issueDate,1,7)=@month",Database.P("@month",_date.Text.Length>=7?_date.Text.Substring(0,7):DateTime.Today.ToString("yyyy-MM")));
+            var iso=ParseDateToIso(_date.Text);
+            var month=String.IsNullOrWhiteSpace(iso)?DateTime.Today.ToString("yyyy-MM"):iso.Substring(0,7);
+            var table=_db.Query(_offer?"SELECT number FROM offers WHERE substr(issueDate,1,7)=@month":"SELECT number FROM invoices WHERE substr(issueDate,1,7)=@month",Database.P("@month",month));
             var prefix=_offer?"OF-":"FA-"; long max=0;
             foreach(DataRow row in table.Rows){var n=Convert.ToString(row["number"]); long value; var digits=new string(n.Reverse().TakeWhile(Char.IsDigit).Reverse().ToArray()); if(Int64.TryParse(digits,out value)&&value>max)max=value;}
             return prefix+(max+1).ToString("D6",CultureInfo.InvariantCulture);
@@ -332,7 +372,8 @@ namespace FacturasRapidas.Windows
         private void SaveDocument()
         {
             if(String.IsNullOrWhiteSpace(_number.Text))throw new InvalidOperationException("El número es obligatorio.");
-            DateTime parsed;if(!DateTime.TryParseExact(_date.Text,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))throw new InvalidOperationException("La fecha debe usar AAAA-MM-DD.");
+            var issueDateIso=ParseDateToIso(_date.Text);
+            DateTime parsed;if(!DateTime.TryParseExact(issueDateIso??String.Empty,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))throw new InvalidOperationException("La fecha no es válida según el formato configurado.");
             var clientId=_client.SelectedValue==null?null:Convert.ToString(_client.SelectedValue);
             if(String.IsNullOrWhiteSpace(clientId))throw new InvalidOperationException("Selecciona un cliente.");
             var lines=_lines.Rows.Cast<DataGridViewRow>().Where(r=>!r.IsNewRow).ToList(); if(lines.Count==0)throw new InvalidOperationException("Agrega al menos un concepto.");
@@ -359,7 +400,7 @@ namespace FacturasRapidas.Windows
                     cmd.Transaction=transaction;
                     if(_offer)cmd.CommandText="INSERT OR REPLACE INTO offers(id,number,clientId,issueDate,validUntil,status,total,convertedInvoiceId,notes,paymentTerms,subtotal,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Id) VALUES(@id,@number,@client,@date,@due,'EMITIDA',@total,NULL,@notes,@terms,@subtotal,@surcharge,@payment,@operation,@contract,'',@c3)";
                     else cmd.CommandText="INSERT OR REPLACE INTO invoices(id,number,clientId,issueDate,status,subtotal,total,notes,dueDate,paymentTerms,surchargeTotal,paymentMethod,operation,contract,totalInWords,c3Reference,c3Id) VALUES(@id,@number,@client,@date,'EMITIDA',@subtotal,@total,@notes,@due,@terms,@surcharge,@payment,@operation,@contract,'','',@c3)";
-                    cmd.Parameters.AddWithValue("@id",id);cmd.Parameters.AddWithValue("@number",_number.Text.Trim());cmd.Parameters.AddWithValue("@client",clientId);cmd.Parameters.AddWithValue("@date",_date.Text);cmd.Parameters.AddWithValue("@due",_due.Text);cmd.Parameters.AddWithValue("@notes",_notes.Text);cmd.Parameters.AddWithValue("@terms",_terms.Text);cmd.Parameters.AddWithValue("@payment",_payment.Text);cmd.Parameters.AddWithValue("@operation",_operation.Text);cmd.Parameters.AddWithValue("@contract",_contract.Text);cmd.Parameters.AddWithValue("@subtotal",BillingRules.Store(subtotal));cmd.Parameters.AddWithValue("@surcharge",BillingRules.Store(surTotal));cmd.Parameters.AddWithValue("@total",BillingRules.Store(subtotal+surTotal));cmd.Parameters.AddWithValue("@c3",_c3Id==null?(object)DBNull.Value:_c3Id);cmd.ExecuteNonQuery();
+                    cmd.Parameters.AddWithValue("@id",id);cmd.Parameters.AddWithValue("@number",_number.Text.Trim());cmd.Parameters.AddWithValue("@client",clientId);cmd.Parameters.AddWithValue("@date",issueDateIso);cmd.Parameters.AddWithValue("@due",ParseDateToIso(_due.Text));cmd.Parameters.AddWithValue("@notes",_notes.Text);cmd.Parameters.AddWithValue("@terms",_terms.Text);cmd.Parameters.AddWithValue("@payment",_payment.Text);cmd.Parameters.AddWithValue("@operation",_operation.Text);cmd.Parameters.AddWithValue("@contract",_contract.Text);cmd.Parameters.AddWithValue("@subtotal",BillingRules.Store(subtotal));cmd.Parameters.AddWithValue("@surcharge",BillingRules.Store(surTotal));cmd.Parameters.AddWithValue("@total",BillingRules.Store(subtotal+surTotal));cmd.Parameters.AddWithValue("@c3",_c3Id==null?(object)DBNull.Value:_c3Id);cmd.ExecuteNonQuery();
                     cmd.Parameters.Clear();cmd.CommandText="DELETE FROM document_lines WHERE documentId=@id AND documentType=@type";cmd.Parameters.AddWithValue("@id",id);cmd.Parameters.AddWithValue("@type",type);cmd.ExecuteNonQuery();
                     foreach(var line in normalized){cmd.Parameters.Clear();cmd.CommandText="INSERT INTO document_lines(id,documentId,documentType,productId,description,quantity,unitPrice,lineTotal,productCode,unit,surchargePercent,surchargeAmount,warehouse) VALUES(@id,@doc,@type,@product,@description,@quantity,@price,@total,@code,@unit,@percent,@surcharge,'')";cmd.Parameters.AddWithValue("@id",line[0]);cmd.Parameters.AddWithValue("@doc",line[1]);cmd.Parameters.AddWithValue("@type",line[2]);cmd.Parameters.AddWithValue("@product",line[3]??(object)DBNull.Value);cmd.Parameters.AddWithValue("@description",line[4]);cmd.Parameters.AddWithValue("@quantity",line[5]);cmd.Parameters.AddWithValue("@price",line[6]);cmd.Parameters.AddWithValue("@total",line[7]);cmd.Parameters.AddWithValue("@code",line[8]);cmd.Parameters.AddWithValue("@unit",line[9]);cmd.Parameters.AddWithValue("@percent",line[10]);cmd.Parameters.AddWithValue("@surcharge",line[11]);cmd.ExecuteNonQuery();}
                 }

@@ -1,7 +1,12 @@
-name: APK Release
+name: Lanzamiento conjunto
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión a publicar (ejemplo: 0.4.0)"
+        required: true
+        type: string
   push:
     tags:
       - "v*"
@@ -10,50 +15,137 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    name: Compilar APK release con firma Android predeterminada
+  prepare:
+    name: Preparar versión
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - id: version
+        name: Resolver versión
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="${{ inputs.version }}"
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Versión no válida: $VERSION"
+            exit 1
+          fi
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+
+  android:
+    name: APK Android
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar código
-        uses: actions/checkout@v4
-      - name: Configurar JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-      - name: Configurar Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Preparar firma estable de Android
+      - name: Preparar firma Android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Falta el secreto ANDROID_KEYSTORE_BASE64."; exit 1; }
-          test -n "$ANDROID_STORE_PASSWORD" || { echo "Falta el secreto ANDROID_STORE_PASSWORD."; exit 1; }
-          test -n "$ANDROID_KEY_ALIAS" || { echo "Falta el secreto ANDROID_KEY_ALIAS."; exit 1; }
-          test -n "$ANDROID_KEY_PASSWORD" || { echo "Falta el secreto ANDROID_KEY_PASSWORD."; exit 1; }
-          KEYSTORE_PATH="$RUNNER_TEMP/facturas-rapidas-release.jks"
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Falta ANDROID_KEYSTORE_BASE64"; exit 1; }
+          test -n "$ANDROID_STORE_PASSWORD" || { echo "Falta ANDROID_STORE_PASSWORD"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "Falta ANDROID_KEY_ALIAS"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "Falta ANDROID_KEY_PASSWORD"; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/facturas-rapidas.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/facturas-rapidas.jks" >> "$GITHUB_ENV"
           echo "ANDROID_STORE_PASSWORD=$ANDROID_STORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
-
-      - name: Compilar APK release
-        run: gradle :app:assembleRelease
-      - name: Publicar APK como artefacto
-        uses: actions/upload-artifact@v4
+      - name: Compilar APK con versión de lanzamiento
+        run: gradle -PreleaseVersion=${{ needs.prepare.outputs.version }} :app:assembleRelease
+      - name: Preparar APK con versión en el nombre
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          cp app/build/outputs/apk/release/*.apk "artifacts/Facturas-Rapidas-Android-${{ needs.prepare.outputs.version }}.apk"
+      - uses: actions/upload-artifact@v4
         with:
-          name: Facturas-Rapidas-release
-          path: app/build/outputs/apk/release/*.apk
+          name: Facturas-Rapidas-Android
+          path: artifacts/*.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Crear GitHub Release para etiquetas
-        if: startsWith(github.ref, 'refs/tags/')
+
+  windows:
+    name: Windows Setup y ZIP portable x86
+    needs: prepare
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Restaurar paquetes
+        run: nuget restore windows/FacturasRapidas.Windows.sln
+      - name: Compilar Windows x86
+        shell: pwsh
+        run: msbuild windows/FacturasRapidas.Windows.sln /m /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
+      - name: Preparar SQLite x86 y ejecutar pruebas
+        shell: pwsh
+        run: |
+          $package = "windows/packages/SourceGear.sqlite3.3.55.0"
+          $native = Get-ChildItem $package -Filter "e_sqlite3.dll" -Recurse | Where-Object { $_.FullName -match "win-x86|x86" } | Select-Object -First 1
+          if ($null -eq $native) { $native = Get-ChildItem $package -Filter "e_sqlite3.dll" -Recurse | Select-Object -First 1 }
+          if ($null -eq $native) { throw "No se encontró e_sqlite3.dll." }
+          Copy-Item $native.FullName "windows/FacturasRapidas.Windows/bin/Release/e_sqlite3.dll" -Force
+          $exe = "windows/FacturasRapidas.Windows/bin/Release/FacturasRapidas.Windows.exe"
+          $test = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru -NoNewWindow
+          if ($test.ExitCode -ne 0) { throw "Fallaron las pruebas Windows: $($test.ExitCode)" }
+      - name: Crear ZIP portable
+        shell: pwsh
+        run: |
+          $source = "windows/FacturasRapidas.Windows/bin/Release"
+          New-Item -ItemType Directory -Force -Path "artifacts/portable/Facturas-Rapidas-Windows-x86" | Out-Null
+          Copy-Item "$source/*" "artifacts/portable/Facturas-Rapidas-Windows-x86/" -Recurse -Force
+          Compress-Archive -Path "artifacts/portable/Facturas-Rapidas-Windows-x86" -DestinationPath "artifacts/Facturas-Rapidas-Windows-x86-${{ needs.prepare.outputs.version }}.zip" -Force
+      - name: Compilar Setup en español
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
+          choco install innosetup --no-progress -y
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { throw "No se encontró Inno Setup." }
+          & $compiler /DAppVersion=${{ needs.prepare.outputs.version }} windows/installer/FacturasRapidas.iss
+          if ($LASTEXITCODE -ne 0) { throw "Falló el instalador." }
+          New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
+          Copy-Item "artifacts/FacturasRapidas-Setup-${{ needs.prepare.outputs.version }}.exe" "artifacts/Facturas-Rapidas-Windows-Setup-${{ needs.prepare.outputs.version }}.exe" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Facturas-Rapidas-Windows
+          path: |
+            artifacts/Facturas-Rapidas-Windows-x86-${{ needs.prepare.outputs.version }}.zip
+            artifacts/Facturas-Rapidas-Windows-Setup-${{ needs.prepare.outputs.version }}.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publicar los tres instalables
+    needs: [prepare, android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+      - name: Publicar GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/*.apk
+          tag_name: v${{ needs.prepare.outputs.version }}
+          name: Facturas Rápidas v${{ needs.prepare.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          files: |
+            release-assets/Facturas-Rapidas-Android/*.apk
+            release-assets/Facturas-Rapidas-Windows/*.zip
+            release-assets/Facturas-Rapidas-Windows/*.exe
