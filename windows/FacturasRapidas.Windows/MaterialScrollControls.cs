@@ -251,8 +251,15 @@ namespace FacturasRapidas.Windows
                 Padding = new Padding(0),
                 BackColor = Color.Transparent
             };
+            _scrollBar = new MaterialScrollBar
+            {
+                Width = 12,
+                Visible = false,
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right
+            };
             _viewport.Controls.Add(ContentPanel);
-            _scrollBar = new MaterialScrollBar { Dock = DockStyle.Right, Width = 12, Visible = false };
+            _viewport.Controls.Add(_scrollBar);
+            _scrollBar.BringToFront();
             _scrollBar.ValueChanged += delegate { ContentPanel.Top = -_scrollBar.Value; };
             ContentPanel.ControlAdded += delegate(object sender, ControlEventArgs e)
             {
@@ -263,7 +270,6 @@ namespace FacturasRapidas.Windows
             ContentPanel.ControlRemoved += delegate { ScheduleLayout(); };
             _viewport.Resize += delegate { ScheduleLayout(); };
             Controls.Add(_viewport);
-            Controls.Add(_scrollBar);
             MouseWheel += HandleMouseWheel;
         }
 
@@ -323,8 +329,12 @@ namespace FacturasRapidas.Windows
             {
                 int viewportWidth = Math.Max(0, _viewport.ClientSize.Width);
                 int viewportHeight = Math.Max(0, _viewport.ClientSize.Height);
+                int contentWidth = Math.Max(0, viewportWidth - _scrollBar.Width);
 
-                if (ContentPanel.Width != viewportWidth) ContentPanel.Width = viewportWidth;
+                // Reserve the scrollbar lane even while hidden. This prevents a width/height
+                // feedback loop when wrapped content crosses the vertical-scroll threshold.
+                _scrollBar.Bounds = new Rectangle(contentWidth, 0, _scrollBar.Width, viewportHeight);
+                if (ContentPanel.Width != contentWidth) ContentPanel.Width = contentWidth;
                 ContentPanel.PerformLayout();
 
                 int contentHeight = 0;
