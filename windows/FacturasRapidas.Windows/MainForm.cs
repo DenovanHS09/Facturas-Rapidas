@@ -571,77 +571,11 @@ namespace FacturasRapidas.Windows
 
         private static string LicenseText(string title)
         {
-            if(title.StartsWith("MIT",StringComparison.OrdinalIgnoreCase))return @"MIT License
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the ""Software""), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED ""AS IS"", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.";
-            if(title.StartsWith("Eclipse",StringComparison.OrdinalIgnoreCase))return @"Eclipse Public License - v 1.0
-
-THE ACCOMPANYING PROGRAM IS PROVIDED UNDER THE TERMS OF THIS ECLIPSE PUBLIC LICENSE (""AGREEMENT""). ANY USE, REPRODUCTION OR DISTRIBUTION OF THE PROGRAM CONSTITUTES RECIPIENT'S ACCEPTANCE OF THIS AGREEMENT.
-
-1. DEFINITIONS
-""Contribution"" means the initial code and documentation and subsequent changes or additions distributed by a Contributor.
-""Contributor"" means any person or entity that distributes the Program.
-""Licensed Patents"" mean patent claims licensable by a Contributor which are necessarily infringed by use or sale of its Contribution.
-""Program"" means the Contributions distributed in accordance with this Agreement.
-""Recipient"" means anyone who receives the Program under this Agreement.
-""Derivative Works"" shall mean any work based upon the Program.
-
-2. GRANT OF RIGHTS
-Each Contributor grants Recipient a non-exclusive, worldwide, royalty-free copyright license to reproduce, prepare derivative works of, publicly display, publicly perform, distribute and sublicense the Contribution, and a corresponding patent license to make, use, sell, offer to sell, import and otherwise transfer the Contribution.
-
-3. REQUIREMENTS
-A Contributor may distribute object code under its own license provided it complies with this Agreement and does not limit rights in source code. Source code distributions must remain under this Agreement. Copyright notices and disclaimers must be retained and contributors identified.
-
-4. COMMERCIAL DISTRIBUTION
-Commercial distributors may accept certain responsibilities toward end users, business partners and the like, provided distribution does not create liability for other Contributors.
-
-5. NO WARRANTY
-EXCEPT AS EXPRESSLY SET FORTH IN THIS AGREEMENT, THE PROGRAM IS PROVIDED ON AN ""AS IS"" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED.
-
-6. DISCLAIMER OF LIABILITY
-EXCEPT AS EXPRESSLY SET FORTH IN THIS AGREEMENT, NEITHER RECIPIENT NOR ANY CONTRIBUTORS SHALL HAVE ANY LIABILITY FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES ARISING OUT OF THIS AGREEMENT OR THE USE OF THE PROGRAM.
-
-7. GENERAL
-If any provision is invalid or unenforceable, it shall be reformed to the minimum extent necessary. This Agreement is governed by the laws specified in the Program's applicable notices.";
-            return @"Apache License
-Version 2.0, January 2004
-http://www.apache.org/licenses/
-
-TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
-
-1. Definitions.
-""License"" means the terms and conditions for use, reproduction, and distribution defined by Sections 1 through 9.
-""Licensor"" means the copyright owner or entity authorized to grant the License.
-""Legal Entity"" means the union of the acting entity and entities that control, are controlled by, or are under common control with it.
-""You"" means an individual or Legal Entity exercising permissions granted by this License.
-""Source"" form means the preferred form for making modifications.
-""Object"" form means any form resulting from mechanical transformation or translation of a Source form.
-""Work"" means the work of authorship made available under this License.
-""Derivative Works"" means any work based on or derived from the Work.
-""Contribution"" means any work intentionally submitted for inclusion in the Work.
-""Contributor"" means the Licensor and any entity on whose behalf a Contribution has been received and incorporated.
-
-2. Grant of Copyright License. Each Contributor grants You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and Derivative Works in Source or Object form.
-
-3. Grant of Patent License. Each Contributor grants You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work.
-
-4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works in any medium, with or without modifications, provided that You give recipients a copy of this License; mark modified files; retain copyright, patent, trademark and attribution notices; and include applicable NOTICE attributions.
-
-5. Submission of Contributions. Contributions intentionally submitted for inclusion in the Work are under this License unless otherwise stated.
-
-6. Trademarks. This License does not grant permission to use trade names, trademarks, service marks, or product names of the Licensor except as required for reasonable and customary use.
-
-7. Disclaimer of Warranty. Unless required by law or agreed in writing, Licensor provides the Work on an ""AS IS"" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, express or implied.
-
-8. Limitation of Liability. No Contributor shall be liable for damages arising from this License or use or inability to use the Work, including direct, indirect, special, incidental, or consequential damages.
-
-9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works, You may offer support, warranty, indemnity, or other liability obligations only on your own responsibility.
-
-END OF TERMS AND CONDITIONS";
+            string file=title.StartsWith("Apache",StringComparison.OrdinalIgnoreCase)?"Apache-2.0.txt":
+                title.StartsWith("Eclipse",StringComparison.OrdinalIgnoreCase)?"EPL-1.0.txt":"MIT.txt";
+            string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Licenses",file);
+            if(!File.Exists(path))throw new FileNotFoundException("No se encontró el texto completo de la licencia "+title+".",path);
+            return File.ReadAllText(path);
         }
 
         private static void ShowLicenseDialog(string title,string text)
