@@ -89,7 +89,7 @@ namespace FacturasRapidas.Windows
                 else
                 {
                     bottom.ColumnCount=2; bottom.RowCount=1;
-                    bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58));
+                    bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,35)); bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,65));
                     bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));
                     bottom.Controls.Add(notesPanel,0,0); bottom.Controls.Add(details,1,0);
                 }
