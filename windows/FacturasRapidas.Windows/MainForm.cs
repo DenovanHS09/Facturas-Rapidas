@@ -280,7 +280,7 @@ namespace FacturasRapidas.Windows
                 var chosen=PickMonth(selectedMonth);
                 if(chosen.HasValue){selectedMonth=new DateTime(chosen.Value.Year,chosen.Value.Month,1);monthButtonText(monthButton,selectedMonth);if(reload!=null)reload();}
             });
-            monthButton.Width=190;
+            monthButton.Width=220;
             monthButtonText(monthButton,selectedMonth);
             reload=delegate{
                 var data=_db.Query("SELECT d.id,d.number,d.issueDate,c.name AS client,d.total FROM "+table+" d LEFT JOIN clients c ON c.id=d.clientId WHERE substr(d.issueDate,1,7)=@month ORDER BY d.rowid DESC",
@@ -299,7 +299,7 @@ namespace FacturasRapidas.Windows
         }
         private static void monthButtonText(Control button,DateTime month)
         {
-            button.Text="Mes: "+month.ToString("MMMM yyyy",new CultureInfo("es"));
+            button.Text="Cambiar mes: "+month.ToString("MMMM yyyy",new CultureInfo("es"));
         }
         private static DateTime SetSelectedMonth(string isoDate,DateTime selectedMonth,Control button)
         {
@@ -392,7 +392,7 @@ namespace FacturasRapidas.Windows
                 var chosen=PickMonth(selectedMonth);
                 if(chosen.HasValue){selectedMonth=new DateTime(chosen.Value.Year,chosen.Value.Month,1);monthButtonText(monthButton,selectedMonth);if(reload!=null)reload();}
             });
-            monthButton.Width=190;monthButtonText(monthButton,selectedMonth);
+            monthButton.Width=220;monthButtonText(monthButton,selectedMonth);
             reload=delegate{
                 var data=_db.Query("SELECT b.id,b.number,b.name,b.issueDate,c.name AS client,(SELECT COUNT(*) FROM invoices i WHERE i.c3Id=b.id) AS invoices,(SELECT COUNT(*) FROM offers o WHERE o.c3Id=b.id) AS offers FROM c3_batches b LEFT JOIN clients c ON c.id=b.clientId WHERE substr(b.issueDate,1,7)=@month ORDER BY b.rowid DESC",
                     Database.P("@month",selectedMonth.ToString("yyyy-MM",CultureInfo.InvariantCulture)));
