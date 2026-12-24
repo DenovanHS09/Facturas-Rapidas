@@ -49,7 +49,7 @@ namespace FacturasRapidas.Windows
             var brand=new Label{Dock=DockStyle.Top,Height=78,Text="FACTURAS\r\nRÁPIDAS",Font=TypeScale.TitleLarge,ForeColor=Color.White,Padding=new Padding(10,5,0,0)};
             var menu=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,BackColor=nav.BackColor,Padding=new Padding(0,12,0,0)};
             var navigationToolTip=new ToolTip();
-            foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos","Acerca de"})
+            foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos","Info"})
             {
                 var b=new MaterialButton{Text=item,Glyph=NavigationGlyph(item),Tag=item,AccessibleName=item,Width=160,Height=42,ButtonHeight=40,CornerRadius=22,Variant=MaterialButtonVariant.Text,TextAlign=ContentAlignment.MiddleLeft,Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
                 navigationToolTip.SetToolTip(b,item);
@@ -95,7 +95,7 @@ namespace FacturasRapidas.Windows
         {
             _title.Text=page;_subtitle.Text=page=="Inicio"?"Resumen de actividad y documentos":"Administración local · Sin conexión";foreach(Control old in _content.Controls.Cast<Control>().ToArray()){_content.Controls.Remove(old);old.Dispose();}
             foreach(var item in _navigationButtons){var active=String.Equals(Convert.ToString(item.Tag),page,StringComparison.OrdinalIgnoreCase);var material=item as MaterialButton;if(material!=null){material.Variant=active?MaterialButtonVariant.Filled:MaterialButtonVariant.Text;material.CornerRadius=22;material.ButtonHeight=40;material.Height=42;material.OutlineColor=Color.Transparent;}}
-            if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="Configuración")ShowSettings();else if(page=="Acerca de")ShowAbout();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
+            if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="Configuración")ShowSettings();else if(page=="Info")ShowAbout();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
         }
         private void Dashboard()
         {
@@ -204,7 +204,7 @@ namespace FacturasRapidas.Windows
                 case "Empresa":return MaterialIcons.Info;
                 case "Configuración":return MaterialIcons.Settings;
                 case "Respaldos":return MaterialIcons.Cloud;
-                case "Acerca de":return MaterialIcons.Info;
+                case "Info":return MaterialIcons.Info;
                 default:return MaterialIcons.Layers;
             }
         }
@@ -499,7 +499,7 @@ namespace FacturasRapidas.Windows
         private void ShowAbout()
         {
             var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=_background,Padding=new Padding(4)};
-            var heading=new Label{Text="Acerca de Facturas Rápidas",Dock=DockStyle.Top,Height=38,Font=TypeScale.HeadlineSmall,ForeColor=_ink};
+            var heading=new Label{Text="Info",Dock=DockStyle.Top,Height=38,Font=TypeScale.HeadlineSmall,ForeColor=_ink};
             var intro=new MaterialCard(12){Dock=DockStyle.Top,Height=160,Variant=MaterialCardVariant.Outlined,Padding=new Padding(20)};
             intro.Controls.Add(new Label{Dock=DockStyle.Top,Height=34,Text="Facturas Rápidas",Font=TypeScale.TitleLarge,ForeColor=_ink});
             intro.Controls.Add(new Label{Dock=DockStyle.Top,Height=72,Text="Aplicación local y sin conexión para gestionar facturas, ofertas, comprobantes C3, clientes y productos, además de generar documentos PDF e intercambiar copias de seguridad entre Android y Windows.",ForeColor=_muted});
@@ -609,6 +609,7 @@ namespace FacturasRapidas.Windows
             footer.Controls.Add(ActionButton("Añadir factura",true,delegate{AddDocument(false);}));
             footer.Controls.Add(ActionButton("Añadir oferta",false,delegate{AddDocument(true);}));
             footer.Controls.Add(ActionButton("Editar documento",false,delegate{EditSelected();}));
+            footer.Controls.Add(ActionButton("Duplicar",false,delegate{DuplicateSelected();}));
             footer.Controls.Add(ActionButton("Exportar PDF C3",false,ExportBatch));
             footer.Controls.Add(ActionButton("Cerrar",false,delegate{Close();}));
             Controls.Add(tabs);Controls.Add(footer);Controls.Add(header);
