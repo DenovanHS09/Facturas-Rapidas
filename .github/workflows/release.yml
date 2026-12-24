@@ -351,13 +351,7 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Mantener la medalla de descargas apuntando al tag del último lanzamiento.
-          README_FILE="README.md"
-          if [[ -f "$README_FILE" ]]; then
-            sed -i -E "s#(img\\.shields\\.io/github/downloads/\${GITHUB_REPOSITORY}/)[^/]+(/total\\?label=descargas%20última%20versión)#\\1\${TAG}\\2#g" "$README_FILE"
-          fi
-
-          git add "$NOTES_FILE" "$INDEX_FILE" "$README_FILE"
+          git add "$NOTES_FILE" "$INDEX_FILE"
           if ! git diff --cached --quiet; then
             git commit -m "docs: archivar notas de versión ${TAG}"
             git pull --rebase origin "$DEFAULT_BRANCH"
