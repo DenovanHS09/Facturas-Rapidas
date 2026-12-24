@@ -11,8 +11,11 @@
     <a href="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/windows-ci.yml"><img src="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Validación Windows x86"></a>
     <a href="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/codeql.yml"><img src="https://github.com/DenovanHS09/Facturas-Rapidas/actions/workflows/codeql.yml/badge.svg?branch=main" alt="Análisis de seguridad CodeQL"></a>
     <a href="https://github.com/DenovanHS09/Facturas-Rapidas/releases"><img src="https://img.shields.io/github/v/release/DenovanHS09/Facturas-Rapidas?display_name=tag&sort=semver&label=última%20versión" alt="Última versión"></a>
-    <a href="https://github.com/DenovanHS09/Facturas-Rapidas/releases/latest"><img src="https://img.shields.io/github/downloads/DenovanHS09/Facturas-Rapidas/v1.0.0/total?label=descargas%20última%20versión" alt="Descargas de la última versión"></a>
     <a href="https://github.com/DenovanHS09/Facturas-Rapidas"><img src="https://img.shields.io/github/stars/DenovanHS09/Facturas-Rapidas?style=flat&label=estrellas" alt="Estrellas del repositorio"></a>
+  </p>
+
+  <p>
+    <a href="https://github.com/DenovanHS09/Facturas-Rapidas"><img src="https://github-readme-stats.vercel.app/api/top-langs/?username=DenovanHS09&repo=Facturas-Rapidas&layout=compact&langs_count=10&hide_border=true&card_width=420" alt="Distribución porcentual de los lenguajes de programación"></a>
   </p>
 
   <p>
