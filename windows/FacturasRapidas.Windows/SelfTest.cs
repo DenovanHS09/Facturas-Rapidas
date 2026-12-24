@@ -15,6 +15,9 @@ namespace FacturasRapidas.Windows
     {
         public static void Run()
         {
+            FontManager.Initialize();
+            Assert(FontManager.SansFamily == "IBM Plex Sans", "Fuente IBM Plex Sans privada disponible en Windows");
+            Assert(FontManager.MonoFamily == "IBM Plex Mono", "Fuente IBM Plex Mono privada disponible en Windows");
             using (var scrollBar = new MaterialScrollBar())
             {
                 Assert(scrollBar.BackColor == System.Drawing.Color.Transparent, "Barra Material You admite fondo transparente");
@@ -69,7 +72,7 @@ namespace FacturasRapidas.Windows
                 var samplePage = samplePdf.AddPage();
                 using (var graphics = PdfSharp.Drawing.XGraphics.FromPdfPage(samplePage))
                 {
-                    var sampleFont = new PdfSharp.Drawing.XFont("Arial", 8);
+                    var sampleFont = new PdfSharp.Drawing.XFont(FontManager.SansFamily, 8);
                     var longWord = "PalabraExtremadamenteLargaSinEspacios";
                     var wrapped = PdfService.WrapText(graphics, longWord, sampleFont, 24);
                     Assert(String.Concat(wrapped) == longWord, "PDF conserva palabras largas al ajustar texto");
