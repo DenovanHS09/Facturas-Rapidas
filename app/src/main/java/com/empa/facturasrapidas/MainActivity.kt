@@ -393,8 +393,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         val innerWidth = (maxWidth - 10.dp).coerceAtLeast(0.dp)
                         val slotWidth = innerWidth / destinations.size
                         val indicatorWidth = minOf(96.dp, slotWidth * 0.92f)
-                        val targetOffset = (5.dp + slotWidth * selectedIndex + (slotWidth - indicatorWidth) / 2)
-                            .coerceIn(0.dp, maxWidth - indicatorWidth)
+                        val targetOffset = (slotWidth * selectedIndex + (slotWidth - indicatorWidth) / 2)
+                            .coerceIn(0.dp, innerWidth - indicatorWidth)
                         val indicatorOffset by androidx.compose.animation.core.animateDpAsState(
                             targetValue = targetOffset,
                             animationSpec = androidx.compose.animation.core.spring(
