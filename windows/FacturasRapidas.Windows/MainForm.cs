@@ -349,7 +349,7 @@ namespace FacturasRapidas.Windows
             var labels=new[]{"Nombre legal","Dirección","Ministerio","Organismo","Código empresa","Unidad","NIT","Teléfono","Correo","Beneficiario bancario","Cuenta bancaria","Sucursal bancaria","Preparado por","Cargo","Pie de página","Logotipo","Firma","Cuño"};
             var values=old.Rows.Count==0?new string[keys.Length]:keys.Select(k=>Convert.ToString(old.Rows[0][k])).ToArray();
             for(int i=15;i<18;i++)if(values[i].StartsWith("data:image/",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen incrustada]";else if(values[i].StartsWith("content://",StringComparison.OrdinalIgnoreCase))values[i]="[Imagen vinculada en Android]";
-            var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=_background,Padding=new Padding(4)};
+            var page=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=_background,Padding=new Padding(4)};
             var intro=new Label{Text="Perfil de empresa",Dock=DockStyle.Top,Height=30,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
             var hint=new Label{Text="Datos fiscales, bancarios y elementos gráficos utilizados en facturas, ofertas y documentos PDF.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
             var fields=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=4,Padding=new Padding(14),BackColor=_surface};
@@ -408,7 +408,7 @@ namespace FacturasRapidas.Windows
                     MessageBox.Show(this,"Perfil de empresa guardado.","Facturas Rápidas",MessageBoxButtons.OK,MessageBoxIcon.Information);
                 }catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
             });
-            actions.Controls.Add(save);page.Controls.Add(fields);page.Controls.Add(actions);page.Controls.Add(hint);page.Controls.Add(intro);_content.Controls.Add(page);
+            actions.Controls.Add(save);page.ContentPanel.Controls.Add(fields);page.ContentPanel.Controls.Add(actions);page.ContentPanel.Controls.Add(hint);page.ContentPanel.Controls.Add(intro);_content.Controls.Add(page);
         }
         private static string ResolveCompanyAsset(DataTable old,string column,string input)
         {
@@ -482,7 +482,7 @@ namespace FacturasRapidas.Windows
         {
             var previousMode=_themeMode;
             var previousAccent=_accentMode;
-            var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=_background,Padding=new Padding(4)};
+            var page=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=_background,Padding=new Padding(4)};
             var heading=new Label{Text="Configuración",Dock=DockStyle.Top,Height=32,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
             var description=new Label{Text="Personaliza la apariencia de escritorio y las opciones de generación de documentos.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
             var card=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=2,Padding=new Padding(18),BackColor=_surface};
@@ -522,7 +522,7 @@ namespace FacturasRapidas.Windows
                 MaterialYouTheme.SetMode(_themeMode);MaterialYouTheme.SetAccent(_accentMode);ApplyPalette();MessageBox.Show(this,"Configuración guardada.","Facturas Rápidas",MessageBoxButtons.OK,MessageBoxIcon.Information);
             }));
             actions.Controls.Add(Button("Cancelar",false,delegate{_themeMode=previousMode;_accentMode=previousAccent;MaterialYouTheme.SetMode(previousMode);MaterialYouTheme.SetAccent(previousAccent);ApplyPalette();Navigate("Configuración");}));
-            page.Controls.Add(card);page.Controls.Add(actions);page.Controls.Add(helper);page.Controls.Add(description);page.Controls.Add(heading);_content.Controls.Add(page);
+            page.ContentPanel.Controls.Add(card);page.ContentPanel.Controls.Add(actions);page.ContentPanel.Controls.Add(helper);page.ContentPanel.Controls.Add(description);page.ContentPanel.Controls.Add(heading);_content.Controls.Add(page);
         }
 
         private static void AddSettingRow(TableLayoutPanel card,string label,Control control,int row)
@@ -540,7 +540,7 @@ namespace FacturasRapidas.Windows
 
         private void ShowAbout()
         {
-            var page=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=_background,Padding=new Padding(4)};
+            var page=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=_background,Padding=new Padding(4)};
             var heading=new Label{Text="Info",Dock=DockStyle.Top,Height=38,Font=TypeScale.HeadlineSmall,ForeColor=_ink};
             var intro=new MaterialCard(12){Dock=DockStyle.Top,Height=160,Variant=MaterialCardVariant.Outlined,Padding=new Padding(20)};
             intro.Controls.Add(new Label{Dock=DockStyle.Top,Height=34,Text="Facturas Rápidas",Font=TypeScale.TitleLarge,ForeColor=_ink});
@@ -556,7 +556,7 @@ namespace FacturasRapidas.Windows
             AddLicense(licenses,"MIT License","PDFsharp para la generación de documentos PDF en Windows.");
             AddLicense(licenses,"Dominio público","SQLite y System.Data.SQLite.");
             var note=new Label{Text="Se mantienen los avisos y condiciones de las bibliotecas de terceros. Las marcas y componentes externos pertenecen a sus respectivos titulares.",Dock=DockStyle.Top,Height=44,ForeColor=_muted};
-            page.Controls.Add(licenses);page.Controls.Add(note);page.Controls.Add(licenseTitle);page.Controls.Add(intro);page.Controls.Add(heading);_content.Controls.Add(page);
+            page.ContentPanel.Controls.Add(licenses);page.ContentPanel.Controls.Add(note);page.ContentPanel.Controls.Add(licenseTitle);page.ContentPanel.Controls.Add(intro);page.ContentPanel.Controls.Add(heading);_content.Controls.Add(page);
         }
         private static void AddLicense(TableLayoutPanel parent,string title,string description)
         {
