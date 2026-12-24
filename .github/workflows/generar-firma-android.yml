@@ -1,0 +1,91 @@
+
+name: Generar firma Android (temporal)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-signing:
+    name: Generar keystore y credenciales
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Generar firma Android
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          KEYSTORE="facturas-rapidas-release.jks"
+          ALIAS="facturas-rapidas"
+
+          STORE_PASSWORD="$(openssl rand -hex 24)"
+          KEY_PASSWORD="$STORE_PASSWORD"
+
+          echo "::add-mask::$STORE_PASSWORD"
+          echo "::add-mask::$KEY_PASSWORD"
+
+          keytool -genkeypair \
+            -noprompt \
+            -storetype JKS \
+            -keystore "$KEYSTORE" \
+            -alias "$ALIAS" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "$STORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            -dname "CN=Facturas Rapidas, OU=Android, O=Facturas Rapidas, C=CU"
+
+          keytool -list \
+            -keystore "$KEYSTORE" \
+            -storepass "$STORE_PASSWORD" \
+            -alias "$ALIAS"
+
+          base64 -w 0 "$KEYSTORE" > ANDROID_KEYSTORE_BASE64.txt
+
+          {
+            echo "FIRMA ANDROID - FACTURAS RAPIDAS"
+            echo
+            echo "Archivo: $KEYSTORE"
+            echo "Tipo: JKS"
+            echo "Alias: $ALIAS"
+            echo
+            echo "REPOSITORY SECRETS QUE DEBES CREAR:"
+            echo
+            echo "ANDROID_KEYSTORE_BASE64:"
+            echo "Contenido completo de ANDROID_KEYSTORE_BASE64.txt"
+            echo
+            echo "ANDROID_STORE_PASSWORD:"
+            echo "$STORE_PASSWORD"
+            echo
+            echo "ANDROID_KEY_ALIAS:"
+            echo "$ALIAS"
+            echo
+            echo "ANDROID_KEY_PASSWORD:"
+            echo "$KEY_PASSWORD"
+            echo
+            echo "IMPORTANTE:"
+            echo "Conserva una copia segura del archivo JKS."
+            echo "No pierdas esta clave: se necesita para actualizar la aplicación."
+          } > INSTRUCCIONES.txt
+
+          echo "Firma generada y validada correctamente."
+
+      - name: Preparar artefacto temporal
+        uses: actions/upload-artifact@v4
+        with:
+          name: firma-android-temporal
+          path: |
+            facturas-rapidas-release.jks
+            ANDROID_KEYSTORE_BASE64.txt
+            INSTRUCCIONES.txt
+          retention-days: 1
