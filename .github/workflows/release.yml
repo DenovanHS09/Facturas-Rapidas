@@ -155,7 +155,7 @@ jobs:
           $content = $content -replace 'AssemblyFileVersion\("[^"]+"\)', "AssemblyFileVersion(`"$version.0`")"
           Set-Content -Path $assemblyInfo -Value $content -Encoding UTF8
       - name: Configurar MSBuild
-        uses: microsoft/setup-msbuild@v2
+        uses: microsoft/setup-msbuild@v3
       - name: Restaurar paquetes NuGet
         run: nuget restore windows/FacturasRapidas.Windows.sln
       - name: Compilar Windows x86
