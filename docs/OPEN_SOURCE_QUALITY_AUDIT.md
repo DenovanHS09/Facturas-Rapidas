@@ -39,4 +39,4 @@ La ejecución correcta de CI no sustituye las pruebas manuales en los dispositiv
 
 ## Criterio de aceptación
 
-Una integración no se considera terminada solo porque compile. Los cambios de interfaz deben conservar la coherencia visual y la compatibilidad objetivo; los cambios de persistencia deben conservar los datos existentes y superar las pruebas de respaldo y restauración. No se sustituuyen bibliotecas ni motores de PDF sin una evaluación comparativa y una decisión explícita.
+Una integración no se considera terminada solo porque compile. Los cambios de interfaz deben conservar la coherencia visual y la compatibilidad objetivo; los cambios de persistencia deben conservar los datos existentes y superar las pruebas de respaldo y restauración. No se sustituyen bibliotecas ni motores de PDF sin una evaluación comparativa y una decisión explícita.
