@@ -1658,9 +1658,9 @@ private fun parseReleaseMarkdown(markdown: String): List<ReleaseMarkdownBlock> {
     while (index < lines.size) {
         val line = lines[index].trim()
         when {
-            line.startsWith("\`\`\`") || line.startsWith("~~~") -> {
+            line.startsWith("```") || line.startsWith("~~~") -> {
                 flushParagraph()
-                val fence = line.takeWhile { it == '\`' || it == '~' }
+                val fence = line.takeWhile { it == '`' || it == '~' }
                 val code = mutableListOf<String>()
                 index++
                 while (index < lines.size && !lines[index].trimStart().startsWith(fence)) {
@@ -1717,7 +1717,7 @@ private fun parseReleaseMarkdown(markdown: String): List<ReleaseMarkdownBlock> {
 
 private fun formatReleaseMarkdown(value: String): androidx.compose.ui.text.AnnotatedString =
     androidx.compose.ui.text.buildAnnotatedString {
-        val token = Regex("""(\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\`([^\`]+)\`|\*([^*]+)\*|_([^_]+)_|\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://\S+))""")
+        val token = Regex("""(\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|`([^`]+)`|\*([^*]+)\*|_([^_]+)_|\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://\S+))""")
         var cursor = 0
         token.findAll(value).forEach { match ->
             append(value.substring(cursor, match.range.first))
@@ -1779,7 +1779,7 @@ private fun ReleaseNotesDialog(release: UpdateManager.ReleaseInfo, onDismiss: ()
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Notas de versión")
                 Text(
-                    "Facturas Rápidas · v\${release.version}",
+                    "Facturas Rápidas · v${release.version}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1812,7 +1812,7 @@ private fun ReleaseNotesDialog(release: UpdateManager.ReleaseInfo, onDismiss: ()
                                 verticalAlignment = androidx.compose.ui.Alignment.Top
                             ) {
                                 Text(
-                                    if (block.ordered) "\${block.number}." else "•",
+                                    if (block.ordered) "${block.number}." else "•",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
