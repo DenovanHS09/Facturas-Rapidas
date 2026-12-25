@@ -1,41 +1,62 @@
 # Facturas Rápidas para Windows
 
+<p align="center"><strong>🇪🇸 Español</strong> · <a href="WINDOWS-PORT.en.md">🇬🇧 English</a></p>
+
 ## Objetivo
-Aplicación de escritorio offline, priorizando Windows 7 SP1 de 32 bits. Stack: C# WinForms, .NET Framework 4.8, SQLite y PDFsharp GDI. El intercambio es mediante archivos, sin sincronización de red.
 
-## Funciones incluidas en esta iteración
-- Panel de inicio y navegación Material You Desktop.
-- Almacenamiento SQLite local con las siete tablas funcionales del esquema Android Room v7.
-- Gestión de clientes y productos (alta, edición y eliminación).
-- Perfil de empresa con logotipo, firma y cuño mediante rutas de imagen y logotipo incrustado.
-- Configuración de tema adaptativo/claro/oscuro, precisión de precios, color y formato de fecha PDF.
-- Editor visual para arrastrar y redimensionar firma y cuño sobre una factura de ejemplo.
-- Facturas y ofertas con líneas múltiples, cantidades, precios decimales, recargo por línea, observaciones y numeración independiente.
-- Edición de borradores, duplicación y eliminación controlada.
-- Conversión de oferta a factura conservando líneas y condiciones.
-- Creación de grupos C3 y creación de facturas/ofertas asociadas.
-- Generación, vista previa mediante visor PDF e impresión desde el visor predeterminado.
-- PDF combinado de facturas C3.
-- Importación/exportación de respaldos SQLite con comprobación de integridad, tablas requeridas y copia de recuperación.
-- Pruebas automáticas de reglas monetarias, Room identity hash, integridad, restauración válida y rechazo de respaldos corruptos en CI.
+Aplicación de escritorio local y sin conexión, compilada para Windows x86 (32 bits). El proyecto utiliza C# 7.3, Windows Forms, .NET Framework 4.8, SQLite y PDFsharp GDI. El objetivo técnico de compatibilidad incluye Windows 7 SP1 de 32 bits.
 
-## Datos y compatibilidad Android
-La base de datos de Windows usa el mismo nombre facturas-rapidas.db, versión funcional 7 y columnas de las entidades Android. Los importadores preservan el archivo SQLite completo, incluidas tablas internas que no se reconstruyen.
+## Funciones de escritorio
 
-Windows y Android intercambian el mismo archivo SQLite .db. Windows escribe la tabla room_master_table con el identity hash del esquema Room v7 de la versión Android y respeta el user_version y los defaults de migración. Android y Windows verifican integrity_check, tablas obligatorias, versión e identity hash antes de restaurar. La prueba física de ida y vuelta sigue siendo obligatoria antes de usar respaldos de producción.
+- Panel de inicio y navegación con componentes Material 3.
+- Gestión local de clientes y productos.
+- Perfil de empresa con datos institucionales, logotipo, firma y cuño.
+- Configuración de tema, color de acento, precisión de precios y presentación de fechas.
+- Facturas y ofertas con varias líneas, cantidades, precios, recargos por línea y observaciones.
+- Numeración independiente, edición, duplicación y conversión de ofertas en facturas.
+- Creación y organización de grupos C3 y documentos asociados.
+- Importación de libros XLSX C3.
+- Generación, vista previa, impresión y exportación de documentos PDF.
+- Exportación e importación de copias de seguridad SQLite.
 
-## Windows 7
-.NET Framework 4.8 requiere Windows 7 SP1 y las actualizaciones de soporte correspondientes. La compilación CI en Windows Server 2022 valida el objetivo x86, pero no sustituye la instalación y ejecución en el equipo Windows 7 SP1 real. Windows 7 está fuera de soporte de seguridad; se recomienda mantener este equipo offline.
+La disponibilidad y presentación de algunas funciones pueden variar entre Windows y Android.
 
-## Comprobaciones
-El workflow Validación Windows x86 restaura NuGet, compila Release x86, ejecuta --self-test y publica el paquete portable como artefacto. La versión no se considera validada físicamente hasta probarla en Windows 7 SP1 x86.
+## Datos y compatibilidad con Android
 
-## Próximos criterios de prueba manual
-1. Crear cliente y producto; cerrar y abrir; confirmar persistencia.
-2. Crear factura con varias líneas y recargos distintos; comparar importes con Android.
-3. Crear oferta, duplicarla y convertirla; verificar numeración y líneas.
-4. Crear C3 y añadir documentos; verificar asociación.
-5. Exportar PDF y comprobar contenido, paginación y legibilidad.
-6. Importar copia Android de prueba y verificar todas las tablas y registros.
-7. Exportar Windows y validar ida y vuelta Android cuando se haya fijado el identity hash Room.
-8. Restaurar una copia dañada y confirmar que la base activa anterior permanece intacta.
+Android utiliza Room con el esquema de base de datos versión **7** y siete entidades funcionales: clientes, productos, facturas, ofertas, líneas de documentos, perfil de empresa y grupos C3.
+
+Windows utiliza el mismo archivo de intercambio `facturas-rapidas.db`, conserva esas tablas y las estructuras internas de Room necesarias para reconocer el esquema. Además, Windows crea una tabla local `desktop_settings` para sus preferencias de escritorio; esta tabla no forma parte de las siete entidades de Room.
+
+El identificador de esquema Room utilizado actualmente es:
+
+```text
+ae518b76f7f6b586c3c3b733135521be
+```
+
+Ambas plataformas intercambian respaldos mediante archivos SQLite. La restauración comprueba la integridad de SQLite, las relaciones entre tablas, las tablas requeridas, la versión de esquema y el identificador de Room. Windows conserva una copia de recuperación durante la restauración. Estas comprobaciones reducen el riesgo de aceptar archivos dañados o incompatibles, pero no sustituyen una prueba real de ida y vuelta antes de usar respaldos importantes.
+
+## Compatibilidad con Windows 7
+
+La aplicación se compila para x86 y utiliza .NET Framework 4.8. Para ejecutar esta versión en Windows 7 se requiere **Windows 7 SP1** y las actualizaciones necesarias para instalar .NET Framework 4.8.
+
+Windows 7 está fuera de soporte de seguridad. Si se utiliza este sistema, se recomienda mantener el equipo sin exposición innecesaria a Internet y conservar copias de seguridad externas.
+
+La compilación y las pruebas en los runners modernos de GitHub Actions no sustituyen la instalación y ejecución en un equipo Windows 7 SP1 x86 real.
+
+## Validación automatizada
+
+El workflow de Windows restaura los paquetes NuGet, compila la configuración Release x86 y ejecuta las pruebas internas mediante `--self-test`. También realiza una comprobación de arranque y publica el paquete portable como artefacto de validación.
+
+Estas pruebas comprueban reglas monetarias, componentes visuales, adaptación de la interfaz, generación PDF, importación C3 y estructura SQLite. La validación final requiere además pruebas manuales en el sistema de destino.
+
+## Pruebas manuales recomendadas
+
+1. Crear un cliente y un producto; cerrar y abrir la aplicación y comprobar que permanecen guardados.
+2. Crear una factura con varias líneas y recargos distintos; revisar los importes y el PDF.
+3. Crear una oferta, editarla, duplicarla y convertirla en factura; comprobar numeración y líneas.
+4. Crear un grupo C3 y asociarle documentos.
+5. Exportar e imprimir documentos PDF y revisar contenido, paginación y legibilidad.
+6. Restaurar una copia Android de prueba y comprobar clientes, productos, documentos y grupos C3.
+7. Exportar un respaldo Windows y restaurarlo en Android; comprobar los datos en ambas plataformas.
+8. Probar la recuperación ante un archivo de respaldo dañado y confirmar que los datos anteriores se conservan.
+9. Redimensionar, minimizar y maximizar ventanas y revisar que los controles sigan accesibles.

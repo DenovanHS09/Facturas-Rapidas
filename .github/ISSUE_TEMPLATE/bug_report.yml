@@ -1,0 +1,77 @@
+name: "🐞 Reportar un error"
+description: "Informa de un fallo para ayudar a reproducirlo y corregirlo."
+title: "[Error]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por ayudar a mejorar Facturas Rápidas. Antes de continuar, comprueba que el problema no esté reportado.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plataforma
+      description: ¿En qué edición ocurre el problema?
+      options:
+        - Android
+        - Windows x86
+        - Ambas
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Facturas Rápidas
+      description: Indica la versión instalada (por ejemplo, 1.0.0).
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Dispositivo o sistema operativo
+      description: Modelo del dispositivo y versión de Android, o edición y arquitectura de Windows.
+      placeholder: "Android 13 / Windows 7 SP1 x86"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Descripción del error
+      description: Explica qué ocurre y en qué parte de la aplicación.
+      placeholder: Describe el comportamiento observado.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducirlo
+      description: Enumera los pasos necesarios para que otra persona pueda repetir el problema.
+      placeholder: |
+        1. Abrir...
+        2. Entrar en...
+        3. Pulsar...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamiento esperado
+      description: ¿Qué debería ocurrir?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Capturas, mensajes o registros
+      description: Adjunta capturas o pega mensajes de error. Oculta cualquier dato privado o comercial.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Comprobaciones
+      options:
+        - label: He comprobado que no exista ya un reporte equivalente.
+          required: true
+        - label: He eliminado contraseñas, datos personales y otra información confidencial.
+          required: true
