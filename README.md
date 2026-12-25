@@ -17,7 +17,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/DenovanHS09/Facturas-Rapidas"><img src="https://github-readme-stats.vercel.app/api/top-langs/?username=DenovanHS09&repo=Facturas-Rapidas&layout=compact&langs_count=10&hide_border=true&card_width=420" alt="Lenguajes de programación"></a>
+    <a href="https://github-readme-stats.vercel.app/api/top-langs/?username=DenovanHS09&repo=Facturas-Rapidas&layout=compact&langs_count=10&hide_border=true&card_width=420"><img src="https://github-readme-stats.vercel.app/api/top-langs/?username=DenovanHS09&repo=Facturas-Rapidas&layout=compact&langs_count=10&hide_border=true&card_width=420" alt="Lenguajes de programación"></a>
   </p>
 
   <p>
@@ -27,6 +27,10 @@
   </p>
 
 </div>
+
+<p align="center">
+  <strong>🇪🇸 Español</strong> · <a href="README.en.md">🇬🇧 English</a>
+</p>
 
 **Facturas Rápidas** es una aplicación de facturación local y sin conexión, diseñada para facilitar la elaboración y organización de facturas, ofertas y comprobantes C3. Está disponible para **Android** y **Windows x86**, con posibilidad de intercambiar información mediante copias de seguridad compatibles.
 
