@@ -580,13 +580,13 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
             "Clientes" -> ClientCatalogScreen(Modifier.padding(padding), clients,
                 onSave = { item -> scope.launch { runCatching { db.clientDao().upsert(item) }.onFailure { error = it.message ?: if (language == "en") "Could not save the customer." else "No se pudo guardar el cliente" } } },
                 onDelete = { item -> scope.launch { runCatching {
-                    require(db.clientDao().invoiceReferences(item.id) + db.clientDao().offerReferences(item.id) == 0) { "No se puede eliminar: el cliente está vinculado a facturas u ofertas." }
+                    require(db.clientDao().invoiceReferences(item.id) + db.clientDao().offerReferences(item.id) == 0) { if (language == "en") "Cannot delete: this customer is linked to invoices or offers." else "No se puede eliminar: el cliente está vinculado a facturas u ofertas." }
                     db.clientDao().deleteById(item.id)
                 }.onFailure { error = it.message ?: if (language == "en") "Could not delete the customer." else "No se pudo eliminar el cliente" } } })
             "Productos" -> ProductCatalogScreen(Modifier.padding(padding), products,
                 onSave = { item -> scope.launch { runCatching { db.productDao().upsert(item) }.onFailure { error = it.message ?: if (language == "en") "Could not save the product." else "No se pudo guardar el producto" } } },
                 onDelete = { item -> scope.launch { runCatching {
-                    require(db.productDao().documentReferences(item.id) == 0) { "No se puede eliminar: el producto aparece en documentos existentes." }
+                    require(db.productDao().documentReferences(item.id) == 0) { if (language == "en") "Cannot delete: this product is used in existing documents." else "No se puede eliminar: el producto aparece en documentos existentes." }
                     db.productDao().deleteById(item.id)
                 }.onFailure { error = it.message ?: if (language == "en") "Could not delete the product." else "No se pudo eliminar el producto" } } })
             "Empresa" -> CompanyProfileScreen(Modifier.padding(padding), companyProfile ?: com.empa.facturasrapidas.data.local.CompanyProfileEntity(),
@@ -1371,7 +1371,7 @@ private fun DateInputField(value: String, dateFormat: String, label: String, onV
                 val chosen = Calendar.getInstance().apply { set(year, month, day) }.time
                 onValueChange(SimpleDateFormat(dateFormat, Locale("es")).format(chosen))
             }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
-        }) { Icon(Icons.Default.Event, contentDescription = "Elegir fecha") }
+        }) { Icon(Icons.Default.Event, contentDescription = L("Elegir fecha", "Choose date")) }
     }
 }
 
@@ -2152,7 +2152,7 @@ private fun ClientEditorDialog(initial: ClientEntity?, onDismiss: () -> Unit, on
     var contract by remember(initial) { mutableStateOf(initial?.contract ?: "") }
     var category by remember(initial) { mutableStateOf(initial?.category ?: "") }
     var validation by remember { mutableStateOf<String?>(null) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo cliente" else L("Editar cliente", "Edit customer")) },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) L("Nuevo cliente", "New customer") else L("Editar cliente", "Edit customer")) },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(name, { name = it; validation = null }, label = { Text(L("Nombre o razón social *", "Name or business name *")) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(taxCode, { taxCode = it }, label = { Text(L("NIF / identificación", "Tax ID")) }, modifier = Modifier.fillMaxWidth())
@@ -2217,7 +2217,7 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
     var unit by remember(initial) { mutableStateOf(initial?.unit ?: "") }
     var price by remember(initial) { mutableStateOf(initial?.unitPrice ?: "0") }
     var validation by remember { mutableStateOf<String?>(null) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo producto" else L("Editar producto", "Edit product")) },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) L("Nuevo producto", "New product") else L("Editar producto", "Edit product")) },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(code, { code = it }, label = { Text(L("Código", "Code")) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(name, { name = it; validation = null }, label = { Text(L("Descripción / producto *", "Description / product *")) }, modifier = Modifier.fillMaxWidth())
