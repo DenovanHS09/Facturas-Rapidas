@@ -712,7 +712,7 @@ namespace FacturasRapidas.Windows
             return text;
         }
 
-        private static void ShowLicenseDialog(string title,string text)
+        private void ShowLicenseDialog(string title,string text)
         {
             using(var dialog=new Form())
             {
