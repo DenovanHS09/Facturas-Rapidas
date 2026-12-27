@@ -27,6 +27,9 @@ namespace FacturasRapidas.Windows
         private bool _roundToTwoDecimals;
         private string _themeMode="adaptivo";
         private string _accentMode="cian";
+        private string _language="es";
+        private string T(string es,string en){return _language=="en"?en:es;}
+        private string NavigationText(string key){switch(key){case "Inicio":return T("Inicio","Home");case "Facturas":return T("Facturas","Invoices");case "Ofertas":return T("Ofertas","Offers");case "Clientes":return T("Clientes","Clients");case "Productos":return T("Productos","Products");case "Empresa":return T("Empresa","Company");case "Configuración":return T("Configuración","Settings");case "Respaldos":return T("Respaldos","Backups");case "Info":return T("Info","About");default:return key;}}
         private readonly System.Collections.Generic.List<Button> _navigationButtons=new System.Collections.Generic.List<Button>();
         public MainForm()
         {
@@ -39,6 +42,7 @@ namespace FacturasRapidas.Windows
                     if(key=="round_prices_to_two_decimals")_roundToTwoDecimals=String.Equals(value,"true",StringComparison.OrdinalIgnoreCase);
                     else if(key=="theme_mode"&&!String.IsNullOrWhiteSpace(value))_themeMode=value;
                     else if(key=="accent_mode"&&!String.IsNullOrWhiteSpace(value))_accentMode=value;
+                    else if(key=="language"&&(value=="es"||value=="en"))_language=value;
                 }
             }
             catch { }
@@ -53,8 +57,8 @@ namespace FacturasRapidas.Windows
             var navigationToolTip=new ToolTip();
             foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos","Info"})
             {
-                var b=new MaterialButton{Text=item,Glyph=NavigationGlyph(item),Tag=item,AccessibleName=item,Width=150,Height=40,ButtonHeight=36,CornerRadius=18,Variant=MaterialButtonVariant.Text,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,0,0),Margin=new Padding(0,2,0,2),Cursor=Cursors.Hand};
-                navigationToolTip.SetToolTip(b,item);
+                var b=new MaterialButton{Text=NavigationText(item),Glyph=NavigationGlyph(item),Tag=item,AccessibleName=item,Width=150,Height=40,ButtonHeight=36,CornerRadius=18,Variant=MaterialButtonVariant.Text,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,0,0),Margin=new Padding(0,2,0,2),Cursor=Cursors.Hand};
+                navigationToolTip.SetToolTip(b,NavigationText(item));
                 b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};_navigationButtons.Add(b);menu.Controls.Add(b);
             }
             navScroll.ContentPanel.Controls.Add(menu);nav.Controls.Add(navScroll);nav.Controls.Add(brand);
@@ -83,11 +87,11 @@ namespace FacturasRapidas.Windows
                     if(button==null)continue;
                     string item=Convert.ToString(button.Tag);
                     button.Width=Math.Max(54,navScroll.ClientSize.Width-12);
-                    button.Text=collapsed?String.Empty:item;
+                    button.Text=collapsed?String.Empty:NavigationText(item);
                     button.TextAlign=collapsed?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
                     button.Padding=collapsed?new Padding(0):new Padding(10,0,0,0);
                     button.ButtonHeight=36;button.Height=40;button.CornerRadius=18;
-                    navigationToolTip.SetToolTip(button,item);
+                    navigationToolTip.SetToolTip(button,NavigationText(item));
                 }
             };
             Resize+=delegate{applyResponsiveLayout();};
@@ -102,8 +106,8 @@ namespace FacturasRapidas.Windows
 
         private void Navigate(string page)
         {
-            _title.Text=page;_subtitle.Text=page=="Inicio"?"Resumen de actividad y documentos":"Administración local · Sin conexión";foreach(Control old in _content.Controls.Cast<Control>().ToArray()){_content.Controls.Remove(old);old.Dispose();}
-            foreach(var item in _navigationButtons){var active=String.Equals(Convert.ToString(item.Tag),page,StringComparison.OrdinalIgnoreCase);var material=item as MaterialButton;if(material!=null){material.Variant=active?MaterialButtonVariant.Filled:MaterialButtonVariant.Text;material.CornerRadius=22;material.ButtonHeight=40;material.Height=42;material.OutlineColor=Color.Transparent;}}
+            _title.Text=NavigationText(page);_subtitle.Text=page=="Inicio"?T("Resumen de actividad y documentos","Activity and documents overview"):T("Administración local · Sin conexión","Local management · Offline");foreach(Control old in _content.Controls.Cast<Control>().ToArray()){_content.Controls.Remove(old);old.Dispose();}
+            foreach(var item in _navigationButtons){item.Text=NavigationText(Convert.ToString(item.Tag));var active=String.Equals(Convert.ToString(item.Tag),page,StringComparison.OrdinalIgnoreCase);var material=item as MaterialButton;if(material!=null){material.Variant=active?MaterialButtonVariant.Filled:MaterialButtonVariant.Text;material.CornerRadius=22;material.ButtonHeight=40;material.Height=42;material.OutlineColor=Color.Transparent;}}
             if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="Configuración")ShowSettings();else if(page=="Info")ShowAbout();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
         }
         private void Dashboard()
@@ -593,11 +597,11 @@ namespace FacturasRapidas.Windows
             var previousMode=_themeMode;
             var previousAccent=_accentMode;
             var page=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=_background,Padding=new Padding(4)};
-            var heading=new Label{Text="Configuración",Dock=DockStyle.Top,Height=32,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
-            var description=new Label{Text="Personaliza la apariencia de escritorio y las opciones de generación de documentos.",Dock=DockStyle.Top,Height=38,ForeColor=_muted};
-            var card=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=2,RowCount=8,Padding=new Padding(16),BackColor=_surface};
+            var heading=new Label{Text=T("Configuración","Settings"),Dock=DockStyle.Top,Height=32,Font=new Font("Segoe UI",15F,FontStyle.Bold),ForeColor=_ink};
+            var description=new Label{Text=T("Personaliza la apariencia de escritorio y las opciones de generación de documentos.","Customize the desktop appearance and document generation options."),Dock=DockStyle.Top,Height=38,ForeColor=_muted};
+            var card=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=2,RowCount=9,Padding=new Padding(16),BackColor=_surface};
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,66));
-            AddSettingHeader(card,"Apariencia",0);
+            AddSettingHeader(card,T("Apariencia","Appearance"),0);
             var modes=new FlowLayoutPanel{Dock=DockStyle.Fill,Height=96,WrapContents=true,AutoScroll=false};
             var themeChoices=new List<ThemeModeButton>();
             foreach(var item in new[]{new[]{"claro","Claro"},new[]{"oscuro","Oscuro"},new[]{"adaptivo","Adaptativo"}})
@@ -609,34 +613,37 @@ namespace FacturasRapidas.Windows
                 };
                 themeChoices.Add(choice);modes.Controls.Add(choice);
             }
-            AddSettingRow(card,"Tema visual",modes,1);
+            AddSettingRow(card,T("Tema visual","Theme"),modes,1);
             var accents=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};
             accents.Items.AddRange(new object[]{"Cian","Violeta","Azul","Verde","Naranja","Rosa"});
             var accentLabels=new[]{"cian","violeta","azul","verde","naranja","rosa"};
             accents.SelectedIndex=Array.IndexOf(accentLabels,_accentMode);
             if(accents.SelectedIndex<0)accents.SelectedIndex=0;
             accents.SelectedIndexChanged+=delegate{_accentMode=accentLabels[Math.Max(0,accents.SelectedIndex)];MaterialYouTheme.SetAccent(_accentMode);ApplyPalette();page.BackColor=_background;card.BackColor=_surface;};
-            AddSettingRow(card,"Color de acento",accents,2);
-            AddSettingHeader(card,"Documentos",3);
-            var round=new CheckBox{Text="Redondear los precios de productos a dos decimales",Checked=_roundToTwoDecimals,AutoSize=true};
-            AddSettingRow(card,"Precisión de precios",round,4);
+            AddSettingRow(card,T("Color de acento","Accent color"),accents,2);
+            AddSettingHeader(card,T("Documentos","Documents"),4);
+            var language=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};language.Items.AddRange(new object[]{"Español","English"});language.SelectedIndex=_language=="en"?1:0;
+            AddSettingRow(card,T("Idioma","Language"),language,3);
+            var round=new CheckBox{Text=T("Redondear los precios de productos a dos decimales","Round product prices to two decimal places"),Checked=_roundToTwoDecimals,AutoSize=true};
+            AddSettingRow(card,T("Precisión de precios","Price precision"),round,5);
             var fontColor=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};fontColor.Items.AddRange(new object[]{"negro","azul","rojo"});
             var storedFontColor=GetSetting("pdf_font_color","negro");fontColor.SelectedItem=storedFontColor=="gris"?"rojo":storedFontColor;
             if(fontColor.SelectedItem==null)fontColor.SelectedItem="negro";
-            AddSettingRow(card,"Color de texto de facturas",fontColor,5);
+            AddSettingRow(card,T("Color de texto de facturas","Invoice text color"),fontColor,6);
             var dateFormat=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};dateFormat.Items.AddRange(new object[]{"dd/MM/yyyy","yyyy/MM/dd","MM/dd/yyyy","yyyy/dd/MM"});
             var storedDateFormat=GetSetting("pdf_date_format","dd/MM/yyyy");dateFormat.SelectedItem=dateFormat.Items.Contains(storedDateFormat)?storedDateFormat:"dd/MM/yyyy";
-            AddSettingRow(card,"Formato de fecha",dateFormat,6);
+            AddSettingRow(card,T("Formato de fecha","Date format"),dateFormat,7);
             var layout=Button("Ubicación y tamaño de firma y cuño",false,delegate{using(var editor=new PdfLayoutEditorForm(_db))editor.ShowDialog(this);});
-            AddSettingRow(card,"Diseño de PDF",layout,7);
-            var helper=new Label{Text="El cambio de tema se previsualiza inmediatamente. Guarda para conservarlo; Cancelar restaura el tema anterior.",Dock=DockStyle.Top,Height=48,ForeColor=_muted};
+            AddSettingRow(card,T("Diseño de PDF","PDF layout"),layout,8);
+            var helper=new Label{Text=T("El cambio de tema se previsualiza inmediatamente. Guarda para conservarlo; Cancelar restaura el tema anterior.","Theme changes are previewed immediately. Save to keep them; Cancel restores the previous theme."),Dock=DockStyle.Top,Height=48,ForeColor=_muted};
             var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4,8,4,4)};
-            actions.Controls.Add(Button("Guardar configuración",true,delegate{
+            actions.Controls.Add(Button(T("Guardar configuración","Save settings"),true,delegate{
+                _language=language.SelectedIndex==1?"en":"es";SaveSetting("language",_language);
                 _roundToTwoDecimals=round.Checked;SaveSetting("round_prices_to_two_decimals",_roundToTwoDecimals?"true":"false");
                 SaveSetting("theme_mode",_themeMode);SaveSetting("accent_mode",_accentMode);SaveSetting("pdf_font_color",Convert.ToString(fontColor.SelectedItem));SaveSetting("pdf_date_format",Convert.ToString(dateFormat.SelectedItem));
-                MaterialYouTheme.SetMode(_themeMode);MaterialYouTheme.SetAccent(_accentMode);ApplyPalette();MessageBox.Show(this,"Configuración guardada.","Facturas Rápidas",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                MaterialYouTheme.SetMode(_themeMode);MaterialYouTheme.SetAccent(_accentMode);ApplyPalette();MessageBox.Show(this,T("Configuración guardada.","Settings saved."),"Facturas Rápidas",MessageBoxButtons.OK,MessageBoxIcon.Information);
             }));
-            actions.Controls.Add(Button("Cancelar",false,delegate{_themeMode=previousMode;_accentMode=previousAccent;MaterialYouTheme.SetMode(previousMode);MaterialYouTheme.SetAccent(previousAccent);ApplyPalette();Navigate("Configuración");}));
+            actions.Controls.Add(Button(T("Cancelar","Cancel"),false,delegate{_themeMode=previousMode;_accentMode=previousAccent;MaterialYouTheme.SetMode(previousMode);MaterialYouTheme.SetAccent(previousAccent);ApplyPalette();Navigate("Configuración");}));
             page.ContentPanel.Controls.Add(card);page.ContentPanel.Controls.Add(actions);page.ContentPanel.Controls.Add(helper);page.ContentPanel.Controls.Add(description);page.ContentPanel.Controls.Add(heading);_content.Controls.Add(page);
         }
 
