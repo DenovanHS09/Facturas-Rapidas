@@ -1883,13 +1883,13 @@ private fun AboutScreen(modifier: Modifier = Modifier) {
     var selectedLicense by remember { mutableStateOf<Pair<String, String>?>(null) }
     val context = LocalContext.current
     val english = LocalAppLanguage.current == "en"
-    val apache = remember(context) {
+    val apache = remember(context, english) {
         runCatching { context.assets.open("licenses/Apache-2.0.txt").bufferedReader().use { it.readText() } }
-            .getOrDefault("Apache License 2.0. No se pudo cargar el texto completo incluido.")
+            .getOrDefault(if (english) "Apache License 2.0. The included full text could not be loaded." else "Apache License 2.0. No se pudo cargar el texto completo incluido.")
     }
-    val sqlitePublicDomain = remember(context) {
+    val sqlitePublicDomain = remember(context, english) {
         runCatching { context.assets.open("licenses/Public-Domain-SQLite.txt").bufferedReader().use { it.readText() } }
-            .getOrDefault("SQLite se encuentra en el dominio público.")
+            .getOrDefault(if (english) "SQLite is in the public domain." else "SQLite se encuentra en el dominio público.")
     }
     val epl = """Eclipse Public License - v 1.0
 
