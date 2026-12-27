@@ -1953,7 +1953,7 @@ Everyone is permitted to copy and distribute copies of this Agreement, but in or
 The Eclipse Foundation may assign the responsibility to serve as the Agreement Steward to a suitable separate entity. Each new version of the Agreement will be given a distinguishing version number. The Program (including Contributions) may always be distributed subject to the version of the Agreement under which it was received. In addition, after a new version of the Agreement is published, Contributor may elect to distribute the Program (including its Contributions) under the new version.
 Except as expressly stated in Sections 2(a) and 2(b) above, Recipient receives no rights or licenses to the intellectual property of any Contributor under this Agreement, whether expressly, by implication, estoppel or otherwise. All rights in the Program not expressly granted under this Agreement are reserved.
 This Agreement is governed by the laws of the State of New York and the intellectual property laws of the United States of America. No party to this Agreement will bring a legal action under this Agreement more than one year after the cause of action arose. Each party waives its rights to a jury trial in any resulting litigation."""
-    val ibmPlexOfl = remember(context) {
+    val ibmPlexOfl = remember(context, english) {
         runCatching {
             context.assets.open("licenses/IBM-Plex-OFL.txt").bufferedReader().use { it.readText() }
         }.getOrDefault(if (english) "SIL Open Font License 1.1. See the OFL file included with the app." else "SIL Open Font License 1.1. Consulta el archivo OFL incluido en la aplicación.")
