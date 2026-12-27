@@ -1882,6 +1882,7 @@ private fun ReleaseNotesDialog(release: UpdateManager.ReleaseInfo, onDismiss: ()
 private fun AboutScreen(modifier: Modifier = Modifier) {
     var selectedLicense by remember { mutableStateOf<Pair<String, String>?>(null) }
     val context = LocalContext.current
+    val english = LocalAppLanguage.current == "en"
     val apache = remember(context) {
         runCatching { context.assets.open("licenses/Apache-2.0.txt").bufferedReader().use { it.readText() } }
             .getOrDefault("Apache License 2.0. No se pudo cargar el texto completo incluido.")
@@ -1955,7 +1956,7 @@ This Agreement is governed by the laws of the State of New York and the intellec
     val ibmPlexOfl = remember(context) {
         runCatching {
             context.assets.open("licenses/IBM-Plex-OFL.txt").bufferedReader().use { it.readText() }
-        }.getOrDefault(L("SIL Open Font License 1.1. Consulta el archivo OFL incluido en la aplicación.", "SIL Open Font License 1.1. See the OFL file included with the app."))
+        }.getOrDefault(if (english) "SIL Open Font License 1.1. See the OFL file included with the app." else "SIL Open Font License 1.1. Consulta el archivo OFL incluido en la aplicación.")
     }
     val licenses = listOf(
         Triple("Apache License 2.0", L("Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.", "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room, and AndroidX Test / Espresso."), apache),
