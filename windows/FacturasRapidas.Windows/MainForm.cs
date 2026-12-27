@@ -785,8 +785,8 @@ namespace FacturasRapidas.Windows
                             pickerDialog.Text="Elegir fecha";pickerDialog.StartPosition=FormStartPosition.CenterParent;pickerDialog.FormBorderStyle=FormBorderStyle.FixedDialog;pickerDialog.MinimizeBox=false;pickerDialog.MaximizeBox=false;pickerDialog.ShowInTaskbar=false;pickerDialog.ClientSize=new Size(310,118);
                             var picker=new DateTimePicker{Dock=DockStyle.Top,Format=DateTimePickerFormat.Custom,CustomFormat=_dateFormat,Value=initialDate};
                             var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=46,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8,4,8,4)};
-                            var accept=new MaterialButton{Text=T("Aceptar","OK"),Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
-                            var cancel=new MaterialButton{Text=T("Cancelar","Cancel"),Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
+                            var accept=new MaterialButton{Text="Aceptar",Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
+                            var cancel=new MaterialButton{Text="Cancelar",Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
                             actions.Controls.Add(accept);actions.Controls.Add(cancel);pickerDialog.Controls.Add(picker);pickerDialog.Controls.Add(actions);pickerDialog.AcceptButton=accept;pickerDialog.CancelButton=cancel;
                             if(pickerDialog.ShowDialog(this)==DialogResult.OK)field.Text=picker.Value.ToString(_dateFormat,CultureInfo.InvariantCulture);
                         }
@@ -795,7 +795,7 @@ namespace FacturasRapidas.Windows
                 }
                 else root.Controls.Add(_fields[i],1,i);
             }
-            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new MaterialButton{Text="Guardar",Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.OK,Width=108};var cancelButton=new MaterialButton{Text=T("Cancelar","Cancel"),Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.Cancel,Width=100};buttons.Controls.Add(ok);buttons.Controls.Add(cancelButton);root.Controls.Add(buttons,0,labels.Length);root.SetColumnSpan(buttons,2);scroll.ContentPanel.Controls.Add(root);Controls.Add(scroll);AcceptButton=ok;CancelButton=cancelButton;
+            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new MaterialButton{Text="Guardar",Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.OK,Width=108};var cancelButton=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.Cancel,Width=100};buttons.Controls.Add(ok);buttons.Controls.Add(cancelButton);root.Controls.Add(buttons,0,labels.Length);root.SetColumnSpan(buttons,2);scroll.ContentPanel.Controls.Add(root);Controls.Add(scroll);AcceptButton=ok;CancelButton=cancelButton;
         }
     }
     internal sealed class C3Dialog:Form
@@ -809,7 +809,7 @@ namespace FacturasRapidas.Windows
         {
             _db=db;
             Text="Nuevo comprobante C3";StartPosition=FormStartPosition.CenterParent;Width=520;Height=300;MinimumSize=new Size(380,250);FormBorderStyle=FormBorderStyle.Sizable;AutoScaleMode=AutoScaleMode.Dpi;MaximizeBox=true;MinimizeBox=false;_client.DataSource=clients;_client.DisplayMember="name";_client.ValueMember="id";_client.Dock=DockStyle.Fill;_date.Text=DateTime.Today.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
-            var grid=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(18),ColumnCount=2,RowCount=4};grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,120));grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));Add(grid,T("Cliente","Customer"),_client,0);
+            var grid=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(18),ColumnCount=2,RowCount=4};grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,120));grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));Add(grid,"Cliente",_client,0);
             var dateHost=new Panel{Dock=DockStyle.Fill};_date.Dock=DockStyle.Fill;
             var calendar=new MaterialButton{Text="▦",AccessibleName="Elegir fecha",Variant=MaterialButtonVariant.Text,Width=38,Height=30,ButtonHeight=28,CornerRadius=8,Dock=DockStyle.Right};
             calendar.Click+=delegate{
@@ -818,15 +818,15 @@ namespace FacturasRapidas.Windows
                     pickerDialog.Text="Elegir fecha";pickerDialog.StartPosition=FormStartPosition.CenterParent;pickerDialog.FormBorderStyle=FormBorderStyle.FixedDialog;pickerDialog.MinimizeBox=false;pickerDialog.MaximizeBox=false;pickerDialog.ShowInTaskbar=false;pickerDialog.ClientSize=new Size(310,118);
                     var picker=new DateTimePicker{Dock=DockStyle.Top,Format=DateTimePickerFormat.Custom,CustomFormat=GetDateFormat(),Value=initial};
                     var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=46,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8,4,8,4)};
-                    var accept=new MaterialButton{Text=T("Aceptar","OK"),Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
-                    var cancel=new MaterialButton{Text=T("Cancelar","Cancel"),Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
+                    var accept=new MaterialButton{Text="Aceptar",Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
+                    var cancel=new MaterialButton{Text="Cancelar",Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
                     actions.Controls.Add(accept);actions.Controls.Add(cancel);pickerDialog.Controls.Add(picker);pickerDialog.Controls.Add(actions);pickerDialog.AcceptButton=accept;pickerDialog.CancelButton=cancel;
                     if(pickerDialog.ShowDialog(this)==DialogResult.OK)_date.Text=picker.Value.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
                 }
             };
-            dateHost.Controls.Add(_date);dateHost.Controls.Add(calendar);grid.Controls.Add(new Label{Text=T("Fecha","Date"),Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft},0,1);grid.Controls.Add(dateHost,1,1);
-            Add(grid,T("Nombre","Name"),_name,2);
-            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new MaterialButton{Text="Crear C3",Glyph=MaterialIcons.Add,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.OK,Width=112};var cancelButton=new MaterialButton{Text=T("Cancelar","Cancel"),Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.Cancel,Width=100};buttons.Controls.Add(ok);buttons.Controls.Add(cancelButton);grid.Controls.Add(buttons,0,3);grid.SetColumnSpan(buttons,2);Controls.Add(grid);AcceptButton=ok;CancelButton=cancelButton;
+            dateHost.Controls.Add(_date);dateHost.Controls.Add(calendar);grid.Controls.Add(new Label{Text="Fecha",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft},0,1);grid.Controls.Add(dateHost,1,1);
+            Add(grid,"Nombre",_name,2);
+            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new MaterialButton{Text="Crear C3",Glyph=MaterialIcons.Add,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.OK,Width=112};var cancelButton=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.Cancel,Width=100};buttons.Controls.Add(ok);buttons.Controls.Add(cancelButton);grid.Controls.Add(buttons,0,3);grid.SetColumnSpan(buttons,2);Controls.Add(grid);AcceptButton=ok;CancelButton=cancelButton;
         }
         public C3Dialog(Database db,DataTable clients,DataRow existing):this(db,clients)
         {
@@ -922,16 +922,16 @@ namespace FacturasRapidas.Windows
             _summary.Dock=DockStyle.Fill;_summary.ForeColor=Color.FromArgb(105,120,135);
             header.Controls.Add(_summary);header.Controls.Add(title);
             var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(14,5)};
-            var invoicePage=new TabPage(T("Facturas","Invoices"));var offerPage=new TabPage(T("Ofertas","Offers"));
+            var invoicePage=new TabPage("Facturas");var offerPage=new TabPage("Ofertas");
             StyleGrid(_invoices);StyleGrid(_offers);
             invoicePage.Controls.Add(_invoices);offerPage.Controls.Add(_offers);tabs.TabPages.Add(invoicePage);tabs.TabPages.Add(offerPage);
             var footer=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=84,Padding=new Padding(12,7,12,5),FlowDirection=FlowDirection.LeftToRight,WrapContents=true,AutoScroll=false,BackColor=Color.White};
-            footer.Controls.Add(ActionButton(T("Añadir factura","Add invoice"),true,delegate{AddDocument(false);}));
-            footer.Controls.Add(ActionButton(T("Añadir oferta","Add offer"),false,delegate{AddDocument(true);}));
+            footer.Controls.Add(ActionButton("Añadir factura",true,delegate{AddDocument(false);}));
+            footer.Controls.Add(ActionButton("Añadir oferta",false,delegate{AddDocument(true);}));
             footer.Controls.Add(ActionButton("Editar documento",false,delegate{EditSelected();}));
-            footer.Controls.Add(ActionButton(T("Duplicar","Duplicate"),false,delegate{DuplicateSelected();}));
+            footer.Controls.Add(ActionButton("Duplicar",false,delegate{DuplicateSelected();}));
             footer.Controls.Add(ActionButton("Exportar PDF C3",false,ExportBatch));
-            footer.Controls.Add(ActionButton(T("Cerrar","Close"),false,delegate{Close();}));
+            footer.Controls.Add(ActionButton("Cerrar",false,delegate{Close();}));
             Controls.Add(tabs);Controls.Add(footer);Controls.Add(header);
             _invoices.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex>=0)EditSelected(false);};
             _offers.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex>=0)EditSelected(true);};
