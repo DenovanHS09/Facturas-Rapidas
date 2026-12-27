@@ -777,7 +777,7 @@ namespace FacturasRapidas.Windows
                     };
                     holder.Controls.Add(_fields[i]);holder.Controls.Add(browse);root.Controls.Add(holder,1,i);
                 }
-                else if((labels[i].StartsWith("Fecha",StringComparison.OrdinalIgnoreCase)||labels[i].StartsWith("Date",StringComparison.OrdinalIgnoreCase)))
+                else if((labels[i].StartsWith("Fecha",StringComparison.OrdinalIgnoreCase)||labels[i].StartsWith("Date",StringComparison.OrdinalIgnoreCase)||labels[i].EndsWith(" date",StringComparison.OrdinalIgnoreCase)))
                 {
                     var holder=new Panel{Dock=DockStyle.Fill};var field=_fields[i];
                     var calendar=new MaterialButton{Text="▦",AccessibleName=T("Elegir fecha","Choose date"),Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=30,Height=30,Dock=DockStyle.Right,Width=38};
