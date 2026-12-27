@@ -685,12 +685,12 @@ namespace FacturasRapidas.Windows
             var note=new Label{Text=T("Se mantienen los avisos y condiciones de las bibliotecas de terceros. Las marcas y componentes externos pertenecen a sus respectivos titulares.","Third-party notices and license terms are retained. External trademarks and components belong to their respective owners."),Dock=DockStyle.Top,Height=44,ForeColor=_muted};
             page.ContentPanel.Controls.Add(licenses);page.ContentPanel.Controls.Add(note);page.ContentPanel.Controls.Add(licenseTitle);page.ContentPanel.Controls.Add(intro);page.ContentPanel.Controls.Add(heading);_content.Controls.Add(page);
         }
-        private static void AddLicense(TableLayoutPanel parent,string title,string description)
+        private void AddLicense(TableLayoutPanel parent,string title,string description)
         {
             int row=parent.RowCount++;parent.RowStyles.Add(new RowStyle(SizeType.Absolute,58));
             var card=new MaterialCard(10){Dock=DockStyle.Fill,Variant=MaterialCardVariant.Filled,Padding=new Padding(8,4,8,4),Cursor=Cursors.Hand};
             var detail=new Label{Text=description,Dock=DockStyle.Fill,ForeColor=MaterialColors.OnSurfaceVariant,Cursor=Cursors.Hand};
-            var heading=new Label{Text=title+"  ·  Ver licencia",Dock=DockStyle.Top,Height=22,Font=new Font(FontManager.SansFamily,9.5F,FontStyle.Bold),ForeColor=MaterialColors.OnSurface,Cursor=Cursors.Hand};
+            var heading=new Label{Text=title+"  ·  "+T("Ver licencia","View license"),Dock=DockStyle.Top,Height=22,Font=new Font(FontManager.SansFamily,9.5F,FontStyle.Bold),ForeColor=MaterialColors.OnSurface,Cursor=Cursors.Hand};
             Action open=delegate{ShowLicenseDialog(title,LicenseText(title));};
             card.Click+=delegate{open();};detail.Click+=delegate{open();};heading.Click+=delegate{open();};
             card.Controls.Add(detail);card.Controls.Add(heading);parent.Controls.Add(card,0,row);
