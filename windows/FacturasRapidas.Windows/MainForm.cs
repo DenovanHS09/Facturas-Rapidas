@@ -262,7 +262,7 @@ namespace FacturasRapidas.Windows
         private void ShowProducts()
         {
             var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,code,name,unit,unitPrice,CASE WHEN surchargePercent IN ('-1','0') THEN '' ELSE surchargePercent END AS surchargePercent FROM products ORDER BY name");g.Columns["id"].Visible=false;string[] h={"Código",T("Descripción","Description"),T("UM","Unit"),T("Precio","Price"),T("Recargo %","Surcharge %")};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
-            Toolbar(g,Button("＋ Nuevo",true,delegate{EditProduct(null);reload();}),Button(T("Editar","Edit"),false,delegate{var id=Selected(g);if(id!=null){EditProduct(id);reload();}}),Button(T("Eliminar","Delete"),false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show(T("¿Eliminar el producto?","Delete this product?"),"Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM products WHERE id=@id",Database.P("@id",id));reload();}}),Button(T("Actualizar","Refresh"),false,reload));reload();
+            Toolbar(g,Button(T("＋ Nuevo","＋ New"),true,delegate{EditProduct(null);reload();}),Button(T("Editar","Edit"),false,delegate{var id=Selected(g);if(id!=null){EditProduct(id);reload();}}),Button(T("Eliminar","Delete"),false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show(T("¿Eliminar el producto?","Delete this product?"),"Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM products WHERE id=@id",Database.P("@id",id));reload();}}),Button(T("Actualizar","Refresh"),false,reload));reload();
         }
         private void EditProduct(string id)
         {
@@ -382,7 +382,7 @@ namespace FacturasRapidas.Windows
         private void ExportPdf(string id,bool offer)
         {
             var num=_db.Query(offer?"SELECT number FROM offers WHERE id=@id":"SELECT number FROM invoices WHERE id=@id",Database.P("@id",id));if(num.Rows.Count==0)return;
-            using(var s=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=(offer?"Oferta-":"Factura-")+Convert.ToString(num.Rows[0][0])+".pdf"})if(s.ShowDialog(this)==DialogResult.OK)try{new PdfService(_db).ExportDocument(id,offer,s.FileName);MessageBox.Show(T("PDF creado correctamente.","PDF created successfully."));Process.Start(s.FileName);}catch(Exception ex){MessageBox.Show(ex.Message,T("Error PDF","PDF error"));}
+            using(var s=new SaveFileDialog{Filter=T("Documento PDF (*.pdf)|*.pdf","PDF document (*.pdf)|*.pdf"),FileName=(offer?"Oferta-":"Factura-")+Convert.ToString(num.Rows[0][0])+".pdf"})if(s.ShowDialog(this)==DialogResult.OK)try{new PdfService(_db).ExportDocument(id,offer,s.FileName);MessageBox.Show(T("PDF creado correctamente.","PDF created successfully."));Process.Start(s.FileName);}catch(Exception ex){MessageBox.Show(ex.Message,T("Error PDF","PDF error"));}
         }
         private void ShowC3()
         {
@@ -395,7 +395,7 @@ namespace FacturasRapidas.Windows
             Button monthButton=null;
             monthButton=Button(T("Cambiar mes","Change month"),false,delegate{
                 var chosen=PickMonth(selectedMonth);
-                if(chosen.HasValue){selectedMonth=new DateTime(chosen.Value.Year,chosen.Value.Month,1);monthButtonText(monthButton,selectedMonth);if(reload!=null)reload();}
+                if(chosen.HasValue){selectedMonth=new DateTime(chosen.Value.Year,chosen.Value.Month,1);monthButtonText(monthButton,selectedMonth,_language);if(reload!=null)reload();}
             });
             monthButton.Width=220;monthButtonText(monthButton,selectedMonth);
             reload=delegate{
@@ -512,7 +512,7 @@ namespace FacturasRapidas.Windows
                     _db.Execute("INSERT OR REPLACE INTO company_profile(id,legalName,address,ministry,organism,companyCode,unitName,nit,phone,email,bankPayee,bankAccount,bankBranch,preparedBy,preparedByRole,footer,logoUri,logoBytes,signatureUri,stampUri) VALUES(1,@0,@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@11,@12,@13,@14,@15,@bytes,@16,@17)",
                         Database.P("@0",v[0]),Database.P("@1",v[1]),Database.P("@2",v[2]),Database.P("@3",v[3]),Database.P("@4",v[4]),Database.P("@5",v[5]),Database.P("@6",v[6]),Database.P("@7",v[7]),Database.P("@8",v[8]),Database.P("@9",v[9]),Database.P("@10",v[10]),Database.P("@11",v[11]),Database.P("@12",v[12]),Database.P("@13",v[13]),Database.P("@14",v[14]),Database.P("@15",logoUri),Database.P("@bytes",logoBytes),Database.P("@16",signatureUri),Database.P("@17",stampUri));
                     MessageBox.Show(this,T("Perfil de empresa guardado.","Company profile saved."),"Facturas Rápidas",MessageBoxButtons.OK,MessageBoxIcon.Information);
-                }catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+                }catch(Exception ex){MessageBox.Show(this,ex.Message,T("No se pudo guardar","Could not save"),MessageBoxButtons.OK,MessageBoxIcon.Warning);}
             });
             actions.Controls.Add(save);page.ContentPanel.Controls.Add(fields);page.ContentPanel.Controls.Add(actions);page.ContentPanel.Controls.Add(hint);page.ContentPanel.Controls.Add(intro);_content.Controls.Add(page);
         }
@@ -746,7 +746,7 @@ namespace FacturasRapidas.Windows
             var panel=new MaterialCard(12){Dock=DockStyle.Top,Height=220,Variant=MaterialCardVariant.Outlined,Padding=new Padding(22)};panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=56,Text=T("Respaldo SQLite · Copias de Android","SQLite backup · Android copies"),Font=new Font(FontManager.SansFamily,14F,FontStyle.Bold),ForeColor=_ink});
             panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=60,Text=T("Base local: ","Local database: ")+_db.FilePath+"\r\nImporta una copia SQLite Android o exporta la base de Windows. Se valida integridad y tablas antes de sustituir datos.",ForeColor=_muted});
             var row=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48};row.Controls.Add(Button(T("Exportar respaldo","Export backup"),true,delegate{using(var s=new SaveFileDialog{Filter="Respaldo SQLite (*.db)|*.db",FileName="facturas-rapidas.db"})if(s.ShowDialog(this)==DialogResult.OK)try{new BackupService(_db).Export(s.FileName);MessageBox.Show(T("Respaldo exportado.","Backup exported."));}catch(Exception ex){MessageBox.Show(ex.Message,T("Error de respaldo","Backup error"));}}));
-            row.Controls.Add(Button(T("Importar respaldo","Import backup"),false,delegate{using(var o=new OpenFileDialog{Filter="Respaldo SQLite (*.db)|*.db|Todos los archivos|*.*"})if(o.ShowDialog(this)==DialogResult.OK&&MessageBox.Show(T("Se reemplazarán los datos locales. ¿Continuar?","Local data will be replaced. Continue?"),T("Restaurar respaldo","Restore backup"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)try{new BackupService(_db).Import(o.FileName);var currentPage=_title.Text;Navigate(String.IsNullOrWhiteSpace(currentPage)?"Inicio":currentPage);MessageBox.Show(T("Respaldo restaurado correctamente. Los datos ya están actualizados.","Backup restored successfully. Your data is up to date."));}catch(Exception ex){MessageBox.Show(ex.Message,T("No se pudo restaurar","Could not restore backup"));}}));panel.Controls.Add(row);_content.Controls.Add(panel);
+            row.Controls.Add(Button(T("Importar respaldo","Import backup"),false,delegate{using(var o=new OpenFileDialog{Filter=T("Respaldo SQLite (*.db)|*.db|Todos los archivos|*.*","SQLite backup (*.db)|*.db|All files|*.*")})if(o.ShowDialog(this)==DialogResult.OK&&MessageBox.Show(T("Se reemplazarán los datos locales. ¿Continuar?","Local data will be replaced. Continue?"),T("Restaurar respaldo","Restore backup"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)try{new BackupService(_db).Import(o.FileName);var currentPage=_title.Text;Navigate(String.IsNullOrWhiteSpace(currentPage)?"Inicio":currentPage);MessageBox.Show(T("Respaldo restaurado correctamente. Los datos ya están actualizados.","Backup restored successfully. Your data is up to date."));}catch(Exception ex){MessageBox.Show(ex.Message,T("No se pudo restaurar","Could not restore backup"));}}));panel.Controls.Add(row);_content.Controls.Add(panel);
         }
     }
     internal sealed class TextRecordDialog:Form
