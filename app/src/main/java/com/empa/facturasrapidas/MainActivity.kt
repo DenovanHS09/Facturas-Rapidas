@@ -1798,7 +1798,7 @@ private fun ReleaseNotesDialog(release: UpdateManager.ReleaseInfo, onDismiss: ()
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Notas de versión")
+                Text(L("Notas de versión", "Release notes"))
                 Text(
                     "Facturas Rápidas · v${release.version}",
                     style = MaterialTheme.typography.labelMedium,
@@ -1955,13 +1955,13 @@ This Agreement is governed by the laws of the State of New York and the intellec
     val ibmPlexOfl = remember(context) {
         runCatching {
             context.assets.open("licenses/IBM-Plex-OFL.txt").bufferedReader().use { it.readText() }
-        }.getOrDefault("SIL Open Font License 1.1. Consulta el archivo OFL incluido en la aplicación.")
+        }.getOrDefault(L("SIL Open Font License 1.1. Consulta el archivo OFL incluido en la aplicación.", "SIL Open Font License 1.1. See the OFL file included with the app."))
     }
     val licenses = listOf(
-        Triple("Apache License 2.0", "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.", apache),
+        Triple("Apache License 2.0", L("Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.", "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room, and AndroidX Test / Espresso."), apache),
         Triple("Eclipse Public License 1.0", "JUnit 4.", epl),
-        Triple("SIL Open Font License 1.1", "IBM Plex Sans y IBM Plex Mono.", ibmPlexOfl),
-        Triple("Dominio público", "SQLite integrado en Android.", sqlitePublicDomain)
+        Triple("SIL Open Font License 1.1", L("IBM Plex Sans y IBM Plex Mono.", "IBM Plex Sans and IBM Plex Mono."), ibmPlexOfl),
+        Triple(L("Dominio público", "Public domain"), L("SQLite integrado en Android.", "SQLite bundled with Android."), sqlitePublicDomain)
     )
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
