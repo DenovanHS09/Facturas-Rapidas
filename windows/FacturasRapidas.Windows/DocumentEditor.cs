@@ -18,6 +18,8 @@ namespace FacturasRapidas.Windows
         private readonly string _documentId;
         private readonly string _c3Id;
         private readonly bool _roundPrices;
+        private readonly string _language;
+        private string T(string es,string en){return _language=="en"?en:es;}
         private readonly ComboBox _client = new ComboBox();
         private readonly TextBox _number = new TextBox();
         private string _lastSuggestedNumber;
@@ -37,11 +39,11 @@ namespace FacturasRapidas.Windows
         private MaterialButton _contractButton;
 
         public string SavedIssueDate { get; private set; }
-        public DocumentEditor(Database db, bool offer, string documentId, string c3Id, bool roundPrices)
+        public DocumentEditor(Database db, bool offer, string documentId, string c3Id, bool roundPrices,string language="es")
         {
-            _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;
+            _db=db; _offer=offer; _documentId=documentId; _c3Id=c3Id; _roundPrices=roundPrices;_language=language;
             _number.Name="documentNumber"; _date.Name="issueDate"; _due.Name="dueDate";
-            Text=(offer?"Editar oferta":"Editar factura"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=760; MinimumSize=new Size(680,520); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font(FontManager.SansFamily,9);
+            Text=offer?T("Editar oferta","Edit offer"):T("Editar factura","Edit invoice"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true; MinimizeBox=true; Width=1050; Height=760; MinimumSize=new Size(680,520); AutoScaleMode=AutoScaleMode.Dpi; Font=new Font(FontManager.SansFamily,9);
             Build();
             _date.TextChanged+=delegate{if(_documentId==null&&!String.IsNullOrEmpty(_lastSuggestedNumber)&&_number.Text==_lastSuggestedNumber){_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;}};
             LoadData();
@@ -53,10 +55,10 @@ namespace FacturasRapidas.Windows
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(10),ColumnCount=4,RowCount=5};
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,62)); root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,34)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,4)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,260));
-            AddField(root,"Cliente",_client,0,0); AddField(root,"Número",_number,2,0); AddDateField(root,"Fecha",_date,0,1); AddDateField(root,_offer?"Válida hasta":"Vence",_due,2,1);
+            AddField(root,T("Cliente","Customer"),_client,0,0); AddField(root,T("Número","Number"),_number,2,0); AddDateField(root,T("Fecha","Date"),_date,0,1); AddDateField(root,_offer?T("Válida hasta","Valid until"):T("Vence","Due date"),_due,2,1);
             _client.DropDownStyle=ComboBoxStyle.DropDownList;
-            _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description","Descripción"); _lines.Columns.Add("quantity","Cantidad"); _lines.Columns.Add("unitPrice","Precio"); _lines.Columns.Add("surcharge","Recargo %"); _lines.Columns.Add("code","Código interno"); _lines.Columns["code"].Visible=false; _lines.Columns.Add("unit","UM"); _lines.Columns.Add("lineTotal","Importe"); _lines.Columns["lineTotal"].ReadOnly=true;
-            var productCol=new DataGridViewComboBoxColumn{HeaderText="Producto",Name="product",DisplayStyle=DataGridViewComboBoxDisplayStyle.ComboBox,FlatStyle=FlatStyle.Flat,Width=280,MinimumWidth=150,AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,FillWeight=125};
+            _lines.Dock=DockStyle.Fill; _lines.AllowUserToAddRows=true; _lines.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill; _lines.RowHeadersVisible=false; _lines.BackgroundColor=Color.White; _lines.Columns.Add("description",T("Descripción","Description")); _lines.Columns.Add("quantity",T("Cantidad","Quantity")); _lines.Columns.Add("unitPrice",T("Precio","Price")); _lines.Columns.Add("surcharge",T("Recargo %","Surcharge %")); _lines.Columns.Add("code",T("Código interno","Internal code")); _lines.Columns["code"].Visible=false; _lines.Columns.Add("unit",T("UM","Unit")); _lines.Columns.Add("lineTotal",T("Importe","Amount")); _lines.Columns["lineTotal"].ReadOnly=true;
+            var productCol=new DataGridViewComboBoxColumn{HeaderText=T("Producto","Product"),Name="product",DisplayStyle=DataGridViewComboBoxDisplayStyle.ComboBox,FlatStyle=FlatStyle.Flat,Width=280,MinimumWidth=150,AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,FillWeight=125};
             _products=_db.Query("SELECT id,code,name,CASE WHEN TRIM(COALESCE(code,''))='' THEN name ELSE code || ' · ' || name END AS displayName FROM products ORDER BY name");
             productCol.ValueMember="id"; productCol.DisplayMember="displayName"; productCol.DataSource=_products; productCol.DisplayStyleForCurrentCellOnly=true; productCol.DropDownWidth=380; productCol.MaxDropDownItems=18;
             _lines.Columns.Insert(0,productCol);
@@ -77,7 +79,7 @@ namespace FacturasRapidas.Windows
                     }
                 }
                 e.Paint(e.CellBounds,DataGridViewPaintParts.All&~DataGridViewPaintParts.ContentForeground);
-                var display=selectedProduct==null?"Producto no disponible":
+                var display=selectedProduct==null?T("Producto no disponible","Product unavailable"):
                     (String.IsNullOrWhiteSpace(Convert.ToString(selectedProduct["code"]))?
                     Convert.ToString(selectedProduct["name"]):Convert.ToString(selectedProduct["code"]));
                 var textBounds=Rectangle.Inflate(e.CellBounds,-5,-1);
@@ -98,17 +100,17 @@ namespace FacturasRapidas.Windows
             var details=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=1,Padding=new Padding(0),Margin=new Padding(0)};
             for(int i=0;i<4;i++)details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,25));
             details.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            _termsButton=CreateExtraButton("Condiciones de pago",_terms);
-            _paymentButton=CreateExtraButton("Forma de pago",_payment);
-            _operationButton=CreateExtraButton("Tipo de operación",_operation);
-            _contractButton=CreateExtraButton("Contrato",_contract);
+            _termsButton=CreateExtraButton(T("Condiciones de pago","Payment terms"),_terms);
+            _paymentButton=CreateExtraButton(T("Forma de pago","Payment method"),_payment);
+            _operationButton=CreateExtraButton(T("Tipo de operación","Operation type"),_operation);
+            _contractButton=CreateExtraButton(T("Contrato","Contract"),_contract);
             details.Controls.Add(_termsButton,0,0);
             details.Controls.Add(_paymentButton,1,0);
             details.Controls.Add(_operationButton,2,0);
             details.Controls.Add(_contractButton,3,0);
             bottom.Controls.Add(details,0,1);
             var notesPanel=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,1,0,1),MinimumSize=new Size(0,76)};
-            var notesLabel=new Label{Text="Observaciones / Comentario",Dock=DockStyle.Top,Height=23,ForeColor=Color.FromArgb(100,115,130),Font=new Font(FontManager.SansFamily,9F,FontStyle.Bold)};
+            var notesLabel=new Label{Text=T("Observaciones / Comentario","Notes / Comments"),Dock=DockStyle.Top,Height=23,ForeColor=Color.FromArgb(100,115,130),Font=new Font(FontManager.SansFamily,9F,FontStyle.Bold)};
             _notes.Multiline=true; _notes.ScrollBars=ScrollBars.Vertical; _notes.Dock=DockStyle.Fill; _notes.Font=new Font(FontManager.SansFamily,9F); _notes.AcceptsReturn=true; _notes.MinimumSize=new Size(0,54);
             notesPanel.Controls.Add(_notes); notesPanel.Controls.Add(notesLabel);
             bottom.Controls.Add(notesPanel,0,2);
@@ -116,15 +118,15 @@ namespace FacturasRapidas.Windows
             var footer=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=84,Padding=new Padding(8,2,8,3),ColumnCount=1,RowCount=2,BackColor=Color.FromArgb(239,243,248)};
             footer.RowStyles.Add(new RowStyle(SizeType.Absolute,38));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             var editActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoScroll=true,Padding=new Padding(0,1,0,1),Margin=new Padding(0)};
-            var addLine=new MaterialButton{Text="Añadir concepto",Glyph=MaterialIcons.Add,Variant=MaterialButtonVariant.Tonal,Width=132,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(3,2,3,2)};
+            var addLine=new MaterialButton{Text=T("Añadir concepto","Add item"),Glyph=MaterialIcons.Add,Variant=MaterialButtonVariant.Tonal,Width=132,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(3,2,3,2)};
             addLine.Click+=delegate{int index=_lines.Rows.Add();if(index>=0&&_lines.Columns.Contains("description"))_lines.CurrentCell=_lines.Rows[index].Cells["description"];};
-            var removeLine=new MaterialButton{Text="Quitar seleccionado",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,Width=140,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(3,2,3,2)};
+            var removeLine=new MaterialButton{Text=T("Quitar seleccionado","Remove selected"),Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,Width=140,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(3,2,3,2)};
             removeLine.Click+=delegate{if(_lines.CurrentRow!=null&&!_lines.CurrentRow.IsNewRow)_lines.Rows.Remove(_lines.CurrentRow);};
             editActions.Controls.Add(addLine);editActions.Controls.Add(removeLine);
             var saveActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=false,Padding=new Padding(0),Margin=new Padding(0)};
-            var save=new MaterialButton{Text="Guardar",Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,Width=106,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.None,Margin=new Padding(2,1,2,1)};
-            save.Click+=delegate{try{SaveDocument(); DialogResult=DialogResult.OK; Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo guardar",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
-            var cancel=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(2,1,2,1)};
+            var save=new MaterialButton{Text=T("Guardar","Save"),Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,Width=106,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.None,Margin=new Padding(2,1,2,1)};
+            save.Click+=delegate{try{SaveDocument(); DialogResult=DialogResult.OK; Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,T("No se pudo guardar","Could not save"),MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
+            var cancel=new MaterialButton{Text=T("Cancelar","Cancel"),Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(2,1,2,1)};
             cancel.Click+=delegate{Close();};
             saveActions.Controls.Add(save);saveActions.Controls.Add(cancel);
             footer.Controls.Add(editActions,0,0);footer.Controls.Add(saveActions,0,1);
@@ -197,7 +199,7 @@ namespace FacturasRapidas.Windows
                     };
                     var save=new MaterialButton
                     {
-                        Text="Guardar",
+                        Text=T("Guardar","Save"),
                         Glyph=MaterialIcons.Check,
                         Variant=MaterialButtonVariant.Filled,
                         Width=104,
@@ -209,7 +211,7 @@ namespace FacturasRapidas.Windows
                     };
                     var cancel=new MaterialButton
                     {
-                        Text="Cancelar",
+                        Text=T("Cancelar","Cancel"),
                         Glyph=MaterialIcons.Close,
                         Variant=MaterialButtonVariant.Text,
                         Width=100,
@@ -237,10 +239,10 @@ namespace FacturasRapidas.Windows
 
         private void RefreshExtraButtons()
         {
-            SetExtraButtonText(_termsButton,"Condiciones de pago",_terms.Text);
-            SetExtraButtonText(_paymentButton,"Forma de pago",_payment.Text);
-            SetExtraButtonText(_operationButton,"Tipo de operación",_operation.Text);
-            SetExtraButtonText(_contractButton,"Contrato",_contract.Text);
+            SetExtraButtonText(_termsButton,T("Condiciones de pago","Payment terms"),_terms.Text);
+            SetExtraButtonText(_paymentButton,T("Forma de pago","Payment method"),_payment.Text);
+            SetExtraButtonText(_operationButton,T("Tipo de operación","Operation type"),_operation.Text);
+            SetExtraButtonText(_contractButton,T("Contrato","Contract"),_contract.Text);
         }
 
         private static void SetExtraButtonText(MaterialButton button,string label,string value)
@@ -265,8 +267,8 @@ namespace FacturasRapidas.Windows
             var calendar=new Button
             {
                 Text=String.Empty,
-                AccessibleName="Elegir fecha",
-                AccessibleDescription="Abrir el calendario para seleccionar una fecha",
+                AccessibleName=T("Elegir fecha","Choose date"),
+                AccessibleDescription=T("Abrir el calendario para seleccionar una fecha","Open the calendar to choose a date"),
                 FlatStyle=FlatStyle.Flat,
                 BackColor=Color.FromArgb(232,240,247),
                 ForeColor=Color.FromArgb(38,55,72),
@@ -310,14 +312,14 @@ namespace FacturasRapidas.Windows
                     initial=DateTime.Today;
                 using(var dialog=new Form())
                 {
-                    dialog.Text="Elegir fecha";dialog.StartPosition=FormStartPosition.CenterParent;
+                    dialog.Text=T("Elegir fecha","Choose date");dialog.StartPosition=FormStartPosition.CenterParent;
                     dialog.FormBorderStyle=FormBorderStyle.FixedDialog;dialog.MinimizeBox=false;dialog.MaximizeBox=false;
                     dialog.ShowInTaskbar=false;dialog.ClientSize=new Size(310,118);dialog.Font=Font;
                     var picker=new DateTimePicker{Dock=DockStyle.Top,Format=DateTimePickerFormat.Custom,
                         CustomFormat=DatePickerFormat(),Value=initial,Margin=new Padding(10)};
                     var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=46,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8,4,8,4)};
-                    var accept=new MaterialButton{Text="Aceptar",Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
-                    var cancel=new MaterialButton{Text="Cancelar",Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
+                    var accept=new MaterialButton{Text=T("Aceptar","OK"),Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
+                    var cancel=new MaterialButton{Text=T("Cancelar","Cancel"),Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
                     actions.Controls.Add(accept);actions.Controls.Add(cancel);dialog.Controls.Add(picker);dialog.Controls.Add(actions);
                     dialog.AcceptButton=accept;dialog.CancelButton=cancel;
                     if(dialog.ShowDialog(this)==DialogResult.OK)field.Text=picker.Value.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
@@ -359,9 +361,9 @@ namespace FacturasRapidas.Windows
         private void LoadData()
         {
             _date.Text=DateTime.Today.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
-            if(_documentId==null){if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException("El C3 ya no existe.");_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=FormatDateForInput(Convert.ToString(batch.Rows[0]["issueDate"]));_date.ReadOnly=true;}_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;return;}
+            if(_documentId==null){if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException(T("El C3 ya no existe.","The C3 group no longer exists."));_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=FormatDateForInput(Convert.ToString(batch.Rows[0]["issueDate"]));_date.ReadOnly=true;}_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;return;}
             var h=_db.Query(_offer?"SELECT * FROM offers WHERE id=@id":"SELECT * FROM invoices WHERE id=@id",Database.P("@id",_documentId));
-            if(h.Rows.Count==0)throw new InvalidOperationException("El documento no existe.");
+            if(h.Rows.Count==0)throw new InvalidOperationException(T("El documento no existe.","The document does not exist."));
             var r=h.Rows[0]; _number.Text=Convert.ToString(r["number"]); _date.Text=FormatDateForInput(Convert.ToString(r["issueDate"])); _due.Text=FormatDateForInput(Convert.ToString(r[_offer?"validUntil":"dueDate"])); _notes.Text=Convert.ToString(r["notes"]); _terms.Text=Convert.ToString(r["paymentTerms"]); _payment.Text=Convert.ToString(r["paymentMethod"]); _operation.Text=Convert.ToString(r["operation"]); _contract.Text=Convert.ToString(r["contract"]);
             if(r["clientId"]!=DBNull.Value)_client.SelectedValue=Convert.ToString(r["clientId"]);
             var lines=_db.Query("SELECT * FROM document_lines WHERE documentId=@id AND documentType=@type ORDER BY rowid",Database.P("@id",_documentId),Database.P("@type",_offer?"OFERTA":"FACTURA"));
@@ -396,36 +398,36 @@ namespace FacturasRapidas.Windows
                 if(row.IsNewRow)continue;
                 try
                 {
-                    var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),"Cantidad");
-                    var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),"Precio");
+                    var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),T("Cantidad","Quantity"));
+                    var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),T("Precio","Price"));
                     var raw=Convert.ToString(row.Cells["surcharge"].Value);
-                    var percent=String.IsNullOrWhiteSpace(raw)?0m:BillingRules.Parse(raw,"Recargo");
+                    var percent=String.IsNullOrWhiteSpace(raw)?0m:BillingRules.Parse(raw,T("Recargo","Surcharge"));
                     var amount=BillingRules.Calculate(q,p,percent,_roundPrices);
                     subtotal+=amount.Subtotal;surcharge+=amount.Surcharge;
                     row.Cells["lineTotal"].Value=BillingRules.Money(amount.Total);
                 }
                 catch { row.Cells["lineTotal"].Value=""; }
             }
-            _totals.Text="Subtotal: "+subtotal.ToString("0.00")+Environment.NewLine+"Recargo: "+surcharge.ToString("0.00")+Environment.NewLine+"Total: "+(subtotal+surcharge).ToString("0.00");
+            _totals.Text=T("Subtotal: ","Subtotal: ")+subtotal.ToString("0.00")+Environment.NewLine+T("Recargo: ","Surcharge: ")+surcharge.ToString("0.00")+Environment.NewLine+T("Total: ","Total: ")+(subtotal+surcharge).ToString("0.00");
         }
 
         private void SaveDocument()
         {
-            if(String.IsNullOrWhiteSpace(_number.Text))throw new InvalidOperationException("El número es obligatorio.");
+            if(String.IsNullOrWhiteSpace(_number.Text))throw new InvalidOperationException(T("El número es obligatorio.","The number is required."));
             var issueDateIso=ParseDateToIso(_date.Text);
             SavedIssueDate=issueDateIso;
-            DateTime parsed;if(!DateTime.TryParseExact(issueDateIso??String.Empty,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))throw new InvalidOperationException("La fecha no es válida según el formato configurado.");
+            DateTime parsed;if(!DateTime.TryParseExact(issueDateIso??String.Empty,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))throw new InvalidOperationException(T("La fecha no es válida según el formato configurado.","The date is invalid for the configured format."));
             var clientId=_client.SelectedValue==null?null:Convert.ToString(_client.SelectedValue);
-            if(String.IsNullOrWhiteSpace(clientId))throw new InvalidOperationException("Selecciona un cliente.");
-            var lines=_lines.Rows.Cast<DataGridViewRow>().Where(r=>!r.IsNewRow).ToList(); if(lines.Count==0)throw new InvalidOperationException("Agrega al menos un concepto.");
+            if(String.IsNullOrWhiteSpace(clientId))throw new InvalidOperationException(T("Selecciona un cliente.","Select a customer."));
+            var lines=_lines.Rows.Cast<DataGridViewRow>().Where(r=>!r.IsNewRow).ToList(); if(lines.Count==0)throw new InvalidOperationException(T("Agrega al menos un concepto.","Add at least one item."));
             _db.Transaction((connection,transaction)=>{
                 var id=_documentId??Guid.NewGuid().ToString(); var type=_offer?"OFERTA":"FACTURA";
                 var subtotal=0m;var surTotal=0m;
                 var normalized=new System.Collections.Generic.List<object[]>();
                 foreach(var row in lines)
                 {
-                    var description=Convert.ToString(row.Cells["description"].Value); if(String.IsNullOrWhiteSpace(description))throw new InvalidOperationException("Cada línea necesita una descripción.");
-                    var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),"Cantidad");var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),"Precio");var s=String.IsNullOrWhiteSpace(Convert.ToString(row.Cells["surcharge"].Value))?0m:BillingRules.Parse(Convert.ToString(row.Cells["surcharge"].Value),"Recargo");
+                    var description=Convert.ToString(row.Cells["description"].Value); if(String.IsNullOrWhiteSpace(description))throw new InvalidOperationException(T("Cada línea necesita una descripción.","Each line requires a description."));
+                    var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),T("Cantidad","Quantity"));var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),T("Precio","Price"));var s=String.IsNullOrWhiteSpace(Convert.ToString(row.Cells["surcharge"].Value))?0m:BillingRules.Parse(Convert.ToString(row.Cells["surcharge"].Value),T("Recargo","Surcharge"));
                     var amount=BillingRules.Calculate(q,p,s,_roundPrices);subtotal+=amount.Subtotal;surTotal+=amount.Surcharge;
                     var selected=Convert.ToString(row.Cells["product"].Value);
                     var productId=String.IsNullOrWhiteSpace(selected)?null:selected;
@@ -434,7 +436,7 @@ namespace FacturasRapidas.Windows
                 using(var unique=new SQLiteCommand("SELECT (SELECT COUNT(*) FROM invoices WHERE number=@number AND id<>@id)+(SELECT COUNT(*) FROM offers WHERE number=@number AND id<>@id)",connection,transaction))
                 {
                     unique.Parameters.AddWithValue("@number",_number.Text.Trim());unique.Parameters.AddWithValue("@id",id);
-                    if(Convert.ToInt32(unique.ExecuteScalar())>0)throw new InvalidOperationException("Ese número ya está utilizado por otro documento.");
+                    if(Convert.ToInt32(unique.ExecuteScalar())>0)throw new InvalidOperationException(T("Ese número ya está utilizado por otro documento.","That number is already used by another document."));
                 }
                 using(var cmd=new SQLiteCommand(connection))
                 {

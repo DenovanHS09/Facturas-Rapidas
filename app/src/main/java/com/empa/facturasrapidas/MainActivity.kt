@@ -101,6 +101,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -140,6 +141,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val LocalAppLanguage = compositionLocalOf { "es" }
+
+@Composable
+private fun L(es: String, en: String): String = if (LocalAppLanguage.current == "en") en else es
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -153,6 +159,7 @@ class MainActivity : ComponentActivity() {
             val preferences = androidx.compose.runtime.remember {
                 getSharedPreferences("app_preferences", android.content.Context.MODE_PRIVATE)
             }
+            var language by androidx.compose.runtime.remember { mutableStateOf(preferences.getString("app_language", "es") ?: "es") }
             var themeMode by androidx.compose.runtime.remember {
                 mutableStateOf(preferences.getString("theme_mode", "adaptivo") ?: "adaptivo")
             }
@@ -175,7 +182,7 @@ class MainActivity : ComponentActivity() {
                         WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = lightBars
                     }
                 }
-                FacturasRapidasApp(database, themeMode, onThemeModeChange = {
+                FacturasRapidasApp(database, themeMode, language, onLanguageChange = { value -> language = value; preferences.edit().putString("app_language", value).apply() }, onThemeModeChange = {
                     themeMode = it
                     preferences.edit().putString("theme_mode", it).apply()
                 })
@@ -200,7 +207,7 @@ private data class LineForm(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeChange: (String) -> Unit) {
+private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: String, onLanguageChange: (String) -> Unit, onThemeModeChange: (String) -> Unit) {
     val invoices by db.invoiceDao().observeAll().collectAsState(initial = emptyList())
     val c3Batches by db.c3BatchDao().observeAll().collectAsState(initial = emptyList())
     val offers by db.offerDao().observeAll().collectAsState(initial = emptyList())
@@ -222,8 +229,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     val backupSavePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) scope.launch {
             runCatching { withContext(Dispatchers.IO) { DatabaseBackup.export(context, db, uri) } }
-                .onSuccess { notice = "Respaldo creado correctamente." }
-                .onFailure { error = it.message ?: "No se pudo crear el respaldo." }
+                .onSuccess { notice = if (language == "en") "Backup created successfully." else "Respaldo creado correctamente." }
+                .onFailure { error = it.message ?: if (language == "en") "Could not create the backup." else "No se pudo crear el respaldo." }
         }
     }
     val backupOpenPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -276,8 +283,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         created++
                     }
                 }
-                "Importación C3 terminada: $created factura(s) creada(s), $skipped ya existían y $unmatched sin cliente o número C3 válido."
-            }.onSuccess { notice = it }.onFailure { error = it.message ?: "No se pudo importar el archivo C3." }
+                if (language == "en") "C3 import completed: $created invoice(s) created, $skipped already existed, and $unmatched had no matching customer or valid C3 number." else "Importación C3 terminada: $created factura(s) creada(s), $skipped ya existían y $unmatched sin cliente o número C3 válido."
+            }.onSuccess { notice = it }.onFailure { error = it.message ?: if (language == "en") "Could not import the C3 file." else "No se pudo importar el archivo C3." }
         }
     }
     var section by remember { mutableStateOf("Inicio") }
@@ -303,7 +310,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         scope.launch {
             runCatching { repository.getDetails(id, isOffer) }
                 .onSuccess { details = it }
-                .onFailure { error = it.message ?: "No se pudo abrir el documento" }
+                .onFailure { error = it.message ?: if (language == "en") "Could not open the document." else "No se pudo abrir el documento" }
         }
     }
 
@@ -318,7 +325,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     details = null
                     showEditor = true
                 }
-                .onFailure { error = it.message ?: "No se pudo abrir el editor." }
+                .onFailure { error = it.message ?: if (language == "en") "Could not open the editor." else "No se pudo abrir el editor." }
         }
     }
 
@@ -333,9 +340,9 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     editorC3 = c3Id?.let { value -> c3Batches.firstOrNull { it.id == value } }
                     details = null
                     showEditor = true
-                    notice = "Copia creada. Modifica lo necesario y guarda."
+                    notice = if (language == "en") "Copy created. Make the necessary changes and save." else "Copia creada. Modifica lo necesario y guarda."
                 }
-                .onFailure { error = it.message ?: "No se pudo duplicar el documento." }
+                .onFailure { error = it.message ?: if (language == "en") "Could not duplicate the document." else "No se pudo duplicar el documento." }
         }
     }
 
@@ -344,22 +351,23 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
     }
     BackHandler(enabled = section == "Inicio" && !showEditor && details == null) { confirmExit = true }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalAppLanguage provides language) {
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             TopAppBar(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        Text(if (section == "Acerca de") "Info" else section, style = MaterialTheme.typography.titleLarge)
+                        Text(if (language == "en") when (section) { "Inicio" -> "Home"; "Facturas" -> "Invoices"; "Ofertas" -> "Offers"; "C3" -> "C3"; "Clientes" -> "Clients"; "Productos" -> "Products"; "Empresa" -> "Company"; "Configuración" -> "Settings"; "Acerca de" -> "About"; else -> section } else if (section == "Acerca de") "Info" else section, style = MaterialTheme.typography.titleLarge)
                         Text(
                             when (section) {
-                                "Inicio" -> "Tu espacio de trabajo"
-                                "Facturas" -> "Documentos y comprobantes"
-                                "Ofertas" -> "Propuestas para tus clientes"
-                                "C3" -> "Listados agrupados"
-                                "Configuración" -> "Personaliza tu experiencia"
-                                "Acerca de" -> "Información del proyecto y licencias"
-                                else -> "Gestiona tu información"
+                                "Inicio" -> if (language == "en") "Your workspace" else "Tu espacio de trabajo"
+                                "Facturas" -> if (language == "en") "Invoices and receipts" else "Documentos y comprobantes"
+                                "Ofertas" -> if (language == "en") "Proposals for your customers" else "Propuestas para tus clientes"
+                                "C3" -> if (language == "en") "Grouped lists" else "Listados agrupados"
+                                "Configuración" -> if (language == "en") "Customize your experience" else "Personaliza tu experiencia"
+                                "Acerca de" -> if (language == "en") "Project information and licenses" else "Información del proyecto y licencias"
+                                else -> if (language == "en") "Manage your information" else "Gestiona tu información"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -369,7 +377,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 navigationIcon = {
                     if (section != "Inicio") {
                         IconButton(onClick = { navigateBack() }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                            Icon(Icons.Default.ArrowBack, contentDescription = L("Volver", "Back"))
                         }
                     }
                 }
@@ -378,10 +386,10 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         bottomBar = {
             if (!showEditor && details == null) {
                 val destinations = listOf(
-                    Triple("Inicio", Icons.Default.Home, section == "Inicio"),
-                    Triple("Docs", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
-                    Triple("Ajustes", Icons.Default.Settings, section == "Configuración"),
-                    Triple("Info", Icons.Default.Info, section == "Acerca de")
+                    Triple(if (language == "en") "Home" else "Inicio", Icons.Default.Home, section == "Inicio"),
+                    Triple(if (language == "en") "Docs" else "Docs", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
+                    Triple(if (language == "en") "Settings" else "Ajustes", Icons.Default.Settings, section == "Configuración"),
+                    Triple(if (language == "en") "About" else "Info", Icons.Default.Info, section == "Acerca de")
                 )
                 val selectedIndex = destinations.indexOfFirst { it.third }.coerceAtLeast(0)
                 val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -488,7 +496,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                         editorC3 = if (section == "Detalle C3") selectedC3 else null
                         showEditor = true
                     }
-                }) { Icon(Icons.Default.Add, contentDescription = "Nuevo documento") }
+                }) { Icon(Icons.Default.Add, contentDescription = L("Nuevo documento", "New document")) }
             }
         }
     ) { padding ->
@@ -527,12 +535,12 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 onRename = { batch, name -> scope.launch {
                     runCatching { repository.renameC3(batch.id, name) }
                         .onSuccess { selectedC3 = batch.copy(name = name.trim()) }
-                        .onFailure { error = it.message ?: "No se pudo renombrar el C3." }
+                        .onFailure { error = it.message ?: if (language == "en") "Could not rename the C3 group." else "No se pudo renombrar el C3." }
                 } },
                 onDelete = { batch -> scope.launch {
                     runCatching { repository.deleteC3(batch.id) }
-                        .onSuccess { notice = "Grupo C3 eliminado." }
-                        .onFailure { error = it.message ?: "No se pudo eliminar el C3." }
+                        .onSuccess { notice = if (language == "en") "C3 group deleted." else "Grupo C3 eliminado." }
+                        .onFailure { error = it.message ?: if (language == "en") "Could not delete the C3 group." else "No se pudo eliminar el C3." }
                 } }
             )
             "Detalle C3" -> selectedC3?.let { batch ->
@@ -548,8 +556,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                     onEditC3 = { editingC3Batch = batch },
                     onDeleteC3 = { scope.launch {
                         runCatching { repository.deleteC3(batch.id) }
-                            .onSuccess { selectedC3 = null; section = "C3"; notice = "Grupo C3 eliminado." }
-                            .onFailure { error = it.message ?: "No se pudo eliminar el C3." }
+                            .onSuccess { selectedC3 = null; section = "C3"; notice = if (language == "en") "C3 group deleted." else "Grupo C3 eliminado." }
+                            .onFailure { error = it.message ?: if (language == "en") "Could not delete the C3 group." else "No se pudo eliminar el C3." }
                     } },
                     onEditInvoice = { editDocument(it, false) },
                     onDuplicateInvoice = { duplicateDocument(it, false) },
@@ -564,25 +572,25 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                 val client = clients.firstOrNull { it.id == batch.clientId }
                                 withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client, documentFontColor, dateFormat) }
                             }.onSuccess { PdfExporter.print(context, it) }
-                                .onFailure { error = it.message ?: "No se pudo generar el PDF del C3." }
+                                .onFailure { error = it.message ?: if (language == "en") "Could not generate the C3 PDF." else "No se pudo generar el PDF del C3." }
                         }
                     }
                 )
             }
             "Clientes" -> ClientCatalogScreen(Modifier.padding(padding), clients,
-                onSave = { item -> scope.launch { runCatching { db.clientDao().upsert(item) }.onFailure { error = it.message ?: "No se pudo guardar el cliente" } } },
+                onSave = { item -> scope.launch { runCatching { db.clientDao().upsert(item) }.onFailure { error = it.message ?: if (language == "en") "Could not save the customer." else "No se pudo guardar el cliente" } } },
                 onDelete = { item -> scope.launch { runCatching {
-                    require(db.clientDao().invoiceReferences(item.id) + db.clientDao().offerReferences(item.id) == 0) { "No se puede eliminar: el cliente está vinculado a facturas u ofertas." }
+                    require(db.clientDao().invoiceReferences(item.id) + db.clientDao().offerReferences(item.id) == 0) { if (language == "en") "Cannot delete: this customer is linked to invoices or offers." else "No se puede eliminar: el cliente está vinculado a facturas u ofertas." }
                     db.clientDao().deleteById(item.id)
-                }.onFailure { error = it.message ?: "No se pudo eliminar el cliente" } } })
+                }.onFailure { error = it.message ?: if (language == "en") "Could not delete the customer." else "No se pudo eliminar el cliente" } } })
             "Productos" -> ProductCatalogScreen(Modifier.padding(padding), products,
-                onSave = { item -> scope.launch { runCatching { db.productDao().upsert(item) }.onFailure { error = it.message ?: "No se pudo guardar el producto" } } },
+                onSave = { item -> scope.launch { runCatching { db.productDao().upsert(item) }.onFailure { error = it.message ?: if (language == "en") "Could not save the product." else "No se pudo guardar el producto" } } },
                 onDelete = { item -> scope.launch { runCatching {
-                    require(db.productDao().documentReferences(item.id) == 0) { "No se puede eliminar: el producto aparece en documentos existentes." }
+                    require(db.productDao().documentReferences(item.id) == 0) { if (language == "en") "Cannot delete: this product is used in existing documents." else "No se puede eliminar: el producto aparece en documentos existentes." }
                     db.productDao().deleteById(item.id)
-                }.onFailure { error = it.message ?: "No se pudo eliminar el producto" } } })
+                }.onFailure { error = it.message ?: if (language == "en") "Could not delete the product." else "No se pudo eliminar el producto" } } })
             "Empresa" -> CompanyProfileScreen(Modifier.padding(padding), companyProfile ?: com.empa.facturasrapidas.data.local.CompanyProfileEntity(),
-                onSave = { profile -> scope.launch { runCatching { db.companyProfileDao().save(profile) }.onFailure { error = it.message ?: "No se pudo guardar el perfil" } } })
+                onSave = { profile -> scope.launch { runCatching { db.companyProfileDao().save(profile) }.onFailure { error = it.message ?: if (language == "en") "Could not save the company profile." else "No se pudo guardar el perfil" } } })
              "Acerca de" -> AboutScreen(Modifier.padding(padding))
             "Configuración" -> BillingSettingsScreen(
                 Modifier.padding(padding),
@@ -602,7 +610,9 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 onDateFormatChange = { value ->
                     dateFormat = value
                     billingPreferences.edit().putString("date_format", value).apply()
-                }
+                },
+                language = language,
+                onLanguageChange = onLanguageChange
             )
         }
         }
@@ -610,17 +620,17 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
 
     if (showNewInvoiceChoice) AlertDialog(
         onDismissRequest = { showNewInvoiceChoice = false },
-        title = { Text("¿Qué documento deseas crear?") },
+        title = { Text(L("¿Qué documento deseas crear?", "Which document would you like to create?")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SettingChoiceCard(
-                    "Factura simple",
-                    "Crear una factura independiente.",
+                    L("Factura simple", "Standard invoice"),
+                    L("Crear una factura independiente.", "Create a standalone invoice."),
                     newInvoiceChoice == "factura"
                 ) { newInvoiceChoice = "factura" }
                 SettingChoiceCard(
-                    "Comprobante C3",
-                    "Agrupar varias facturas por cliente y fecha.",
+                    L("Comprobante C3", "C3 batch"),
+                    L("Agrupar varias facturas por cliente y fecha.", "Group multiple invoices by customer and date."),
                     newInvoiceChoice == "c3"
                 ) { newInvoiceChoice = "c3" }
             }
@@ -636,9 +646,9 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                 } else {
                     section = "C3"
                 }
-            }) { Text("Continuar") }
+            }) { Text(L("Continuar", "Continue")) }
         },
-        dismissButton = { TextButton(onClick = { showNewInvoiceChoice = false }) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = { showNewInvoiceChoice = false }) { Text(L("Cancelar", "Cancel")) } }
     )
 
     editingC3Batch?.let { batch ->
@@ -649,13 +659,13 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         var validation by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { editingC3Batch = null },
-            title = { Text("Editar comprobante C3") },
+            title = { Text(L("Editar comprobante C3", "Edit C3 batch")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it }, label = { Text("Nombre del grupo") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(name, { name = it }, label = { Text(L("Nombre del grupo", "Group name")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Box {
                         OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente")
+                            Text(clients.firstOrNull { it.id == clientId }?.name ?: L("Seleccionar cliente", "Select customer"))
                         }
                         DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
                             clients.forEach { client ->
@@ -663,26 +673,26 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             }
                         }
                     }
-                    DateInputField(issueDate, dateFormat, "Fecha operativa") { issueDate = it; validation = null }
+                    DateInputField(issueDate, dateFormat, L("Fecha operativa", "Issue date")) { issueDate = it; validation = null }
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    if (clientId.isBlank()) validation = "Selecciona un cliente."
-                    else if (parseDocumentDate(issueDate, dateFormat) == null) validation = "Introduce una fecha válida con el formato $dateFormat."
+                    if (clientId.isBlank()) validation = if (language == "en") "Select a customer." else "Selecciona un cliente."
+                    else if (parseDocumentDate(issueDate, dateFormat) == null) validation = if (language == "en") "Enter a valid date using the $dateFormat format." else "Introduce una fecha válida con el formato $dateFormat."
                     else scope.launch {
                         runCatching { repository.updateC3(batch.id, name, clientId, parseDocumentDate(issueDate, dateFormat) ?: issueDate) }
                             .onSuccess {
                                 selectedC3 = batch.copy(name = name.trim(), clientId = clientId, issueDate = parseDocumentDate(issueDate, dateFormat) ?: issueDate)
                                 editingC3Batch = null
-                                notice = "Datos del C3 actualizados."
+                                notice = if (language == "en") "C3 details updated." else "Datos del C3 actualizados."
                             }
-                            .onFailure { validation = it.message ?: "No se pudo actualizar el C3." }
+                            .onFailure { validation = it.message ?: if (language == "en") "Could not update the C3 group." else "No se pudo actualizar el C3." }
                     }
-                }, enabled = name.isNotBlank()) { Text("Guardar cambios") }
+                }, enabled = name.isNotBlank()) { Text(L("Guardar cambios", "Save changes")) }
             },
-            dismissButton = { TextButton(onClick = { editingC3Batch = null }) { Text("Cancelar") } }
+            dismissButton = { TextButton(onClick = { editingC3Batch = null }) { Text(L("Cancelar", "Cancel")) } }
         )
     }
 
@@ -697,14 +707,14 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
             dateFormat = dateFormat,
             onDismiss = { showEditor = false },
             onSave = { draft ->
-                if (draft.clientId.isNullOrBlank()) { error = "Debes seleccionar un cliente antes de guardar la factura o la oferta." } else scope.launch {
+                if (draft.clientId.isNullOrBlank()) { error = if (language == "en") "Select a customer before saving the invoice or offer." else "Debes seleccionar un cliente antes de guardar la factura o la oferta." } else scope.launch {
                     runCatching { repository.saveDocument(editorOffer, editorDetails?.id, draft, roundToTwoDecimals) }
                         .onSuccess {
                             showEditor = false
                             editorDetails = null
                             openDetails(it, editorOffer)
                         }
-                        .onFailure { error = it.message ?: "No se pudo guardar el documento" }
+                        .onFailure { error = it.message ?: if (language == "en") "Could not save the document." else "No se pudo guardar el documento" }
                 }
             }
         )
@@ -734,7 +744,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             conversionDate = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
                             convertingOffer = document
                         }
-                        .onFailure { error = it.message ?: "No se pudo proponer el número de factura." }
+                        .onFailure { error = it.message ?: if (language == "en") "Could not suggest the invoice number." else "No se pudo proponer el número de factura." }
                 }
             },
             onPdfAction = { action ->
@@ -750,7 +760,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                             "share" -> PdfExporter.share(context, file)
                             "print" -> PdfExporter.print(context, file)
                         }
-                    }.onFailure { error = it.message ?: "No se pudo generar el PDF" }
+                    }.onFailure { error = it.message ?: if (language == "en") "Could not generate the PDF." else "No se pudo generar el PDF" }
                 }
             }
         )
@@ -763,12 +773,12 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
         var suggestedNumber by remember(offerDetails.id) { mutableStateOf(conversionNumber) }
         AlertDialog(
             onDismissRequest = { convertingOffer = null },
-            title = { Text("Convertir a factura") },
+            title = { Text(L("Convertir a factura", "Convert to invoice")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("La oferta original se conservará. Revisa los datos de la nueva factura.")
-                    OutlinedTextField(conversionNumber, { conversionNumber = it }, label = { Text("Número de factura") }, supportingText = { Text("Número recomendado; puedes modificarlo.") }, singleLine = true)
-                    DateInputField(displayedDate, dateFormat, "Fecha de emisión") {
+                    Text(L("La oferta original se conservará. Revisa los datos de la nueva factura.", "The original offer will be kept. Review the new invoice details."))
+                    OutlinedTextField(conversionNumber, { conversionNumber = it }, label = { Text(L("Número de factura", "Invoice number")) }, supportingText = { Text(L("Número recomendado; puedes modificarlo.", "Suggested number; you can change it.")) }, singleLine = true)
+                    DateInputField(displayedDate, dateFormat, L("Fecha de emisión", "Issue date")) {
                         displayedDate = it
                         val rawDate = parseDocumentDate(it, dateFormat)
                         if (rawDate != null) scope.launch {
@@ -784,7 +794,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
             confirmButton = {
                 TextButton(onClick = {
                     val rawDate = parseDocumentDate(displayedDate, dateFormat)
-                    if (rawDate == null) error = "La fecha de conversión no es válida."
+                    if (rawDate == null) error = if (language == "en") "The conversion date is invalid." else "La fecha de conversión no es válida."
                     else scope.launch {
                         runCatching { repository.convertOffer(offerDetails.id, conversionNumber, rawDate) }
                             .onSuccess { invoiceId ->
@@ -793,56 +803,57 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, onThemeModeCh
                                 section = "Facturas"
                                 openDetails(invoiceId, false)
                             }
-                            .onFailure { error = it.message ?: "No se pudo convertir la oferta." }
+                            .onFailure { error = it.message ?: if (language == "en") "Could not convert the offer." else "No se pudo convertir la oferta." }
                     }
-                }) { Text("Convertir") }
+                }) { Text(L("Convertir", "Convert")) }
             },
-            dismissButton = { TextButton(onClick = { convertingOffer = null }) { Text("Cancelar") } }
+            dismissButton = { TextButton(onClick = { convertingOffer = null }) { Text(L("Cancelar", "Cancel")) } }
         )
     }
 
     pendingDelete?.let { (id, isOffer) ->
-        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Eliminar documento") }, text = { Text("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?") }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDocument(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el documento" } } }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } })
+        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text(L("Eliminar documento", "Delete document")) }, text = { Text(L("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?", "This will permanently delete the document and its line items. Continue?")) }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDocument(id, isOffer) }.onFailure { error = it.message ?: if (language == "en") "Could not delete the document." else "No se pudo eliminar el documento" } } }) { Text(L("Eliminar", "Delete")) } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(L("Cancelar", "Cancel")) } })
     }
-    if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text("Salir de Facturas Rápidas") }, text = { Text("¿Deseas cerrar la aplicación?") }, confirmButton = { TextButton(onClick = { confirmExit = false; (context as? ComponentActivity)?.finish() }) { Text("Salir") } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Seguir trabajando") } })
+    if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text(L("Salir de Facturas Rápidas", "Exit Facturas Rápidas")) }, text = { Text(L("¿Deseas cerrar la aplicación?", "Do you want to close the app?")) }, confirmButton = { TextButton(onClick = { confirmExit = false; (context as? ComponentActivity)?.finish() }) { Text(L("Salir", "Exit")) } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(L("Seguir trabajando", "Keep working")) } })
 
     restoreUri?.let { selectedUri ->
         AlertDialog(
             onDismissRequest = { restoreUri = null },
-            title = { Text("Restaurar respaldo") },
-            text = { Text("Esta operación sustituirá los datos actuales por los del respaldo seleccionado. Antes de continuar, crea una copia del estado actual. ¿Deseas restaurarlo?") },
+            title = { Text(L("Restaurar respaldo", "Restore backup")) },
+            text = { Text(L("Esta operación sustituirá los datos actuales por los del respaldo seleccionado. Antes de continuar, crea una copia del estado actual. ¿Deseas restaurarlo?", "This will replace the current data with the selected backup. Before continuing, create a backup of the current data. Do you want to restore it?")) },
             confirmButton = {
                 TextButton(onClick = {
                     restoreUri = null
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { DatabaseBackup.restore(context, db, selectedUri) } }
                             .onSuccess {
-                                notice = "Respaldo restaurado correctamente. La aplicación actualizará sus datos."
+                                notice = if (language == "en") "Backup restored successfully. The app will refresh its data." else "Respaldo restaurado correctamente. La aplicación actualizará sus datos."
                                 (context as? ComponentActivity)?.recreate()
                             }
                             .onFailure {
-                            error = it.message ?: "No se pudo restaurar el respaldo."
+                            error = it.message ?: if (language == "en") "Could not restore the backup." else "No se pudo restaurar el respaldo."
                             if (!db.isOpen) (context as? ComponentActivity)?.recreate()
                         }
                     }
-                }) { Text("Restaurar") }
+                }) { Text(L("Restaurar", "Restore")) }
             },
-            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Cancelar") } }
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text(L("Cancelar", "Cancel")) } }
         )
     }
 
     notice?.let {
-        AlertDialog(onDismissRequest = { notice = null }, title = { Text("Importación C3") }, text = { Text(it) },
-            confirmButton = { TextButton(onClick = { notice = null }) { Text("Aceptar") } })
+        AlertDialog(onDismissRequest = { notice = null }, title = { Text(L("Importación C3", "C3 import")) }, text = { Text(it) },
+            confirmButton = { TextButton(onClick = { notice = null }) { Text(L("Aceptar", "OK")) } })
     }
 
     error?.let {
         AlertDialog(
             onDismissRequest = { error = null },
-            title = { Text("No se pudo completar") },
+            title = { Text(L("No se pudo completar", "Could not complete")) },
             text = { Text(it) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("Aceptar") } }
+            confirmButton = { TextButton(onClick = { error = null }) { Text(L("Aceptar", "OK")) } }
         )
+    }
     }
 }
 
@@ -854,37 +865,37 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
     ) {
         item {
             Column(Modifier.padding(top = 8.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Facturación, sin complicaciones", style = MaterialTheme.typography.headlineSmall)
-                Text("Todo lo que necesitas para tu trabajo diario.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(L("Facturación, sin complicaciones", "Invoicing, made simple"), style = MaterialTheme.typography.headlineSmall)
+                Text(L("Todo lo que necesitas para tu trabajo diario.", "Everything you need for your daily work."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
             DashboardModuleGroup(
-                title = "Documentos",
+                title = L("Documentos", "Documents"),
                 modules = listOf(
-                    Triple("Facturas", "Crear y consultar facturas", Icons.Default.ReceiptLong),
-                    Triple("Ofertas", "Preparar ofertas convertibles", Icons.Default.Description),
-                    Triple("C3", "Agrupar facturas por cliente y fecha", Icons.Default.Description)
+                    Triple("Facturas", L("Crear y consultar facturas", "Create and view invoices"), Icons.Default.ReceiptLong),
+                    Triple("Ofertas", L("Preparar ofertas convertibles", "Prepare convertible offers"), Icons.Default.Description),
+                    Triple("C3", L("Agrupar facturas por cliente y fecha", "Group invoices by customer and date"), Icons.Default.Description)
                 ),
                 onOpen = onOpen
             )
         }
         item {
             DashboardModuleGroup(
-                title = "Gestión",
+                title = L("Gestión", "Management"),
                 modules = listOf(
-                    Triple("Clientes", "Directorio de clientes", Icons.Default.People),
-                    Triple("Productos", "Catálogo y precios unitarios", Icons.Default.Inventory2),
-                    Triple("Empresa", "Datos para tus documentos PDF", Icons.Default.Business)
+                    Triple("Clientes", L("Directorio de clientes", "Customer directory"), Icons.Default.People),
+                    Triple("Productos", L("Catálogo y precios unitarios", "Catalog and unit prices"), Icons.Default.Inventory2),
+                    Triple("Empresa", L("Datos para tus documentos PDF", "Details for your PDF documents"), Icons.Default.Business)
                 ),
                 onOpen = onOpen
             )
         }
         item {
             DashboardModuleGroup(
-                title = "Sistema",
+                title = L("Sistema", "System"),
                 modules = listOf(
-                    Triple("Configuración", "Precisión y presentación de precios", Icons.Default.Settings)
+                    Triple("Configuración", L("Precisión y presentación de precios", "Price precision and display"), Icons.Default.Settings)
                 ),
                 onOpen = onOpen
             )
@@ -895,21 +906,21 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Herramientas", style = MaterialTheme.typography.titleMedium)
+                    Text(L("Herramientas", "Tools"), style = MaterialTheme.typography.titleMedium)
                     OutlinedButton(onClick = onImportC3, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Description, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text("Importar facturas desde Excel C3")
+                        Text(L("Importar facturas desde Excel C3", "Import invoices from C3 Excel"))
                     }
                     Text(
-                        "Cada hoja se procesa como una factura independiente, conservando bodega y recargo.",
+                        L("Cada hoja se procesa como una factura independiente, conservando bodega y recargo.", "Each worksheet is processed as a separate invoice, preserving warehouse and surcharge details."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onBackup, modifier = Modifier.weight(1f)) { Text("Crear respaldo") }
-                        OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f)) { Text("Restaurar") }
+                        OutlinedButton(onClick = onBackup, modifier = Modifier.weight(1f)) { Text(L("Crear respaldo", "Create backup")) }
+                        OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f)) { Text(L("Restaurar", "Restore")) }
                     }
                 }
             }
@@ -925,7 +936,7 @@ private fun DashboardModuleGroup(
     onOpen: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Text(L(title, when (title) { "Documentos" -> "Documents"; "Gestión" -> "Management"; "Sistema" -> "System"; else -> title }), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -950,8 +961,8 @@ private fun DashboardModuleGroup(
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(module.first, style = MaterialTheme.typography.titleMedium)
-                            Text(module.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(L(module.first, when (module.first) { "Facturas" -> "Invoices"; "Ofertas" -> "Offers"; "Clientes" -> "Customers"; "Productos" -> "Products"; "Empresa" -> "Company"; "Configuración" -> "Settings"; else -> module.first }), style = MaterialTheme.typography.titleMedium)
+                            Text(L(module.second, when (module.second) { "Crear y consultar facturas" -> "Create and view invoices"; "Preparar ofertas convertibles" -> "Prepare convertible offers"; "Agrupar facturas por cliente y fecha" -> "Group invoices by customer and date"; "Directorio de clientes" -> "Customer directory"; "Catálogo y precios unitarios" -> "Catalog and unit prices"; "Datos para tus documentos PDF" -> "Details for your PDF documents"; "Precisión y presentación de precios" -> "Price precision and display"; else -> module.second }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                     }
@@ -999,7 +1010,7 @@ private fun SettingChoiceCard(
                 Text(description, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (selected) Icon(Icons.Default.ChevronRight, contentDescription = "Opción seleccionada", tint = MaterialTheme.colorScheme.primary)
+            if (selected) Icon(Icons.Default.ChevronRight, contentDescription = L("Opción seleccionada", "Selected option"), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -1014,31 +1025,41 @@ private fun BillingSettingsScreen(
     documentFontColor: String,
     onDocumentFontColorChange: (String) -> Unit,
     dateFormat: String,
-    onDateFormatChange: (String) -> Unit
+    onDateFormatChange: (String) -> Unit,
+    language: String,
+    onLanguageChange: (String) -> Unit
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Apariencia", style = MaterialTheme.typography.titleLarge)
+        Text(if (language == "en") "Language" else "Idioma", style = MaterialTheme.typography.titleLarge)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tema de la aplicación", style = MaterialTheme.typography.titleMedium)
+                Text(if (language == "en") "Application language" else "Idioma de la aplicación", style = MaterialTheme.typography.titleMedium)
+                SettingChoiceCard(if (language == "en") "Spanish" else "Español", if (language == "en") "Default language." else "Idioma predeterminado.", language == "es") { onLanguageChange("es") }
+                SettingChoiceCard("English", if (language == "en") "Use English in the application." else "Utilizar inglés en la aplicación.", language == "en") { onLanguageChange("en") }
+            }
+        }
+        Text(if (language == "en") "Appearance" else "Apariencia", style = MaterialTheme.typography.titleLarge)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (language == "en") "App theme" else "Tema de la aplicación", style = MaterialTheme.typography.titleMedium)
                 listOf(
-                    Triple("claro", "Claro", "Mantiene siempre la apariencia clara."),
-                    Triple("oscuro", "Oscuro", "Mantiene siempre la apariencia oscura."),
-                    Triple("adaptivo", "Adaptativo", "Sigue automáticamente el tema del teléfono.")
+                    Triple("claro", L("Claro", "Light"), L("Mantiene siempre la apariencia clara.", "Always use the light appearance.")),
+                    Triple("oscuro", L("Oscuro", "Dark"), L("Mantiene siempre la apariencia oscura.", "Always use the dark appearance.")),
+                    Triple("adaptivo", L("Adaptativo", "System default"), L("Sigue automáticamente el tema del teléfono.", "Automatically follow your phone theme."))
                 ).forEach { (value, label, description) ->
                     SettingChoiceCard(label, description, themeMode == value) { onThemeModeChange(value) }
                 }
-                Text("En Android 12 o superior se utilizan colores dinámicos cuando están disponibles.",
+                Text(L("En Android 12 o superior se utilizan colores dinámicos cuando están disponibles.", "On Android 12 and later, dynamic colors are used when available."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
-        Text("Documentos PDF", style = MaterialTheme.typography.titleLarge)
+        Text(if (language == "en") "PDF documents" else "Documentos PDF", style = MaterialTheme.typography.titleLarge)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Color de fuente", style = MaterialTheme.typography.titleMedium)
+                Text(if (language == "en") "Font color" else "Color de fuente", style = MaterialTheme.typography.titleMedium)
                 listOf("negro" to "Negro", "azul" to "Azul", "rojo" to "Rojo").forEach { (value, label) ->
-                    SettingChoiceCard(label, "Color utilizado en los documentos PDF.", documentFontColor == value) {
+                    SettingChoiceCard(L(label, when (value) { "negro" -> "Black"; "azul" -> "Blue"; else -> "Red" }), L("Color utilizado en los documentos PDF.", "Color used in PDF documents."), documentFontColor == value) {
                         onDocumentFontColorChange(value)
                     }
                 }
@@ -1046,43 +1067,43 @@ private fun BillingSettingsScreen(
         }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Formato de fecha", style = MaterialTheme.typography.titleMedium)
+                Text(if (language == "en") "Date format" else "Formato de fecha", style = MaterialTheme.typography.titleMedium)
                 listOf(
                     "dd/MM/yyyy" to "DD/MM/AAAA",
                     "yyyy/MM/dd" to "AAAA/MM/DD",
                     "MM/dd/yyyy" to "MM/DD/AAAA",
                     "yyyy/dd/MM" to "AAAA/DD/MM"
                 ).forEach { (value, label) ->
-                    SettingChoiceCard(label, "Ejemplo: ${formatDocumentDate("2026-12-17", value)}", dateFormat == value) {
+                    SettingChoiceCard(label, L("Ejemplo: ${formatDocumentDate("2026-12-17", value)}", "Example: ${formatDocumentDate("2026-12-17", value)}"), dateFormat == value) {
                         onDateFormatChange(value)
                     }
                 }
             }
         }
 
-        Text("Precisión de precios", style = MaterialTheme.typography.titleLarge)
-        Text("La preferencia se aplica al precio unitario de los productos. Los importes, recargos y totales siempre se expresan con dos decimales.",
+        Text(if (language == "en") "Price precision" else "Precisión de precios", style = MaterialTheme.typography.titleLarge)
+        Text(L("La preferencia se aplica al precio unitario de los productos. Los importes, recargos y totales siempre se expresan con dos decimales.", "This preference applies to product unit prices. Amounts, surcharges and totals are always shown with two decimal places."),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingChoiceCard(
-                    "Sin redondeo",
-                    "Conserva todos los decimales configurados en el precio unitario.",
+                    L("Sin redondeo", "No rounding"),
+                    L("Conserva todos los decimales configurados en el precio unitario.", "Keep all configured decimal places in unit prices."),
                     !roundToTwoDecimals
                 ) { onChange(false) }
                 SettingChoiceCard(
-                    "Redondear a dos decimales",
-                    "Ejemplo: 125,678 → 125,68.",
+                    L("Redondear a dos decimales", "Round to two decimal places"),
+                    L("Ejemplo: 125,678 → 125,68.", "Example: 125.678 → 125.68."),
                     roundToTwoDecimals
                 ) { onChange(true) }
             }
         }
-        PdfImageLayoutSettingsCard()
+        PdfImageLayoutSettingsCard(language)
     }
 }
 
 @Composable
-private fun PdfImageLayoutSettingsCard() {
+private fun PdfImageLayoutSettingsCard(language: String) {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("pdf_layout_preferences", android.content.Context.MODE_PRIVATE) }
     val defaults = remember { mapOf("signature_x" to 45, "signature_y" to 735, "signature_width" to 110, "signature_height" to 45, "stamp_x" to 170, "stamp_y" to 720, "stamp_width" to 75, "stamp_height" to 75) }
@@ -1095,14 +1116,14 @@ private fun PdfImageLayoutSettingsCard() {
         preferences.edit().putInt(key, safe).apply()
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Ubicación y tamaño de firma y cuño", style = MaterialTheme.typography.titleLarge)
-        Text("Arrastra cada elemento para moverlo. Usa el pequeño tirador de su esquina inferior derecha para cambiar el tamaño. Los campos numéricos permiten un ajuste preciso.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (language == "en") "Signature and stamp position and size" else "Ubicación y tamaño de firma y cuño", style = MaterialTheme.typography.titleLarge)
+        Text(L("Arrastra cada elemento para moverlo. Usa el pequeño tirador de su esquina inferior derecha para cambiar el tamaño. Los campos numéricos permiten un ajuste preciso.", "Drag each element to move it. Use the small handle in its lower-right corner to resize it. Numeric fields allow precise adjustments."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Factura / oferta de ejemplo", style = MaterialTheme.typography.titleMedium)
+                Text(L("Factura / oferta de ejemplo", "Sample invoice / offer"), style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = selected == "signature", onClick = { selected = "signature" }, label = { Text("Firma") })
-                    FilterChip(selected = selected == "stamp", onClick = { selected = "stamp" }, label = { Text("Cuño") })
+                    FilterChip(selected = selected == "signature", onClick = { selected = "signature" }, label = { Text(L("Firma", "Signature")) })
+                    FilterChip(selected = selected == "stamp", onClick = { selected = "stamp" }, label = { Text(L("Cuño", "Stamp")) })
                 }
                 Canvas(Modifier.fillMaxWidth().height(330.dp).pointerInput(Unit) {
                     detectDragGestures(
@@ -1160,14 +1181,14 @@ private fun PdfImageLayoutSettingsCard() {
                         drawCircle(color, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x + w, y + h))
                     }
                 }
-                Text("Morado: firma · Dorado: cuño · Toca o arrastra para seleccionar.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(L("Morado: firma · Dorado: cuño · Toca o arrastra para seleccionar.", "Purple: signature · Gold: stamp · Tap or drag to select."), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         listOf("signature" to "Firma", "stamp" to "Cuño").forEach { (prefix, title) ->
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
-                    listOf("x" to "Horizontal", "y" to "Vertical", "width" to "Ancho", "height" to "Alto").chunked(2).forEach { pair ->
+                    listOf("x" to "Horizontal", "y" to "Vertical", "width" to L("Ancho", "Width"), "height" to L("Alto", "Height")).chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { (field, label) ->
                                 val key = "${prefix}_${field}"; val value = values[key] ?: defaults.getValue(key)
@@ -1178,7 +1199,7 @@ private fun PdfImageLayoutSettingsCard() {
                 }
             }
         }
-        OutlinedButton(onClick = { values.clear(); values.putAll(defaults); val editor = preferences.edit(); defaults.forEach { (key, value) -> editor.putInt(key, value) }; editor.apply() }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar posiciones predeterminadas") }
+        OutlinedButton(onClick = { values.clear(); values.putAll(defaults); val editor = preferences.edit(); defaults.forEach { (key, value) -> editor.putInt(key, value) }; editor.apply() }, modifier = Modifier.fillMaxWidth()) { Text(L("Restaurar posiciones predeterminadas", "Restore default positions")) }
     }
 }
 internal fun parseDocumentDate(value: String, pattern: String): String? {
@@ -1215,10 +1236,10 @@ private fun shiftMonthKey(monthKey: String, amount: Int): String {
     return java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.ROOT).format(calendar.time)
 }
 
-private fun monthLabel(monthKey: String): String {
+private fun monthLabel(monthKey: String, language: String): String {
     return runCatching {
         val parsed = SimpleDateFormat("yyyy-MM", Locale.ROOT).parse(monthKey) ?: return monthKey
-        SimpleDateFormat("MMMM yyyy", Locale("es")).format(parsed).replaceFirstChar { it.uppercase() }
+        SimpleDateFormat("MMMM yyyy", Locale(if (language == "en") "en" else "es")).format(parsed).replaceFirstChar { it.uppercase() }
     }.getOrDefault(monthKey)
 }
 
@@ -1235,6 +1256,7 @@ private fun DocumentList(
     onDelete: (Pair<String, Boolean>) -> Unit
 ) {
     val context = LocalContext.current
+    val language = LocalAppLanguage.current
     var searchText by remember { mutableStateOf("") }
     var selectedClientId by remember { mutableStateOf<String?>(null) }
     var clientMenu by remember { mutableStateOf(false) }
@@ -1255,17 +1277,17 @@ private fun DocumentList(
         OutlinedTextField(
             value = searchText,
             onValueChange = { searchText = it },
-            label = { Text(if (isOffer) "Buscar oferta o cliente" else "Buscar factura o cliente") },
+            label = { Text(if (isOffer) L("Buscar oferta o cliente", "Search offers or customers") else L("Buscar factura o cliente", "Search invoices or customers")) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(clients.firstOrNull { it.id == selectedClientId }?.name ?: "Todos los clientes", maxLines = 1)
+                    Text(clients.firstOrNull { it.id == selectedClientId }?.name ?: L("Todos los clientes", "All customers"), maxLines = 1)
                 }
                 DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
-                    DropdownMenuItem(text = { Text("Todos los clientes") }, onClick = { selectedClientId = null; clientMenu = false })
+                    DropdownMenuItem(text = { Text(L("Todos los clientes", "All customers")) }, onClick = { selectedClientId = null; clientMenu = false })
                     clients.forEach { client ->
                         DropdownMenuItem(text = { Text(client.name) }, onClick = { selectedClientId = client.id; clientMenu = false })
                     }
@@ -1277,30 +1299,30 @@ private fun DocumentList(
             }
             OutlinedButton(onClick = {
                 android.app.DatePickerDialog(
-                    context,
+                    localizedContext(context, language),
                     { _, year, month, _ -> selectedMonth = monthKey(year, month + 1) },
                     monthValue.get(Calendar.YEAR), monthValue.get(Calendar.MONTH), 1
                 ).show()
-            }) { Text("Cambiar mes") }
+            }) { Text(L("Cambiar mes", "Change month")) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(monthLabel(selectedMonth), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(monthLabel(selectedMonth, language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Row {
                 TextButton(onClick = { selectedMonth = shiftMonthKey(selectedMonth, -1) }) { Text("‹") }
                 TextButton(onClick = { selectedMonth = shiftMonthKey(selectedMonth, 1) }) { Text("›") }
             }
         }
         if (documents.isEmpty()) {
-            Text(if (isOffer) "Todavía no hay ofertas. Pulsa + para crear la primera." else "Todavía no hay facturas. Pulsa + para crear la primera.", style = MaterialTheme.typography.bodyMedium)
+            Text(if (isOffer) L("Todavía no hay ofertas. Pulsa + para crear la primera.", "No offers yet. Tap + to create the first one.") else L("Todavía no hay facturas. Pulsa + para crear la primera.", "No invoices yet. Tap + to create the first one."), style = MaterialTheme.typography.bodyMedium)
         } else if (filteredDocuments.isEmpty()) {
-            Text("No hay documentos que coincidan con esos filtros.", style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { searchText = ""; selectedClientId = null; selectedMonth = documents.maxOfOrNull { it.date.take(7) } ?: currentMonthKey() }) { Text("Limpiar filtros") }
+            Text(L("No hay documentos que coincidan con esos filtros.", "No documents match these filters."), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { searchText = ""; selectedClientId = null; selectedMonth = documents.maxOfOrNull { it.date.take(7) } ?: currentMonthKey() }) { Text(L("Limpiar filtros", "Clear filters")) }
         } else {
-            Text("${filteredDocuments.size} resultado(s)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(L("${filteredDocuments.size} resultado(s)", "${filteredDocuments.size} result(s)"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 grouped.forEach { (monthKey, monthDocuments) ->
                     item(key = "month-$monthKey") {
-                        Text(monthLabel(monthKey), style = MaterialTheme.typography.titleMedium,
+                        Text(monthLabel(monthKey, language), style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
                     }
                     items(monthDocuments, key = { it.id }) { document ->
@@ -1310,14 +1332,14 @@ private fun DocumentList(
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Text(document.number, style = MaterialTheme.typography.titleMedium)
                                 }
-                                Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
-                                Text("Fecha: ${formatDocumentDate(document.date, dateFormat)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
+                                Text(clients.firstOrNull { it.id == document.clientId }?.name ?: L("Sin cliente asignado", "No customer assigned"))
+                                Text(L("Fecha: ${formatDocumentDate(document.date, dateFormat)}", "Date: ${formatDocumentDate(document.date, dateFormat)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(L("Total: ${document.total}", "Total: ${document.total}"), style = MaterialTheme.typography.titleSmall)
                                 Row {
-                                    TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
-                                    TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
-                                    TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
-                                    TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
+                                    TextButton(onClick = { onOpen(document.id) }) { Text(L("Detalles", "Details")) }
+                                    TextButton(onClick = { onEdit(document.id) }) { Text(L("Editar", "Edit")) }
+                                    TextButton(onClick = { onDuplicate(document.id) }) { Text(L("Duplicar", "Duplicate")) }
+                                    TextButton(onClick = { onDelete(document.id to isOffer) }) { Text(L("Eliminar", "Delete")) }
                                 }
                             }
                         }
@@ -1333,24 +1355,31 @@ private fun SimpleCatalogScreen(modifier: Modifier, title: String, values: List<
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         values.forEach { Text(it) }
-        Text("La gestión completa de este catálogo se incorporará en el bloque correspondiente.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(L("La gestión completa de este catálogo se incorporará en el bloque correspondiente.", "Full management of this catalog will be added in the corresponding section."), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+private fun localizedContext(context: android.content.Context, language: String): android.content.Context {
+    val configuration = android.content.res.Configuration(context.resources.configuration)
+    configuration.setLocale(Locale(if (language == "en") "en" else "es"))
+    return context.createConfigurationContext(configuration)
 }
 
 @Composable
 private fun DateInputField(value: String, dateFormat: String, label: String, onValueChange: (String) -> Unit) {
     val context = LocalContext.current
+    val language = LocalAppLanguage.current
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(value, onValueChange, label = { Text("$label ($dateFormat)") }, modifier = Modifier.weight(1f), singleLine = true)
         IconButton(onClick = {
             val raw = parseDocumentDate(value, dateFormat)
             val initial = raw?.let { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(it) } ?: Date()
             val cal = Calendar.getInstance().apply { time = initial }
-            android.app.DatePickerDialog(context, { _, year, month, day ->
+            android.app.DatePickerDialog(localizedContext(context, language), { _, year, month, day ->
                 val chosen = Calendar.getInstance().apply { set(year, month, day) }.time
                 onValueChange(SimpleDateFormat(dateFormat, Locale("es")).format(chosen))
             }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
-        }) { Icon(Icons.Default.Event, contentDescription = "Elegir fecha") }
+        }) { Icon(Icons.Default.Event, contentDescription = L("Elegir fecha", "Choose date")) }
     }
 }
 
@@ -1393,46 +1422,46 @@ private fun DocumentEditor(
             Column(Modifier.fillMaxSize().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (initial == null) if (isOffer) "Nueva oferta" else "Nueva factura" else "Editar ${if (isOffer) "oferta" else "factura"}", style = MaterialTheme.typography.titleLarge)
-                        Text("Edición de documento", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (initial == null) if (isOffer) L("Nueva oferta", "New offer") else L("Nueva factura", "New invoice") else L("Editar ${if (isOffer) "oferta" else "factura"}", "Edit ${if (isOffer) "offer" else "invoice"}"), style = MaterialTheme.typography.titleLarge)
+                        Text(L("Edición de documento", "Document editor"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = "Cerrar editor") }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = L("Cerrar editor", "Close editor")) }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = if (isOffer) offerNumber else invoiceNumber,
                     onValueChange = { if (isOffer) offerNumber = it else invoiceNumber = it },
-                    label = { Text(if (isOffer) "Número de oferta" else "Número de factura (vacío = automático)") },
+                    label = { Text(if (isOffer) L("Número de oferta", "Offer number") else L("Número de factura (vacío = automático)", "Invoice number (blank = automatic)")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true
                 )
                 if (initialC3 == null) {
                     Box {
                         OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente (obligatorio)")
+                            Text(clients.firstOrNull { it.id == clientId }?.name ?: L("Seleccionar cliente (obligatorio)", "Select customer (required)"))
                         }
                         DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
                             clients.forEach { client -> DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false }) }
                         }
                     }
-                    DateInputField(issueDate, dateFormat, "Fecha de emisión") { issueDate = it }
+                    DateInputField(issueDate, dateFormat, L("Fecha de emisión", "Issue date")) { issueDate = it }
                 } else {
-                    Text("C3: " + initialC3.number + " · " + clients.firstOrNull { it.id == initialC3.clientId }?.name.orEmpty() + " · " + formatDocumentDate(initialC3.issueDate, dateFormat))
+                    Text(L("C3: ", "C3: ") + initialC3.number + " · " + clients.firstOrNull { it.id == initialC3.clientId }?.name.orEmpty() + " · " + formatDocumentDate(initialC3.issueDate, dateFormat))
                 }
                 if (isOffer) {
-                    DateInputField(validUntil, dateFormat, "Válida hasta") { validUntil = it }
+                    DateInputField(validUntil, dateFormat, L("Válida hasta", "Valid until")) { validUntil = it }
                 } else {
-                    DateInputField(dueDate, dateFormat, "Fecha de vencimiento") { dueDate = it }
+                    DateInputField(dueDate, dateFormat, L("Fecha de vencimiento", "Due date")) { dueDate = it }
                 }
-                Text("Conceptos", style = MaterialTheme.typography.titleMedium)
+                Text(L("Conceptos", "Line items"), style = MaterialTheme.typography.titleMedium)
                 lines.forEachIndexed { index, line ->
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Concepto ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                            Text(L("Concepto ${index + 1}", "Item ${index + 1}"), style = MaterialTheme.typography.labelLarge)
                             var productMenu by remember(line.id) { mutableStateOf(false) }
                             if (products.isNotEmpty()) {
                                 Box {
-                                    TextButton(onClick = { productMenu = true }) { Text("Elegir del catálogo") }
+                                    TextButton(onClick = { productMenu = true }) { Text(L("Elegir del catálogo", "Choose from catalog")) }
                                     DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
                                         products.forEach { product ->
                                             DropdownMenuItem(text = { Text("${product.code} · ${product.name}") }, onClick = {
@@ -1443,32 +1472,32 @@ private fun DocumentEditor(
                                     }
                                 }
                             }
-                            OutlinedTextField(line.productCode, { lines[index] = line.copy(productCode = it) }, label = { Text("Código") }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
-                            OutlinedTextField(line.description, { lines[index] = line.copy(description = it) }, label = { Text("Descripción") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(line.productCode, { lines[index] = line.copy(productCode = it) }, label = { Text(L("Código", "Code")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
+                            OutlinedTextField(line.description, { lines[index] = line.copy(description = it) }, label = { Text(L("Descripción", "Description")) }, modifier = Modifier.fillMaxWidth())
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(line.quantity, { lines[index] = line.copy(quantity = it) }, label = { Text("Cantidad") }, modifier = Modifier.weight(1f), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
-                                OutlinedTextField(line.unitPrice, { lines[index] = line.copy(unitPrice = it) }, label = { Text("Precio unitario") }, modifier = Modifier.weight(1f), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
+                                OutlinedTextField(line.quantity, { lines[index] = line.copy(quantity = it) }, label = { Text(L("Cantidad", "Quantity")) }, modifier = Modifier.weight(1f), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
+                                OutlinedTextField(line.unitPrice, { lines[index] = line.copy(unitPrice = it) }, label = { Text(L("Precio unitario", "Unit price")) }, modifier = Modifier.weight(1f), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
                             }
-                            OutlinedTextField(line.unit, { lines[index] = line.copy(unit = it) }, label = { Text("Unidad de medida") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                            OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text("Recargo de este producto (%) — 0 = sin recargo") }, supportingText = { Text("Se aplica únicamente a este concepto.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
+                            OutlinedTextField(line.unit, { lines[index] = line.copy(unit = it) }, label = { Text(L("Unidad de medida", "Unit of measure")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                            OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text(L("Recargo de este producto (%) — 0 = sin recargo", "Item surcharge (%) — 0 = no surcharge")) }, supportingText = { Text(L("Se aplica únicamente a este concepto.", "Applies only to this line item.")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
                             val lineBase = lineTotal(line.quantity, line.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO
                             val linePercent = line.surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO }
                             val lineSurcharge = linePercent?.let { BillingRules.surchargeAmount(lineBase, it) } ?: BigDecimal.ZERO.setScale(2)
                             Text(buildAnnotatedString {
-                                append("Importe base: ")
+                                append(L("Importe base: ", "Base amount: "))
                                 withStyle(SpanStyle(fontFamily = PlexMonoFontFamily)) { append(formatMoney(lineBase)) }
-                                append(" · Recargo: ")
+                                append(L(" · Recargo: ", " · Surcharge: "))
                                 withStyle(SpanStyle(fontFamily = PlexMonoFontFamily)) { append(formatMoney(lineSurcharge)) }
-                                append(" · Total línea: ")
+                                append(L(" · Total línea: ", " · Line total: "))
                                 withStyle(SpanStyle(fontFamily = PlexMonoFontFamily)) { append(formatMoney(lineBase.add(lineSurcharge))) }
                             })
-                            if (lines.size > 1) TextButton(onClick = { lines.removeAt(index) }) { Text("Eliminar concepto") }
+                            if (lines.size > 1) TextButton(onClick = { lines.removeAt(index) }) { Text(L("Eliminar concepto", "Remove item")) }
                         }
                     }
                 }
                 OutlinedButton(onClick = { lines.add(LineForm()) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Add, contentDescription = null)
-                    Text("Agregar concepto")
+                    Text(L("Agregar concepto", "Add item"))
                 }
                 val baseTotalRaw = lines.map { lineTotal(it.quantity, it.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO }.fold(BigDecimal.ZERO, BigDecimal::add)
                 val baseTotal = baseTotalRaw.setScale(2, RoundingMode.HALF_UP)
@@ -1478,19 +1507,19 @@ private fun DocumentEditor(
                     sum.add(BillingRules.surchargeAmount(base, percent))
                 }
                 val surchargeValue = surchargeRaw.setScale(2, RoundingMode.HALF_UP)
-                MoneyValueText("Subtotal", formatMoney(baseTotal))
-                MoneyValueText("Recargos por conceptos", formatMoney(surchargeValue))
-                MoneyValueText("Total", formatMoney(baseTotal.add(surchargeValue)), MaterialTheme.typography.titleMedium)
-                OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(operation, { operation = it }, label = { Text("Operación (MAYORISTA / MINORISTA)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(contract, { contract = it }, label = { Text("Contrato") }, modifier = Modifier.fillMaxWidth())
-                if (!isOffer) OutlinedTextField(c3Reference, { c3Reference = it }, label = { Text("Referencia C3") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(paymentTerms, { paymentTerms = it }, label = { Text("Condiciones de pago") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(notes, { notes = it }, label = { Text(if (isOffer) "Comentario / Observaciones de la oferta" else "Comentario / Observaciones de la factura") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                MoneyValueText(L("Subtotal", "Subtotal"), formatMoney(baseTotal))
+                MoneyValueText(L("Recargos por conceptos", "Item surcharges"), formatMoney(surchargeValue))
+                MoneyValueText(L("Total", "Total"), formatMoney(baseTotal.add(surchargeValue)), MaterialTheme.typography.titleMedium)
+                OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text(L("Forma de pago", "Payment method")) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(operation, { operation = it }, label = { Text(L("Operación (MAYORISTA / MINORISTA)", "Operation (WHOLESALE / RETAIL)")) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(contract, { contract = it }, label = { Text(L("Contrato", "Contract")) }, modifier = Modifier.fillMaxWidth())
+                if (!isOffer) OutlinedTextField(c3Reference, { c3Reference = it }, label = { Text(L("Referencia C3", "C3 reference")) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(paymentTerms, { paymentTerms = it }, label = { Text(L("Condiciones de pago", "Payment terms")) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(notes, { notes = it }, label = { Text(if (isOffer) L("Comentario / Observaciones de la oferta", "Offer notes / comments") else L("Comentario / Observaciones de la factura", "Invoice notes / comments")) }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text(L("Cancelar", "Cancel")) }
                     Button(onClick = {
                         onSave(DocumentDraft(
                             clientId = clientId,
@@ -1503,7 +1532,7 @@ private fun DocumentEditor(
                             c3Id = initialC3?.id ?: initialHeader?.c3Id ?: initialOffer?.c3Id,
                             number = if (isOffer) offerNumber.trim() else invoiceNumber.trim()
                         ))
-                    }, modifier = Modifier.weight(1f)) { Text("Guardar") }
+                    }, modifier = Modifier.weight(1f)) { Text(L("Guardar", "Save")) }
                 }
             }
         }
@@ -1511,11 +1540,11 @@ private fun DocumentEditor(
 }
 
 @Composable
-private fun UpdateSection() {
+private fun UpdateSection(language: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var latest by remember { mutableStateOf<UpdateManager.ReleaseInfo?>(null) }
-    var status by remember { mutableStateOf("Consulta si existe una versión más reciente.") }
+    var status by remember(language) { mutableStateOf(if (language == "en") "Check whether a newer version is available." else "Consulta si existe una versión más reciente.") }
     var checking by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
@@ -1527,8 +1556,8 @@ private fun UpdateSection() {
             .background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("Actualizaciones", style = MaterialTheme.typography.titleMedium)
-        Text("Versión instalada: $currentVersion", style = MaterialTheme.typography.bodyMedium)
+        Text(L("Actualizaciones", "Updates"), style = MaterialTheme.typography.titleMedium)
+        Text(L("Versión instalada: $currentVersion", "Installed version: $currentVersion"), style = MaterialTheme.typography.bodyMedium)
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (downloading) LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1538,22 +1567,22 @@ private fun UpdateSection() {
                 onClick = {
                     scope.launch {
                         checking = true
-                        status = "Comprobando versiones disponibles…"
+                        status = if (language == "en") "Checking for available versions…" else "Comprobando versiones disponibles…"
                         runCatching { withContext(Dispatchers.IO) { UpdateManager.checkLatestRelease() } }
                             .onSuccess { release ->
                                 latest = release
                                 status = if (UpdateManager.isNewer(release.version, currentVersion))
-                                    "Nueva versión disponible: ${release.version}"
-                                else "La aplicación está actualizada."
+                                    if (language == "en") "New version available: ${release.version}" else "Nueva versión disponible: ${release.version}"
+                                else if (language == "en") "The application is up to date." else "La aplicación está actualizada."
                             }
                             .onFailure {
                                 latest = null
-                                status = "No se pudo comprobar la versión. Comprueba tu conexión e inténtalo de nuevo."
+                                status = if (language == "en") "Could not check for updates. Check your connection and try again." else "No se pudo comprobar la versión. Comprueba tu conexión e inténtalo de nuevo."
                             }
                         checking = false
                     }
                 }
-            ) { Text(if (checking) "Comprobando…" else "Buscar actualizaciones") }
+            ) { Text(if (checking) { if (language == "en") "Checking…" else "Comprobando…" } else L("Buscar actualizaciones", "Check for updates")) }
 
             val release = latest
             if (release != null && UpdateManager.isNewer(release.version, currentVersion)) {
@@ -1564,7 +1593,7 @@ private fun UpdateSection() {
                         scope.launch {
                             downloading = true
                             progress = 0f
-                            status = "Descargando y verificando Facturas Rápidas…"
+                            status = if (language == "en") "Downloading and verifying Facturas Rápidas…" else "Descargando y verificando Facturas Rápidas…"
                             val updateDirectory = context.cacheDir.resolve("documentos").apply { mkdirs() }
                             val file = updateDirectory.resolve("Facturas-Rapidas-${release.version}.apk")
                             val result = runCatching {
@@ -1584,11 +1613,11 @@ private fun UpdateSection() {
                             }
                             downloading = false
                             result.onSuccess { verifiedApk ->
-                                status = "APK verificado. Preparando instalación…"
+                                status = if (language == "en") "APK verified. Preparing installation…" else "APK verificado. Preparando instalación…"
                                 val canInstall = android.os.Build.VERSION.SDK_INT < 26 ||
                                     context.packageManager.canRequestPackageInstalls()
                                 if (!canInstall) {
-                                    status = "Permite instalar aplicaciones desde esta fuente y vuelve a pulsar Descargar."
+                                    status = if (language == "en") "Allow installs from this source, then tap Download again." else "Permite instalar aplicaciones desde esta fuente y vuelve a pulsar Descargar."
                                     val settingsIntent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
                                         data = android.net.Uri.parse("package:${context.packageName}")
                                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1607,18 +1636,18 @@ private fun UpdateSection() {
                                     context.startActivity(installIntent)
                                 }
                             }.onFailure {
-                                status = "Actualización bloqueada: ${it.message ?: "no se pudo verificar el archivo"}"
+                                status = if (language == "en") "Update blocked: ${it.message ?: "the file could not be verified"}" else "Actualización bloqueada: ${it.message ?: "no se pudo verificar el archivo"}"
                             }
                         }
                     }
-                ) { Text(if (downloading) "Descargando…" else "Descargar actualización") }
+                ) { Text(if (downloading) { if (language == "en") "Downloading…" else "Descargando…" } else L("Descargar actualización", "Download update")) }
             }
             if (release != null) {
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !checking,
                     onClick = { showReleaseNotes = true }
-                ) { Text("Notas de versión") }
+                ) { Text(L("Notas de versión", "Release notes")) }
             }
         }
     }
@@ -1777,7 +1806,7 @@ private fun ReleaseNotesDialog(release: UpdateManager.ReleaseInfo, onDismiss: ()
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Notas de versión")
+                Text(L("Notas de versión", "Release notes"))
                 Text(
                     "Facturas Rápidas · v${release.version}",
                     style = MaterialTheme.typography.labelMedium,
@@ -1791,7 +1820,7 @@ private fun ReleaseNotesDialog(release: UpdateManager.ReleaseInfo, onDismiss: ()
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (blocks.isEmpty()) {
-                    Text("Esta publicación no incluye notas de versión.")
+                    Text(L("Esta publicación no incluye notas de versión.", "This release has no release notes."))
                 } else {
                     blocks.forEach { block ->
                         when (block) {
@@ -1853,7 +1882,7 @@ private fun ReleaseNotesDialog(release: UpdateManager.ReleaseInfo, onDismiss: ()
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(L("Cerrar", "Close")) } }
     )
 }
 
@@ -1861,13 +1890,14 @@ private fun ReleaseNotesDialog(release: UpdateManager.ReleaseInfo, onDismiss: ()
 private fun AboutScreen(modifier: Modifier = Modifier) {
     var selectedLicense by remember { mutableStateOf<Pair<String, String>?>(null) }
     val context = LocalContext.current
-    val apache = remember(context) {
+    val english = LocalAppLanguage.current == "en"
+    val apache = remember(context, english) {
         runCatching { context.assets.open("licenses/Apache-2.0.txt").bufferedReader().use { it.readText() } }
-            .getOrDefault("Apache License 2.0. No se pudo cargar el texto completo incluido.")
+            .getOrDefault(if (english) "Apache License 2.0. The included full text could not be loaded." else "Apache License 2.0. No se pudo cargar el texto completo incluido.")
     }
-    val sqlitePublicDomain = remember(context) {
+    val sqlitePublicDomain = remember(context, english) {
         runCatching { context.assets.open("licenses/Public-Domain-SQLite.txt").bufferedReader().use { it.readText() } }
-            .getOrDefault("SQLite se encuentra en el dominio público.")
+            .getOrDefault(if (english) "SQLite is in the public domain." else "SQLite se encuentra en el dominio público.")
     }
     val epl = """Eclipse Public License - v 1.0
 
@@ -1931,30 +1961,30 @@ Everyone is permitted to copy and distribute copies of this Agreement, but in or
 The Eclipse Foundation may assign the responsibility to serve as the Agreement Steward to a suitable separate entity. Each new version of the Agreement will be given a distinguishing version number. The Program (including Contributions) may always be distributed subject to the version of the Agreement under which it was received. In addition, after a new version of the Agreement is published, Contributor may elect to distribute the Program (including its Contributions) under the new version.
 Except as expressly stated in Sections 2(a) and 2(b) above, Recipient receives no rights or licenses to the intellectual property of any Contributor under this Agreement, whether expressly, by implication, estoppel or otherwise. All rights in the Program not expressly granted under this Agreement are reserved.
 This Agreement is governed by the laws of the State of New York and the intellectual property laws of the United States of America. No party to this Agreement will bring a legal action under this Agreement more than one year after the cause of action arose. Each party waives its rights to a jury trial in any resulting litigation."""
-    val ibmPlexOfl = remember(context) {
+    val ibmPlexOfl = remember(context, english) {
         runCatching {
             context.assets.open("licenses/IBM-Plex-OFL.txt").bufferedReader().use { it.readText() }
-        }.getOrDefault("SIL Open Font License 1.1. Consulta el archivo OFL incluido en la aplicación.")
+        }.getOrDefault(if (english) "SIL Open Font License 1.1. See the OFL file included with the app." else "SIL Open Font License 1.1. Consulta el archivo OFL incluido en la aplicación.")
     }
     val licenses = listOf(
-        Triple("Apache License 2.0", "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.", apache),
+        Triple("Apache License 2.0", L("Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room y AndroidX Test / Espresso.", "Kotlin, AndroidX, Jetpack Compose, Material 3, Material Icons, Room, and AndroidX Test / Espresso."), apache),
         Triple("Eclipse Public License 1.0", "JUnit 4.", epl),
-        Triple("SIL Open Font License 1.1", "IBM Plex Sans y IBM Plex Mono.", ibmPlexOfl),
-        Triple("Dominio público", "SQLite integrado en Android.", sqlitePublicDomain)
+        Triple("SIL Open Font License 1.1", L("IBM Plex Sans y IBM Plex Mono.", "IBM Plex Sans and IBM Plex Mono."), ibmPlexOfl),
+        Triple(L("Dominio público", "Public domain"), L("SQLite integrado en Android.", "SQLite bundled with Android."), sqlitePublicDomain)
     )
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Facturas Rápidas", style = MaterialTheme.typography.headlineSmall)
-                Text("Herramienta de facturación local y sin conexión para organizar facturas, ofertas, comprobantes C3, clientes, productos y documentos PDF. Los datos se guardan en el dispositivo y pueden intercambiarse mediante copias de seguridad con la edición de Windows.")
+                Text(L("Herramienta de facturación local y sin conexión para organizar facturas, ofertas, comprobantes C3, clientes, productos y documentos PDF. Los datos se guardan en el dispositivo y pueden intercambiarse mediante copias de seguridad con la edición de Windows.", "An offline, local invoicing tool to manage invoices, offers, C3 groups, customers, products, and PDF documents. Data is stored on the device and can be exchanged with the Windows edition through backups."))
                 HorizontalDivider()
-                Text("Creado por", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(L("Creado por", "Created by"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text("Daniel Antonio García Gutiérrez", style = MaterialTheme.typography.titleMedium)
             }
         }
-        UpdateSection()
-        Text("Licencias de código abierto", style = MaterialTheme.typography.titleLarge)
-        Text("Selecciona una licencia para consultar sus condiciones completas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        UpdateSection(if (english) "en" else "es")
+        Text(L("Licencias de código abierto", "Open-source licenses"), style = MaterialTheme.typography.titleLarge)
+        Text(L("Selecciona una licencia para consultar sus condiciones completas.", "Select a license to read its full terms."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         licenses.forEach { (name, details, fullText) ->
             Card(Modifier.fillMaxWidth().clickable { selectedLicense = name to fullText }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1962,18 +1992,18 @@ This Agreement is governed by the laws of the State of New York and the intellec
                         Text(name, style = MaterialTheme.typography.titleSmall)
                         Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Icon(Icons.Default.ChevronRight, contentDescription = "Ver licencia")
+                    Icon(Icons.Default.ChevronRight, contentDescription = L("Ver licencia", "View license"))
                 }
             }
         }
-        Text("Facturas Rápidas es un proyecto independiente. Las marcas y bibliotecas de terceros pertenecen a sus respectivos titulares.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(L("Facturas Rápidas es un proyecto independiente. Las marcas y bibliotecas de terceros pertenecen a sus respectivos titulares.", "Facturas Rápidas is an independent project. Third-party trademarks and libraries belong to their respective owners."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     selectedLicense?.let { (name, fullText) ->
         AlertDialog(
             onDismissRequest = { selectedLicense = null },
             title = { Text(name) },
             text = { Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) { Text(fullText, style = MaterialTheme.typography.bodySmall) } },
-            confirmButton = { TextButton(onClick = { selectedLicense = null }) { Text("Cerrar") } }
+            confirmButton = { TextButton(onClick = { selectedLicense = null }) { Text(L("Cerrar", "Close")) } }
         )
     }
 }
@@ -2036,49 +2066,49 @@ private fun DocumentDetailDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(number, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text("Cerrar") }
+                    TextButton(onClick = onDismiss) { Text(L("Cerrar", "Close")) }
                 }
                 Column(
                     Modifier.fillMaxWidth().weight(1f, fill = true).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
-                    Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
-                    if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}")
-                    if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}")
-                    Text("Conceptos", style = MaterialTheme.typography.titleMedium)
+                    Text(L("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}", "Customer: ${clients.firstOrNull { it.id == clientId }?.name ?: "Unassigned"}"))
+                    Text(L("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}", "Date: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}"))
+                    if (invoice?.dueDate?.isNotBlank() == true) Text(L("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}", "Due date: ${formatDocumentDate(invoice.dueDate, dateFormat)}"))
+                    if (offer?.validUntil?.isNotBlank() == true) Text(L("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}", "Valid until: ${formatDocumentDate(offer.validUntil, dateFormat)}"))
+                    Text(L("Conceptos", "Items"), style = MaterialTheme.typography.titleMedium)
                     details.lines.forEach { line ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(line.description, style = MaterialTheme.typography.bodyMedium)
                             Text("${line.productCode} · ${line.quantity} ${line.unit} × ${line.unitPrice}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Recargo: ${line.surchargePercent}% (${line.surchargeAmount}) · Total línea: ${(line.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO).add(line.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)}")
-                            if (line.warehouse.isNotBlank()) Text("Bodega: ${line.warehouse}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(L("Recargo: ${line.surchargePercent}% (${line.surchargeAmount}) · Total línea: ${(line.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO).add(line.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)}", "Surcharge: ${line.surchargePercent}% (${line.surchargeAmount}) · Line total: ${(line.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO).add(line.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)}"))
+                            if (line.warehouse.isNotBlank()) Text(L("Bodega: ${line.warehouse}", "Warehouse: ${line.warehouse}"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Text("TOTAL: $total", style = MaterialTheme.typography.titleLarge)
+                    Text(L("TOTAL: $total", "TOTAL: $total"), style = MaterialTheme.typography.titleLarge)
                     val notes = invoice?.notes ?: offer?.notes.orEmpty()
                     val terms = invoice?.paymentTerms ?: offer?.paymentTerms.orEmpty()
-                    if (terms.isNotBlank()) Text("Condiciones: $terms")
-                    if (notes.isNotBlank()) Text("Observaciones: $notes")
+                    if (terms.isNotBlank()) Text(L("Condiciones: $terms", "Payment terms: $terms"))
+                    if (notes.isNotBlank()) Text(L("Observaciones: $notes", "Notes: $notes"))
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { onPdfAction("preview") }, modifier = Modifier.weight(1f)) { Text("Vista previa", maxLines = 1) }
-                    TextButton(onClick = { onPdfAction("share") }, modifier = Modifier.weight(1f)) { Text("Compartir", maxLines = 1) }
+                    TextButton(onClick = { onPdfAction("preview") }, modifier = Modifier.weight(1f)) { Text(L("Vista previa", "Preview"), maxLines = 1) }
+                    TextButton(onClick = { onPdfAction("share") }, modifier = Modifier.weight(1f)) { Text(L("Compartir", "Share"), maxLines = 1) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { onPdfAction("print") }, modifier = Modifier.weight(1f)) { Text("Imprimir", maxLines = 1) }
-                    TextButton(onClick = onDuplicate, modifier = Modifier.weight(1f)) { Text("Duplicar", maxLines = 1) }
+                    TextButton(onClick = { onPdfAction("print") }, modifier = Modifier.weight(1f)) { Text(L("Imprimir", "Print"), maxLines = 1) }
+                    TextButton(onClick = onDuplicate, modifier = Modifier.weight(1f)) { Text(L("Duplicar", "Duplicate"), maxLines = 1) }
                 }
                 if (canConvert || canEdit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (canConvert) TextButton(onClick = onConvert, modifier = Modifier.weight(1f)) { Text("Convertir", maxLines = 1) }
-                        if (canEdit) TextButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Editar", maxLines = 1) }
+                        if (canConvert) TextButton(onClick = onConvert, modifier = Modifier.weight(1f)) { Text(L("Convertir", "Convert"), maxLines = 1) }
+                        if (canEdit) TextButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text(L("Editar", "Edit"), maxLines = 1) }
                     }
                 }
                 if (canEdit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onDelete) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = onDelete) { Text(L("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
@@ -2092,20 +2122,20 @@ private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>,
     var creating by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Text("Clientes", style = MaterialTheme.typography.titleLarge); Text("${clients.size} registrados") }
-            Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text("Nuevo") }
+            Column { Text(L("Clientes", "Customers"), style = MaterialTheme.typography.titleLarge); Text(L("${clients.size} registrados", "${clients.size} registered")) }
+            Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text(L("Nuevo", "New")) }
         }
-        if (clients.isEmpty()) Text("Aún no hay clientes. Añade el primero para agilizar la facturación.")
+        if (clients.isEmpty()) Text(L("Aún no hay clientes. Añade el primero para agilizar la facturación.", "There are no customers yet. Add one to speed up invoicing."))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(clients, key = { it.id }) { client ->
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(14.dp)) {
                         Text(client.name, style = MaterialTheme.typography.titleMedium)
-                        if (client.taxCode.isNotBlank()) Text("Identificación: ${client.taxCode}")
+                        if (client.taxCode.isNotBlank()) Text(L("Identificación: ${client.taxCode}", "Tax ID: ${client.taxCode}"))
                         if (client.address.isNotBlank()) Text(client.address)
                         Row {
-                            TextButton(onClick = { editing = client; creating = true }) { Text("Editar") }
-                            TextButton(onClick = { onDelete(client) }) { Text("Eliminar") }
+                            TextButton(onClick = { editing = client; creating = true }) { Text(L("Editar", "Edit")) }
+                            TextButton(onClick = { onDelete(client) }) { Text(L("Eliminar", "Delete")) }
                         }
                     }
                 }
@@ -2117,6 +2147,7 @@ private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>,
 
 @Composable
 private fun ClientEditorDialog(initial: ClientEntity?, onDismiss: () -> Unit, onSave: (ClientEntity) -> Unit) {
+    val english = LocalAppLanguage.current == "en"
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var taxCode by remember(initial) { mutableStateOf(initial?.taxCode ?: "") }
     var address by remember(initial) { mutableStateOf(initial?.address ?: "") }
@@ -2129,23 +2160,23 @@ private fun ClientEditorDialog(initial: ClientEntity?, onDismiss: () -> Unit, on
     var contract by remember(initial) { mutableStateOf(initial?.contract ?: "") }
     var category by remember(initial) { mutableStateOf(initial?.category ?: "") }
     var validation by remember { mutableStateOf<String?>(null) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo cliente" else "Editar cliente") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) L("Nuevo cliente", "New customer") else L("Editar cliente", "Edit customer")) },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(name, { name = it; validation = null }, label = { Text("Nombre o razón social *") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(taxCode, { taxCode = it }, label = { Text("NIF / identificación") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(address, { address = it }, label = { Text("Dirección") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(phone, { phone = it }, label = { Text("Teléfono") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(email, { email = it }, label = { Text("Correo electrónico") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text("Número de inscripción RCC") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text("Cuenta bancaria") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago predeterminada") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(operation, { operation = it }, label = { Text("Operación predeterminada") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(contract, { contract = it }, label = { Text("Contrato") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(category, { category = it }, label = { Text("Categoría comercial / DONACION / PMA") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it; validation = null }, label = { Text(L("Nombre o razón social *", "Name or business name *")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(taxCode, { taxCode = it }, label = { Text(L("NIF / identificación", "Tax ID")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(address, { address = it }, label = { Text(L("Dirección", "Address")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(phone, { phone = it }, label = { Text(L("Teléfono", "Phone")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(email, { email = it }, label = { Text(L("Correo electrónico", "Email")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text(L("Número de inscripción RCC", "RCC registration number")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text(L("Cuenta bancaria", "Bank account")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text(L("Forma de pago predeterminada", "Default payment method")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(operation, { operation = it }, label = { Text(L("Operación predeterminada", "Default operation")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(contract, { contract = it }, label = { Text(L("Contrato", "Contract")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(category, { category = it }, label = { Text(L("Categoría comercial / DONACION / PMA", "Business category / DONATION / WFP")) }, modifier = Modifier.fillMaxWidth())
             validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { Button(onClick = {
-            if (name.isBlank()) validation = "El nombre del cliente es obligatorio."
+            if (name.isBlank()) validation = if (english) "Customer name is required." else "El nombre del cliente es obligatorio."
             else onSave(ClientEntity(
                 id = initial?.id ?: UUID.randomUUID().toString(), name = name.trim(), taxCode = taxCode.trim(),
                 address = address.trim(), phone = phone.trim(), email = email.trim(),
@@ -2153,8 +2184,8 @@ private fun ClientEditorDialog(initial: ClientEntity?, onDismiss: () -> Unit, on
                 paymentMethod = paymentMethod.trim(), operation = operation.trim(),
                 contract = contract.trim(), category = category.trim()
             ))
-        }) { Text("Guardar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
+        }) { Text(L("Guardar", "Save")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L("Cancelar", "Cancel")) } })
 }
 
 @Composable
@@ -2163,20 +2194,20 @@ private fun ProductCatalogScreen(modifier: Modifier, products: List<ProductEntit
     var creating by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Text("Productos", style = MaterialTheme.typography.titleLarge); Text("${products.size} registrados") }
-            Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text("Nuevo") }
+            Column { Text(L("Productos", "Products"), style = MaterialTheme.typography.titleLarge); Text(L("${products.size} registrados", "${products.size} registered")) }
+            Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text(L("Nuevo", "New")) }
         }
-        if (products.isEmpty()) Text("Aún no hay productos. Añade los artículos y sus precios habituales.")
+        if (products.isEmpty()) Text(L("Aún no hay productos. Añade los artículos y sus precios habituales.", "There are no products yet. Add items and their usual prices."))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(products, key = { it.id }) { product ->
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(14.dp)) {
                         Text(product.name, style = MaterialTheme.typography.titleMedium)
-                        Text("Código: ${product.code.ifBlank { "—" }} · Unidad: ${product.unit.ifBlank { "—" }}")
-                        Text("Precio: ${product.unitPrice}")
+                        Text(L("Código: ${product.code.ifBlank { "—" }} · Unidad: ${product.unit.ifBlank { "—" }}", "Code: ${product.code.ifBlank { "—" }} · Unit: ${product.unit.ifBlank { "—" }}"))
+                        Text(L("Precio: ${product.unitPrice}", "Price: ${product.unitPrice}"))
                         Row {
-                            TextButton(onClick = { editing = product; creating = true }) { Text("Editar") }
-                            TextButton(onClick = { onDelete(product) }) { Text("Eliminar") }
+                            TextButton(onClick = { editing = product; creating = true }) { Text(L("Editar", "Edit")) }
+                            TextButton(onClick = { onDelete(product) }) { Text(L("Eliminar", "Delete")) }
                         }
                     }
                 }
@@ -2188,26 +2219,27 @@ private fun ProductCatalogScreen(modifier: Modifier, products: List<ProductEntit
 
 @Composable
 private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit) {
+    val english = LocalAppLanguage.current == "en"
     var code by remember(initial) { mutableStateOf(initial?.code ?: "") }
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var unit by remember(initial) { mutableStateOf(initial?.unit ?: "") }
     var price by remember(initial) { mutableStateOf(initial?.unitPrice ?: "0") }
     var validation by remember { mutableStateOf<String?>(null) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo producto" else "Editar producto") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) L("Nuevo producto", "New product") else L("Editar producto", "Edit product")) },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(code, { code = it }, label = { Text("Código") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(name, { name = it; validation = null }, label = { Text("Descripción / producto *") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(unit, { unit = it }, label = { Text("Unidad de medida") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(price, { price = it; validation = null }, label = { Text("Precio unitario *") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(code, { code = it }, label = { Text(L("Código", "Code")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it; validation = null }, label = { Text(L("Descripción / producto *", "Description / product *")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(unit, { unit = it }, label = { Text(L("Unidad de medida", "Unit of measure")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(price, { price = it; validation = null }, label = { Text(L("Precio unitario *", "Unit price *")) }, modifier = Modifier.fillMaxWidth())
             validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { Button(onClick = {
             val parsed = price.trim().replace(',', '.').toBigDecimalOrNull()
-            if (name.isBlank()) validation = "La descripción del producto es obligatoria."
-            else if (parsed == null || parsed.signum() < 0) validation = "Introduce un precio válido, igual o mayor que cero."
+            if (name.isBlank()) validation = if (english) "Product description is required." else "La descripción del producto es obligatoria."
+            else if (parsed == null || parsed.signum() < 0) validation = if (english) "Enter a valid price greater than or equal to zero." else "Introduce un precio válido, igual o mayor que cero."
             else onSave(ProductEntity(initial?.id ?: UUID.randomUUID().toString(), code.trim(), name.trim(), unit.trim(), parsed.toPlainString(), "-1"))
-        }) { Text("Guardar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
+        }) { Text(L("Guardar", "Save")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L("Cancelar", "Cancel")) } })
 }
 
 @Composable
@@ -2236,7 +2268,7 @@ private fun ProfileImagePreview(label: String, encoded: String?, modifier: Modif
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(label, style = MaterialTheme.typography.titleLarge)
                     Image(bitmap.asImageBitmap(), contentDescription = label, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp), contentScale = ContentScale.Fit)
-                    TextButton(onClick = { expanded = false }, modifier = Modifier.align(androidx.compose.ui.Alignment.End)) { Text("Cerrar") }
+                    TextButton(onClick = { expanded = false }, modifier = Modifier.align(androidx.compose.ui.Alignment.End)) { Text(L("Cerrar", "Close")) }
                 }
             }
         }
@@ -2246,6 +2278,7 @@ private fun ProfileImagePreview(label: String, encoded: String?, modifier: Modif
 @Composable
 private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasrapidas.data.local.CompanyProfileEntity, onSave: (com.empa.facturasrapidas.data.local.CompanyProfileEntity) -> Unit) {
     val context = LocalContext.current
+    val english = LocalAppLanguage.current == "en"
     var imageError by remember { mutableStateOf<String?>(null) }
     var legalName by remember(profile) { mutableStateOf(profile.legalName) }
     var address by remember(profile) { mutableStateOf(profile.address) }
@@ -2278,47 +2311,47 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         }.onSuccess { (encoded, bytes) ->
             logoUri = encoded
             logoBytes = bytes
-        }.onFailure { imageError = it.message ?: "No se pudo guardar el logotipo." }
+        }.onFailure { imageError = it.message ?: if (english) "Could not save the logo." else "No se pudo guardar el logotipo." }
     }
     val signaturePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching { persistImage(uri) }
             .onSuccess { signatureUri = it }
-            .onFailure { imageError = it.message ?: "No se pudo guardar la firma." }
+            .onFailure { imageError = it.message ?: if (english) "Could not save the signature." else "No se pudo guardar la firma." }
     }
     val stampPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching { persistImage(uri) }
             .onSuccess { stampUri = it }
-            .onFailure { imageError = it.message ?: "No se pudo guardar el cuño." }
+            .onFailure { imageError = it.message ?: if (english) "Could not save the stamp." else "No se pudo guardar el cuño." }
     }
     Column(modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Perfil de empresa", style = MaterialTheme.typography.titleLarge)
-        Text("Estos datos se utilizarán como encabezado y pie de los documentos PDF.")
+        Text(L("Perfil de empresa", "Company profile"), style = MaterialTheme.typography.titleLarge)
+        Text(L("Estos datos se utilizarán como encabezado y pie de los documentos PDF.", "These details will be used in PDF document headers and footers."))
         imageError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        OutlinedTextField(ministry, { ministry = it }, label = { Text("Organismo (MINCIN)") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(legalName, { legalName = it }, label = { Text("Empresa") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(companyCode, { companyCode = it }, label = { Text("Código de empresa") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(unitName, { unitName = it }, label = { Text("UEB / Unidad") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(address, { address = it }, label = { Text("Dirección") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(ministry, { ministry = it }, label = { Text(L("Organismo (MINCIN)", "Organization (MINCIN)")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(legalName, { legalName = it }, label = { Text(L("Empresa", "Company")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(companyCode, { companyCode = it }, label = { Text(L("Código de empresa", "Company code")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(unitName, { unitName = it }, label = { Text(L("UEB / Unidad", "Business unit")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(address, { address = it }, label = { Text(L("Dirección", "Address")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(nit, { nit = it }, label = { Text("NIT") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(bankPayee, { bankPayee = it }, label = { Text("Beneficiario bancario") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text("Cuenta bancaria") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(bankBranch, { bankBranch = it }, label = { Text("Sucursal bancaria") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(phone, { phone = it }, label = { Text("Teléfono") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(email, { email = it }, label = { Text("Correo electrónico") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(footer, { footer = it }, label = { Text("Pie de documento / información adicional") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-        OutlinedTextField(preparedBy, { preparedBy = it }, label = { Text("Realizada por") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(preparedByRole, { preparedByRole = it }, label = { Text("Cargo del responsable") }, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (logoUri == null) "Seleccionar logotipo" else "Cambiar logotipo") }
-        OutlinedButton(onClick = { signaturePicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (signatureUri == null) "Seleccionar firma" else "Cambiar firma") }
-        if (signatureUri != null) TextButton(onClick = { signatureUri = null }) { Text("Quitar firma") }
-        OutlinedButton(onClick = { stampPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (stampUri == null) "Seleccionar cuño" else "Cambiar cuño") }
-        if (stampUri != null) TextButton(onClick = { stampUri = null }) { Text("Quitar cuño") }
+        OutlinedTextField(bankPayee, { bankPayee = it }, label = { Text(L("Beneficiario bancario", "Bank beneficiary")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text(L("Cuenta bancaria", "Bank account")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(bankBranch, { bankBranch = it }, label = { Text(L("Sucursal bancaria", "Bank branch")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(phone, { phone = it }, label = { Text(L("Teléfono", "Phone")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(email, { email = it }, label = { Text(L("Correo electrónico", "Email")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(footer, { footer = it }, label = { Text(L("Pie de documento / información adicional", "Document footer / additional information")) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+        OutlinedTextField(preparedBy, { preparedBy = it }, label = { Text(L("Realizada por", "Prepared by")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(preparedByRole, { preparedByRole = it }, label = { Text(L("Cargo del responsable", "Responsible person role")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (logoUri == null) L("Seleccionar logotipo", "Select logo") else L("Cambiar logotipo", "Change logo")) }
+        OutlinedButton(onClick = { signaturePicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (signatureUri == null) L("Seleccionar firma", "Select signature") else L("Cambiar firma", "Change signature")) }
+        if (signatureUri != null) TextButton(onClick = { signatureUri = null }) { Text(L("Quitar firma", "Remove signature")) }
+        OutlinedButton(onClick = { stampPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (stampUri == null) L("Seleccionar cuño", "Select stamp") else L("Cambiar cuño", "Change stamp")) }
+        if (stampUri != null) TextButton(onClick = { stampUri = null }) { Text(L("Quitar cuño", "Remove stamp")) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProfileImagePreview("Logotipo", logoUri, Modifier.weight(1f))
-            ProfileImagePreview("Firma", signatureUri, Modifier.weight(1f))
-            ProfileImagePreview("Cuño", stampUri, Modifier.weight(1f))
+            ProfileImagePreview(L("Logotipo", "Logo"), logoUri, Modifier.weight(1f))
+            ProfileImagePreview(L("Firma", "Signature"), signatureUri, Modifier.weight(1f))
+            ProfileImagePreview(L("Cuño", "Stamp"), stampUri, Modifier.weight(1f))
         }
-        if (logoUri != null) TextButton(onClick = { logoUri = null; logoBytes = null }) { Text("Quitar logotipo") }
+        if (logoUri != null) TextButton(onClick = { logoUri = null; logoBytes = null }) { Text(L("Quitar logotipo", "Remove logo")) }
         Button(onClick = { onSave(profile.copy(
             legalName = legalName.trim(), address = address.trim(), ministry = ministry.trim(), logoBytes = logoBytes,
             companyCode = companyCode.trim(), unitName = unitName.trim(), nit = nit.trim(),
@@ -2326,7 +2359,7 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
             phone = phone.trim(), email = email.trim(), footer = footer.trim(), logoUri = logoUri,
             preparedBy = preparedBy.trim(), preparedByRole = preparedByRole.trim(),
             signatureUri = signatureUri, stampUri = stampUri
-        )) }, modifier = Modifier.fillMaxWidth()) { Text("Guardar perfil") }
+        )) }, modifier = Modifier.fillMaxWidth()) { Text(L("Guardar perfil", "Save profile")) }
     }
 }
 
