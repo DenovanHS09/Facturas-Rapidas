@@ -866,12 +866,12 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
         item {
             Column(Modifier.padding(top = 8.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(L("Facturación, sin complicaciones", "Invoicing, made simple"), style = MaterialTheme.typography.headlineSmall)
-                Text("Todo lo que necesitas para tu trabajo diario.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(L("Todo lo que necesitas para tu trabajo diario.", "Everything you need for your daily work."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
             DashboardModuleGroup(
-                title = "Documentos",
+                title = L("Documentos", "Documents"),
                 modules = listOf(
                     Triple("Facturas", "Crear y consultar facturas", Icons.Default.ReceiptLong),
                     Triple("Ofertas", "Preparar ofertas convertibles", Icons.Default.Description),
@@ -882,7 +882,7 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
         }
         item {
             DashboardModuleGroup(
-                title = "Gestión",
+                title = L("Gestión", "Management"),
                 modules = listOf(
                     Triple("Clientes", "Directorio de clientes", Icons.Default.People),
                     Triple("Productos", "Catálogo y precios unitarios", Icons.Default.Inventory2),
@@ -893,7 +893,7 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
         }
         item {
             DashboardModuleGroup(
-                title = "Sistema",
+                title = L("Sistema", "System"),
                 modules = listOf(
                     Triple("Configuración", "Precisión y presentación de precios", Icons.Default.Settings)
                 ),
@@ -906,20 +906,20 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Herramientas", style = MaterialTheme.typography.titleMedium)
+                    Text(L("Herramientas", "Tools"), style = MaterialTheme.typography.titleMedium)
                     OutlinedButton(onClick = onImportC3, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Description, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text("Importar facturas desde Excel C3")
+                        Text(L("Importar facturas desde Excel C3", "Import invoices from C3 Excel"))
                     }
                     Text(
-                        "Cada hoja se procesa como una factura independiente, conservando bodega y recargo.",
+                        L("Cada hoja se procesa como una factura independiente, conservando bodega y recargo.", "Each worksheet is processed as a separate invoice, preserving warehouse and surcharge details."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onBackup, modifier = Modifier.weight(1f)) { Text("Crear respaldo") }
+                        OutlinedButton(onClick = onBackup, modifier = Modifier.weight(1f)) { Text(L("Crear respaldo", "Create backup")) }
                         OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f)) { Text(L("Restaurar", "Restore")) }
                     }
                 }
@@ -936,7 +936,7 @@ private fun DashboardModuleGroup(
     onOpen: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Text(L(title, when (title) { "Documentos" -> "Documents"; "Gestión" -> "Management"; "Sistema" -> "System"; else -> title }), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -961,8 +961,8 @@ private fun DashboardModuleGroup(
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(module.first, style = MaterialTheme.typography.titleMedium)
-                            Text(module.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(L(module.first, when (module.first) { "Facturas" -> "Invoices"; "Ofertas" -> "Offers"; "Clientes" -> "Customers"; "Productos" -> "Products"; "Empresa" -> "Company"; "Configuración" -> "Settings"; else -> module.first }), style = MaterialTheme.typography.titleMedium)
+                            Text(L(module.second, when (module.second) { "Crear y consultar facturas" -> "Create and view invoices"; "Preparar ofertas convertibles" -> "Prepare convertible offers"; "Agrupar facturas por cliente y fecha" -> "Group invoices by customer and date"; "Directorio de clientes" -> "Customer directory"; "Catálogo y precios unitarios" -> "Catalog and unit prices"; "Datos para tus documentos PDF" -> "Details for your PDF documents"; "Precisión y presentación de precios" -> "Price precision and display"; else -> module.second }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                     }
@@ -1010,7 +1010,7 @@ private fun SettingChoiceCard(
                 Text(description, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (selected) Icon(Icons.Default.ChevronRight, contentDescription = "Opción seleccionada", tint = MaterialTheme.colorScheme.primary)
+            if (selected) Icon(Icons.Default.ChevronRight, contentDescription = L("Opción seleccionada", "Selected option"), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -1043,13 +1043,13 @@ private fun BillingSettingsScreen(
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (language == "en") "App theme" else "Tema de la aplicación", style = MaterialTheme.typography.titleMedium)
                 listOf(
-                    Triple("claro", "Claro", "Mantiene siempre la apariencia clara."),
-                    Triple("oscuro", "Oscuro", "Mantiene siempre la apariencia oscura."),
-                    Triple("adaptivo", "Adaptativo", "Sigue automáticamente el tema del teléfono.")
+                    Triple("claro", L("Claro", "Light"), L("Mantiene siempre la apariencia clara.", "Always use the light appearance.")),
+                    Triple("oscuro", L("Oscuro", "Dark"), L("Mantiene siempre la apariencia oscura.", "Always use the dark appearance.")),
+                    Triple("adaptivo", L("Adaptativo", "System default"), L("Sigue automáticamente el tema del teléfono.", "Automatically follow your phone theme."))
                 ).forEach { (value, label, description) ->
                     SettingChoiceCard(label, description, themeMode == value) { onThemeModeChange(value) }
                 }
-                Text("En Android 12 o superior se utilizan colores dinámicos cuando están disponibles.",
+                Text(L("En Android 12 o superior se utilizan colores dinámicos cuando están disponibles.", "On Android 12 and later, dynamic colors are used when available."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -1059,7 +1059,7 @@ private fun BillingSettingsScreen(
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (language == "en") "Font color" else "Color de fuente", style = MaterialTheme.typography.titleMedium)
                 listOf("negro" to "Negro", "azul" to "Azul", "rojo" to "Rojo").forEach { (value, label) ->
-                    SettingChoiceCard(label, "Color utilizado en los documentos PDF.", documentFontColor == value) {
+                    SettingChoiceCard(L(label, when (value) { "negro" -> "Black"; "azul" -> "Blue"; else -> "Red" }), L("Color utilizado en los documentos PDF.", "Color used in PDF documents."), documentFontColor == value) {
                         onDocumentFontColorChange(value)
                     }
                 }
@@ -1074,7 +1074,7 @@ private fun BillingSettingsScreen(
                     "MM/dd/yyyy" to "MM/DD/AAAA",
                     "yyyy/dd/MM" to "AAAA/DD/MM"
                 ).forEach { (value, label) ->
-                    SettingChoiceCard(label, "Ejemplo: ${formatDocumentDate("2026-12-17", value)}", dateFormat == value) {
+                    SettingChoiceCard(label, L("Ejemplo: ${formatDocumentDate("2026-12-17", value)}", "Example: ${formatDocumentDate("2026-12-17", value)}"), dateFormat == value) {
                         onDateFormatChange(value)
                     }
                 }
@@ -1082,18 +1082,18 @@ private fun BillingSettingsScreen(
         }
 
         Text(if (language == "en") "Price precision" else "Precisión de precios", style = MaterialTheme.typography.titleLarge)
-        Text("La preferencia se aplica al precio unitario de los productos. Los importes, recargos y totales siempre se expresan con dos decimales.",
+        Text(L("La preferencia se aplica al precio unitario de los productos. Los importes, recargos y totales siempre se expresan con dos decimales.", "This preference applies to product unit prices. Amounts, surcharges and totals are always shown with two decimal places."),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingChoiceCard(
-                    "Sin redondeo",
-                    "Conserva todos los decimales configurados en el precio unitario.",
+                    L("Sin redondeo", "No rounding"),
+                    L("Conserva todos los decimales configurados en el precio unitario.", "Keep all configured decimal places in unit prices."),
                     !roundToTwoDecimals
                 ) { onChange(false) }
                 SettingChoiceCard(
-                    "Redondear a dos decimales",
-                    "Ejemplo: 125,678 → 125,68.",
+                    L("Redondear a dos decimales", "Round to two decimal places"),
+                    L("Ejemplo: 125,678 → 125,68.", "Example: 125.678 → 125.68."),
                     roundToTwoDecimals
                 ) { onChange(true) }
             }
@@ -1117,13 +1117,13 @@ private fun PdfImageLayoutSettingsCard(language: String) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(if (language == "en") "Signature and stamp position and size" else "Ubicación y tamaño de firma y cuño", style = MaterialTheme.typography.titleLarge)
-        Text("Arrastra cada elemento para moverlo. Usa el pequeño tirador de su esquina inferior derecha para cambiar el tamaño. Los campos numéricos permiten un ajuste preciso.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(L("Arrastra cada elemento para moverlo. Usa el pequeño tirador de su esquina inferior derecha para cambiar el tamaño. Los campos numéricos permiten un ajuste preciso.", "Drag each element to move it. Use the small handle in its lower-right corner to resize it. Numeric fields allow precise adjustments."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Factura / oferta de ejemplo", style = MaterialTheme.typography.titleMedium)
+                Text(L("Factura / oferta de ejemplo", "Sample invoice / offer"), style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = selected == "signature", onClick = { selected = "signature" }, label = { Text("Firma") })
-                    FilterChip(selected = selected == "stamp", onClick = { selected = "stamp" }, label = { Text("Cuño") })
+                    FilterChip(selected = selected == "signature", onClick = { selected = "signature" }, label = { Text(L("Firma", "Signature")) })
+                    FilterChip(selected = selected == "stamp", onClick = { selected = "stamp" }, label = { Text(L("Cuño", "Stamp")) })
                 }
                 Canvas(Modifier.fillMaxWidth().height(330.dp).pointerInput(Unit) {
                     detectDragGestures(
@@ -1181,14 +1181,14 @@ private fun PdfImageLayoutSettingsCard(language: String) {
                         drawCircle(color, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x + w, y + h))
                     }
                 }
-                Text("Morado: firma · Dorado: cuño · Toca o arrastra para seleccionar.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(L("Morado: firma · Dorado: cuño · Toca o arrastra para seleccionar.", "Purple: signature · Gold: stamp · Tap or drag to select."), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         listOf("signature" to "Firma", "stamp" to "Cuño").forEach { (prefix, title) ->
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
-                    listOf("x" to "Horizontal", "y" to "Vertical", "width" to "Ancho", "height" to "Alto").chunked(2).forEach { pair ->
+                    listOf("x" to "Horizontal", "y" to "Vertical", "width" to L("Ancho", "Width"), "height" to L("Alto", "Height")).chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { (field, label) ->
                                 val key = "${prefix}_${field}"; val value = values[key] ?: defaults.getValue(key)
@@ -1199,7 +1199,7 @@ private fun PdfImageLayoutSettingsCard(language: String) {
                 }
             }
         }
-        OutlinedButton(onClick = { values.clear(); values.putAll(defaults); val editor = preferences.edit(); defaults.forEach { (key, value) -> editor.putInt(key, value) }; editor.apply() }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar posiciones predeterminadas") }
+        OutlinedButton(onClick = { values.clear(); values.putAll(defaults); val editor = preferences.edit(); defaults.forEach { (key, value) -> editor.putInt(key, value) }; editor.apply() }, modifier = Modifier.fillMaxWidth()) { Text(L("Restaurar posiciones predeterminadas", "Restore default positions")) }
     }
 }
 internal fun parseDocumentDate(value: String, pattern: String): String? {
@@ -1276,17 +1276,17 @@ private fun DocumentList(
         OutlinedTextField(
             value = searchText,
             onValueChange = { searchText = it },
-            label = { Text(if (isOffer) "Buscar oferta o cliente" else "Buscar factura o cliente") },
+            label = { Text(if (isOffer) L("Buscar oferta o cliente", "Search offers or customers") else L("Buscar factura o cliente", "Search invoices or customers")) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(clients.firstOrNull { it.id == selectedClientId }?.name ?: "Todos los clientes", maxLines = 1)
+                    Text(clients.firstOrNull { it.id == selectedClientId }?.name ?: L("Todos los clientes", "All customers"), maxLines = 1)
                 }
                 DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
-                    DropdownMenuItem(text = { Text("Todos los clientes") }, onClick = { selectedClientId = null; clientMenu = false })
+                    DropdownMenuItem(text = { Text(L("Todos los clientes", "All customers")) }, onClick = { selectedClientId = null; clientMenu = false })
                     clients.forEach { client ->
                         DropdownMenuItem(text = { Text(client.name) }, onClick = { selectedClientId = client.id; clientMenu = false })
                     }
@@ -1302,7 +1302,7 @@ private fun DocumentList(
                     { _, year, month, _ -> selectedMonth = monthKey(year, month + 1) },
                     monthValue.get(Calendar.YEAR), monthValue.get(Calendar.MONTH), 1
                 ).show()
-            }) { Text("Cambiar mes") }
+            }) { Text(L("Cambiar mes", "Change month")) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(monthLabel(selectedMonth), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
@@ -1312,10 +1312,10 @@ private fun DocumentList(
             }
         }
         if (documents.isEmpty()) {
-            Text(if (isOffer) "Todavía no hay ofertas. Pulsa + para crear la primera." else "Todavía no hay facturas. Pulsa + para crear la primera.", style = MaterialTheme.typography.bodyMedium)
+            Text(if (isOffer) L("Todavía no hay ofertas. Pulsa + para crear la primera.", "No offers yet. Tap + to create the first one.") else L("Todavía no hay facturas. Pulsa + para crear la primera.", "No invoices yet. Tap + to create the first one."), style = MaterialTheme.typography.bodyMedium)
         } else if (filteredDocuments.isEmpty()) {
-            Text("No hay documentos que coincidan con esos filtros.", style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { searchText = ""; selectedClientId = null; selectedMonth = documents.maxOfOrNull { it.date.take(7) } ?: currentMonthKey() }) { Text("Limpiar filtros") }
+            Text(L("No hay documentos que coincidan con esos filtros.", "No documents match these filters."), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { searchText = ""; selectedClientId = null; selectedMonth = documents.maxOfOrNull { it.date.take(7) } ?: currentMonthKey() }) { Text(L("Limpiar filtros", "Clear filters")) }
         } else {
             Text("${filteredDocuments.size} resultado(s)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1332,12 +1332,12 @@ private fun DocumentList(
                                     Text(document.number, style = MaterialTheme.typography.titleMedium)
                                 }
                                 Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
-                                Text("Fecha: ${formatDocumentDate(document.date, dateFormat)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(L("Fecha: ${formatDocumentDate(document.date, dateFormat)}", "Date: ${formatDocumentDate(document.date, dateFormat)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
                                 Row {
-                                    TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
+                                    TextButton(onClick = { onOpen(document.id) }) { Text(L("Detalles", "Details")) }
                                     TextButton(onClick = { onEdit(document.id) }) { Text(L("Editar", "Edit")) }
-                                    TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
+                                    TextButton(onClick = { onDuplicate(document.id) }) { Text(L("Duplicar", "Duplicate")) }
                                     TextButton(onClick = { onDelete(document.id to isOffer) }) { Text(L("Eliminar", "Delete")) }
                                 }
                             }
