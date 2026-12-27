@@ -249,7 +249,7 @@ namespace FacturasRapidas.Windows
         private void ShowClients()
         {
             var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,name,taxCode,address FROM clients ORDER BY name");g.Columns["id"].Visible=false;string[] h={T("Cliente","Customer"),T("NIT / Código","Tax ID / Code"),T("Dirección","Address")};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
-            Toolbar(g,Button(T("Nuevo","New"),true,delegate{EditClient(null);reload();}),Button(T("Editar","Edit"),false,delegate{var id=Selected(g);if(id!=null){EditClient(id);reload();}}),Button(T("Eliminar","Delete"),false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show(T("¿Eliminar el cliente seleccionado?","Delete the selected customer?"),"Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM clients WHERE id=@id",Database.P("@id",id));reload();}}),Button(T("Actualizar","Refresh"),false,reload));reload();
+            Toolbar(g,Button(T("Nuevo","New"),true,delegate{EditClient(null);reload();}),Button(T("Editar","Edit"),false,delegate{var id=Selected(g);if(id!=null){EditClient(id);reload();}}),Button(T("Eliminar","Delete"),false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show(T("¿Eliminar el cliente seleccionado?","Delete the selected customer?"),T("Confirmar","Confirm"),MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM clients WHERE id=@id",Database.P("@id",id));reload();}}),Button(T("Actualizar","Refresh"),false,reload));reload();
         }
         private void EditClient(string id)
         {
@@ -545,7 +545,7 @@ namespace FacturasRapidas.Windows
                 using(var image=Image.FromStream(stream))
                 using(var dialog=new Form())
                 {
-                    dialog.Text="Vista previa · "+title;dialog.StartPosition=FormStartPosition.CenterParent;
+                    dialog.Text=T("Vista previa · ","Preview · ")+title;dialog.StartPosition=FormStartPosition.CenterParent;
                     dialog.FormBorderStyle=FormBorderStyle.SizableToolWindow;dialog.MinimizeBox=false;dialog.MaximizeBox=true;
                     dialog.Size=new Size(560,500);dialog.MinimumSize=new Size(360,300);dialog.BackColor=_surface;
                     var picture=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,BackColor=_surface,Padding=new Padding(14),Image=(Image)image.Clone()};
@@ -605,7 +605,7 @@ namespace FacturasRapidas.Windows
             AddSettingHeader(card,T("Apariencia","Appearance"),0);
             var modes=new FlowLayoutPanel{Dock=DockStyle.Fill,Height=96,WrapContents=true,AutoScroll=false};
             var themeChoices=new List<ThemeModeButton>();
-            foreach(var item in new[]{new[]{"claro","Claro"},new[]{"oscuro","Oscuro"},new[]{"adaptivo","Adaptativo"}})
+            foreach(var item in new[]{new[]{"claro",T("Claro","Light")},new[]{"oscuro",T("Oscuro","Dark")},new[]{"adaptivo",T("Adaptativo","System")}})
             {
                 var choice=new ThemeModeButton(item[0],item[1],_themeMode==item[0],_cyan){Width=96,Height=46,Margin=new Padding(3)};
                 choice.Click+=delegate{
@@ -616,35 +616,35 @@ namespace FacturasRapidas.Windows
             }
             AddSettingRow(card,T("Tema visual","Theme"),modes,1);
             var accents=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};
-            accents.Items.AddRange(new object[]{"Cian","Violeta","Azul","Verde","Naranja","Rosa"});
+            accents.Items.AddRange(new object[]{T("Cian","Cyan"),T("Violeta","Violet"),T("Azul","Blue"),T("Verde","Green"),T("Naranja","Orange"),T("Rosa","Pink")});
             var accentLabels=new[]{"cian","violeta","azul","verde","naranja","rosa"};
             accents.SelectedIndex=Array.IndexOf(accentLabels,_accentMode);
             if(accents.SelectedIndex<0)accents.SelectedIndex=0;
             accents.SelectedIndexChanged+=delegate{_accentMode=accentLabels[Math.Max(0,accents.SelectedIndex)];MaterialYouTheme.SetAccent(_accentMode);ApplyPalette();page.BackColor=_background;card.BackColor=_surface;};
-            AddSettingRow(card,T(T("Color de acento","Accent color"),"Accent color"),accents,2);
-            AddSettingHeader(card,T(T("Documentos","Documents"),"Documents"),4);
+            AddSettingRow(card,T("Color de acento","Accent color"),accents,2);
+            AddSettingHeader(card,T("Documentos","Documents"),4);
             var language=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};language.Items.AddRange(new object[]{"Español","English"});language.SelectedIndex=_language=="en"?1:0;
             AddSettingRow(card,T("Idioma","Language"),language,3);
             var round=new CheckBox{Text=T("Redondear los precios de productos a dos decimales","Round product prices to two decimal places"),Checked=_roundToTwoDecimals,AutoSize=true};
             AddSettingRow(card,T("Precisión de precios","Price precision"),round,5);
-            var fontColor=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};fontColor.Items.AddRange(new object[]{"negro","azul","rojo"});
-            var storedFontColor=GetSetting("pdf_font_color","negro");fontColor.SelectedItem=storedFontColor=="gris"?"rojo":storedFontColor;
-            if(fontColor.SelectedItem==null)fontColor.SelectedItem="negro";
-            AddSettingRow(card,T(T("Color de texto de facturas","Invoice text color"),"Invoice text color"),fontColor,6);
+            var fontColor=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};fontColor.Items.AddRange(new object[]{T("Negro","Black"),T("Azul","Blue"),T("Rojo","Red")});
+            var storedFontColor=GetSetting("pdf_font_color","negro");fontColor.SelectedIndex=storedFontColor=="azul"?1:storedFontColor=="rojo"||storedFontColor=="gris"?2:0;
+            if(fontColor.SelectedIndex<0)fontColor.SelectedIndex=0;
+            AddSettingRow(card,T("Color de texto de facturas","Invoice text color"),fontColor,6);
             var dateFormat=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};dateFormat.Items.AddRange(new object[]{"dd/MM/yyyy","yyyy/MM/dd","MM/dd/yyyy","yyyy/dd/MM"});
             var storedDateFormat=GetSetting("pdf_date_format","dd/MM/yyyy");dateFormat.SelectedItem=dateFormat.Items.Contains(storedDateFormat)?storedDateFormat:"dd/MM/yyyy";
-            AddSettingRow(card,T(T("Formato de fecha","Date format"),"Date format"),dateFormat,7);
+            AddSettingRow(card,T("Formato de fecha","Date format"),dateFormat,7);
             var layout=Button(T("Ubicación y tamaño de firma y cuño","Signature and stamp position and size"),false,delegate{using(var editor=new PdfLayoutEditorForm(_db,_language))editor.ShowDialog(this);});
-            AddSettingRow(card,T(T("Diseño de PDF","PDF layout"),"PDF layout"),layout,8);
+            AddSettingRow(card,T("Diseño de PDF","PDF layout"),layout,8);
             var helper=new Label{Text=T("El cambio de tema se previsualiza inmediatamente. Guarda para conservarlo; Cancelar restaura el tema anterior.","Theme changes are previewed immediately. Save to keep them; Cancel restores the previous theme."),Dock=DockStyle.Top,Height=48,ForeColor=_muted};
             var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4,8,4,4)};
             actions.Controls.Add(Button(T("Guardar configuración","Save settings"),true,delegate{
                 _language=language.SelectedIndex==1?"en":"es";SaveSetting("language",_language);
                 _roundToTwoDecimals=round.Checked;SaveSetting("round_prices_to_two_decimals",_roundToTwoDecimals?"true":"false");
-                SaveSetting("theme_mode",_themeMode);SaveSetting("accent_mode",_accentMode);SaveSetting("pdf_font_color",Convert.ToString(fontColor.SelectedItem));SaveSetting("pdf_date_format",Convert.ToString(dateFormat.SelectedItem));
+                SaveSetting("theme_mode",_themeMode);SaveSetting("accent_mode",_accentMode);SaveSetting("pdf_font_color",new[]{"negro","azul","rojo"}[Math.Max(0,fontColor.SelectedIndex)]);SaveSetting("pdf_date_format",Convert.ToString(dateFormat.SelectedItem));
                 MaterialYouTheme.SetMode(_themeMode);MaterialYouTheme.SetAccent(_accentMode);ApplyPalette();MessageBox.Show(this,T("Configuración guardada.","Settings saved."),"Facturas Rápidas",MessageBoxButtons.OK,MessageBoxIcon.Information);Navigate("Configuración");
             }));
-            actions.Controls.Add(Button(T(T("Cancelar","Cancel"),"Cancel"),false,delegate{_themeMode=previousMode;_accentMode=previousAccent;MaterialYouTheme.SetMode(previousMode);MaterialYouTheme.SetAccent(previousAccent);ApplyPalette();Navigate("Configuración");}));
+            actions.Controls.Add(Button(T("Cancelar","Cancel"),false,delegate{_themeMode=previousMode;_accentMode=previousAccent;MaterialYouTheme.SetMode(previousMode);MaterialYouTheme.SetAccent(previousAccent);ApplyPalette();Navigate("Configuración");}));
             page.ContentPanel.Controls.Add(card);page.ContentPanel.Controls.Add(actions);page.ContentPanel.Controls.Add(helper);page.ContentPanel.Controls.Add(description);page.ContentPanel.Controls.Add(heading);_content.Controls.Add(page);
         }
 
@@ -745,7 +745,7 @@ namespace FacturasRapidas.Windows
         {
             var panel=new MaterialCard(12){Dock=DockStyle.Top,Height=220,Variant=MaterialCardVariant.Outlined,Padding=new Padding(22)};panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=56,Text=T("Respaldo SQLite · Copias de Android","SQLite backup · Android copies"),Font=new Font(FontManager.SansFamily,14F,FontStyle.Bold),ForeColor=_ink});
             panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=60,Text=T("Base local: ","Local database: ")+_db.FilePath+"\r\nImporta una copia SQLite Android o exporta la base de Windows. Se valida integridad y tablas antes de sustituir datos.",ForeColor=_muted});
-            var row=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48};row.Controls.Add(Button(T("Exportar respaldo","Export backup"),true,delegate{using(var s=new SaveFileDialog{Filter="Respaldo SQLite (*.db)|*.db",FileName="facturas-rapidas.db"})if(s.ShowDialog(this)==DialogResult.OK)try{new BackupService(_db).Export(s.FileName);MessageBox.Show(T("Respaldo exportado.","Backup exported."));}catch(Exception ex){MessageBox.Show(ex.Message,T("Error de respaldo","Backup error"));}}));
+            var row=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48};row.Controls.Add(Button(T("Exportar respaldo","Export backup"),true,delegate{using(var s=new SaveFileDialog{Filter=T("Respaldo SQLite (*.db)|*.db","SQLite backup (*.db)|*.db"),FileName="facturas-rapidas.db"})if(s.ShowDialog(this)==DialogResult.OK)try{new BackupService(_db).Export(s.FileName);MessageBox.Show(T("Respaldo exportado.","Backup exported."));}catch(Exception ex){MessageBox.Show(ex.Message,T("Error de respaldo","Backup error"));}}));
             row.Controls.Add(Button(T("Importar respaldo","Import backup"),false,delegate{using(var o=new OpenFileDialog{Filter=T("Respaldo SQLite (*.db)|*.db|Todos los archivos|*.*","SQLite backup (*.db)|*.db|All files|*.*")})if(o.ShowDialog(this)==DialogResult.OK&&MessageBox.Show(T("Se reemplazarán los datos locales. ¿Continuar?","Local data will be replaced. Continue?"),T("Restaurar respaldo","Restore backup"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)try{new BackupService(_db).Import(o.FileName);var currentPage=_title.Text;Navigate(String.IsNullOrWhiteSpace(currentPage)?"Inicio":currentPage);MessageBox.Show(T("Respaldo restaurado correctamente. Los datos ya están actualizados.","Backup restored successfully. Your data is up to date."));}catch(Exception ex){MessageBox.Show(ex.Message,T("No se pudo restaurar","Could not restore backup"));}}));panel.Controls.Add(row);_content.Controls.Add(panel);
         }
     }
