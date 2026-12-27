@@ -663,7 +663,7 @@ namespace FacturasRapidas.Windows
         private void ExportC3(string id)
         {
             var batch=_db.Query("SELECT number FROM c3_batches WHERE id=@id",Database.P("@id",id));if(batch.Rows.Count==0)return;
-            using(var save=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=Convert.ToString(batch.Rows[0][0])+".pdf"})
+            using(var save=new SaveFileDialog{Filter=T("Documento PDF (*.pdf)|*.pdf","PDF document (*.pdf)|*.pdf"),FileName=Convert.ToString(batch.Rows[0][0])+".pdf"})
                 if(save.ShowDialog(this)==DialogResult.OK)try{new PdfService(_db).ExportC3(id,save.FileName);Process.Start(save.FileName);}catch(Exception ex){MessageBox.Show(ex.Message,T("No se pudo generar el PDF del C3","Could not generate the C3 PDF"));}
         }
 
@@ -678,11 +678,11 @@ namespace FacturasRapidas.Windows
             var licenseTitle=new Label{Text=T("Licencias de código abierto","Open-source licenses"),Dock=DockStyle.Top,Height=38,Font=TypeScale.TitleMedium,ForeColor=_ink};
             var licenses=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(14),BackColor=_surface};
             licenses.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-            AddLicense(licenses,"MIT License · Material3 WinForms/Core","Material3.WinForms y Material3.Core para la interfaz Windows.");
-            AddLicense(licenses,"Apache License 2.0","Material Symbols integrados en Material3.WinForms.");
-            AddLicense(licenses,"MIT License","PDFsharp para la generación de documentos PDF en Windows.");
-            AddLicense(licenses,"IBM Plex · SIL Open Font License 1.1","IBM Plex Sans y IBM Plex Mono, incluidas en la aplicación para la interfaz y los documentos PDF.");
-            AddLicense(licenses,"Dominio público","SQLite y System.Data.SQLite.");
+            AddLicense(licenses,"MIT License · Material3 WinForms/Core",T("Material3.WinForms y Material3.Core para la interfaz Windows.","Material3.WinForms and Material3.Core for the Windows interface."));
+            AddLicense(licenses,"Apache License 2.0",T("Material Symbols integrados en Material3.WinForms.","Material Symbols included in Material3.WinForms."));
+            AddLicense(licenses,"MIT License",T("PDFsharp para la generación de documentos PDF en Windows.","PDFsharp for generating PDF documents on Windows."));
+            AddLicense(licenses,"IBM Plex · SIL Open Font License 1.1",T("IBM Plex Sans y IBM Plex Mono, incluidas en la aplicación para la interfaz y los documentos PDF.","IBM Plex Sans and IBM Plex Mono, bundled with the app for the interface and PDF documents."));
+            AddLicense(licenses,T("Dominio público","Public domain"),"SQLite y System.Data.SQLite.");
             var note=new Label{Text=T("Se mantienen los avisos y condiciones de las bibliotecas de terceros. Las marcas y componentes externos pertenecen a sus respectivos titulares.","Third-party notices and license terms are retained. External trademarks and components belong to their respective owners."),Dock=DockStyle.Top,Height=44,ForeColor=_muted};
             page.ContentPanel.Controls.Add(licenses);page.ContentPanel.Controls.Add(note);page.ContentPanel.Controls.Add(licenseTitle);page.ContentPanel.Controls.Add(intro);page.ContentPanel.Controls.Add(heading);_content.Controls.Add(page);
         }
@@ -703,7 +703,7 @@ namespace FacturasRapidas.Windows
                 title.StartsWith("Apache",StringComparison.OrdinalIgnoreCase)?"Apache-2.0.txt":
                 title.StartsWith("Eclipse",StringComparison.OrdinalIgnoreCase)?"EPL-1.0.txt":
                 title.IndexOf("Material3",StringComparison.OrdinalIgnoreCase)>=0?"MIT-Material3.txt":
-                title.StartsWith("Dominio público",StringComparison.OrdinalIgnoreCase)?"Public-Domain-SQLite.txt":"MIT.txt";
+                (title.StartsWith("Dominio público",StringComparison.OrdinalIgnoreCase)||title.StartsWith("Public domain",StringComparison.OrdinalIgnoreCase))?"Public-Domain-SQLite.txt":"MIT.txt";
             string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Licenses",file);
             string cached;
             if(_licenseTextCache.TryGetValue(path,out cached))return cached;
@@ -744,7 +744,7 @@ namespace FacturasRapidas.Windows
         private void ShowBackups()
         {
             var panel=new MaterialCard(12){Dock=DockStyle.Top,Height=220,Variant=MaterialCardVariant.Outlined,Padding=new Padding(22)};panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=56,Text=T("Respaldo SQLite · Copias de Android","SQLite backup · Android copies"),Font=new Font(FontManager.SansFamily,14F,FontStyle.Bold),ForeColor=_ink});
-            panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=60,Text=T("Base local: ","Local database: ")+_db.FilePath+"\r\nImporta una copia SQLite Android o exporta la base de Windows. Se valida integridad y tablas antes de sustituir datos.",ForeColor=_muted});
+            panel.Controls.Add(new Label{Dock=DockStyle.Top,Height=60,Text=T("Base local: ","Local database: ")+_db.FilePath+"\r\n"+T("Importa una copia SQLite Android o exporta la base de Windows. Se valida integridad y tablas antes de sustituir datos.","Import an Android SQLite backup or export the Windows database. Integrity and tables are validated before replacing data."),ForeColor=_muted});
             var row=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48};row.Controls.Add(Button(T("Exportar respaldo","Export backup"),true,delegate{using(var s=new SaveFileDialog{Filter=T("Respaldo SQLite (*.db)|*.db","SQLite backup (*.db)|*.db"),FileName="facturas-rapidas.db"})if(s.ShowDialog(this)==DialogResult.OK)try{new BackupService(_db).Export(s.FileName);MessageBox.Show(T("Respaldo exportado.","Backup exported."));}catch(Exception ex){MessageBox.Show(ex.Message,T("Error de respaldo","Backup error"));}}));
             row.Controls.Add(Button(T("Importar respaldo","Import backup"),false,delegate{using(var o=new OpenFileDialog{Filter=T("Respaldo SQLite (*.db)|*.db|Todos los archivos|*.*","SQLite backup (*.db)|*.db|All files|*.*")})if(o.ShowDialog(this)==DialogResult.OK&&MessageBox.Show(T("Se reemplazarán los datos locales. ¿Continuar?","Local data will be replaced. Continue?"),T("Restaurar respaldo","Restore backup"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)try{new BackupService(_db).Import(o.FileName);var currentPage=_title.Text;Navigate(String.IsNullOrWhiteSpace(currentPage)?"Inicio":currentPage);MessageBox.Show(T("Respaldo restaurado correctamente. Los datos ya están actualizados.","Backup restored successfully. Your data is up to date."));}catch(Exception ex){MessageBox.Show(ex.Message,T("No se pudo restaurar","Could not restore backup"));}}));panel.Controls.Add(row);_content.Controls.Add(panel);
         }
