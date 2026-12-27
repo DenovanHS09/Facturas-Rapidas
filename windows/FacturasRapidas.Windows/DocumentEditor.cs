@@ -79,7 +79,7 @@ namespace FacturasRapidas.Windows
                     }
                 }
                 e.Paint(e.CellBounds,DataGridViewPaintParts.All&~DataGridViewPaintParts.ContentForeground);
-                var display=selectedProduct==null?T("Producto no disponible","Product unavailable"):
+                var display=selectedProduct==null?T(T("Producto no disponible","Product unavailable"),"Product unavailable"):
                     (String.IsNullOrWhiteSpace(Convert.ToString(selectedProduct["code"]))?
                     Convert.ToString(selectedProduct["name"]):Convert.ToString(selectedProduct["code"]));
                 var textBounds=Rectangle.Inflate(e.CellBounds,-5,-1);
@@ -125,7 +125,7 @@ namespace FacturasRapidas.Windows
             editActions.Controls.Add(addLine);editActions.Controls.Add(removeLine);
             var saveActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=false,Padding=new Padding(0),Margin=new Padding(0)};
             var save=new MaterialButton{Text=T("Guardar","Save"),Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,Width=106,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.None,Margin=new Padding(2,1,2,1)};
-            save.Click+=delegate{try{SaveDocument(); DialogResult=DialogResult.OK; Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,T("No se pudo guardar","Could not save"),MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
+            save.Click+=delegate{try{SaveDocument(); DialogResult=DialogResult.OK; Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,T(T("No se pudo guardar","Could not save"),"Could not save"),MessageBoxButtons.OK,MessageBoxIcon.Warning);}};
             var cancel=new MaterialButton{Text=T("Cancelar","Cancel"),Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,Margin=new Padding(2,1,2,1)};
             cancel.Click+=delegate{Close();};
             saveActions.Controls.Add(save);saveActions.Controls.Add(cancel);
@@ -199,7 +199,7 @@ namespace FacturasRapidas.Windows
                     };
                     var save=new MaterialButton
                     {
-                        Text="Guardar",
+                        Text=T("Guardar","Save"),
                         Glyph=MaterialIcons.Check,
                         Variant=MaterialButtonVariant.Filled,
                         Width=104,
@@ -211,7 +211,7 @@ namespace FacturasRapidas.Windows
                     };
                     var cancel=new MaterialButton
                     {
-                        Text="Cancelar",
+                        Text=T("Cancelar","Cancel"),
                         Glyph=MaterialIcons.Close,
                         Variant=MaterialButtonVariant.Text,
                         Width=100,
@@ -319,7 +319,7 @@ namespace FacturasRapidas.Windows
                         CustomFormat=DatePickerFormat(),Value=initial,Margin=new Padding(10)};
                     var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=46,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8,4,8,4)};
                     var accept=new MaterialButton{Text=T("Aceptar","OK"),Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
-                    var cancel=new MaterialButton{Text="Cancelar",Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
+                    var cancel=new MaterialButton{Text=T("Cancelar","Cancel"),Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
                     actions.Controls.Add(accept);actions.Controls.Add(cancel);dialog.Controls.Add(picker);dialog.Controls.Add(actions);
                     dialog.AcceptButton=accept;dialog.CancelButton=cancel;
                     if(dialog.ShowDialog(this)==DialogResult.OK)field.Text=picker.Value.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
