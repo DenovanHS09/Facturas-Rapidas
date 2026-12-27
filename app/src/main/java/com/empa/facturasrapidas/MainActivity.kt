@@ -686,7 +686,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                             .onSuccess {
                                 selectedC3 = batch.copy(name = name.trim(), clientId = clientId, issueDate = parseDocumentDate(issueDate, dateFormat) ?: issueDate)
                                 editingC3Batch = null
-                                notice = L("Datos del C3 actualizados.", "C3 details updated.")
+                                notice = if (language == "en") "C3 details updated." else "Datos del C3 actualizados."
                             }
                             .onFailure { validation = it.message ?: "No se pudo actualizar el C3." }
                     }
@@ -794,7 +794,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
             confirmButton = {
                 TextButton(onClick = {
                     val rawDate = parseDocumentDate(displayedDate, dateFormat)
-                    if (rawDate == null) error = L("La fecha de conversión no es válida.", "The conversion date is invalid.")
+                    if (rawDate == null) error = if (language == "en") "The conversion date is invalid." else "La fecha de conversión no es válida."
                     else scope.launch {
                         runCatching { repository.convertOffer(offerDetails.id, conversionNumber, rawDate) }
                             .onSuccess { invoiceId ->
