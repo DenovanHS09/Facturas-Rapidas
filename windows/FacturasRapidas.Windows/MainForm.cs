@@ -292,7 +292,7 @@ namespace FacturasRapidas.Windows
                 foreach(DataRow row in data.Rows)row["issueDate"]=FormatUiDate(Convert.ToString(row["issueDate"]));
                 g.DataSource=data;g.Columns["id"].Visible=false;string[] h={T("Número","Number"),T("Fecha","Date"),T("Cliente","Customer"),"Total"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];
             };
-            Toolbar(g,monthButton,Button("＋ Nuevo",true,delegate{
+            Toolbar(g,monthButton,Button(T("＋ Nuevo","＋ New"),true,delegate{
                 using(var e=new DocumentEditor(_db,offer,null,null,_roundToTwoDecimals,_language))
                     if(e.ShowDialog(this)==DialogResult.OK){selectedMonth=SetSelectedMonth(e.SavedIssueDate,selectedMonth,monthButton);reload();}
             }),Button(T("Editar","Edit"),false,delegate{
