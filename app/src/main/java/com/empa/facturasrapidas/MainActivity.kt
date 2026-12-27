@@ -496,7 +496,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                         editorC3 = if (section == "Detalle C3") selectedC3 else null
                         showEditor = true
                     }
-                }) { Icon(Icons.Default.Add, contentDescription = "Nuevo documento") }
+                }) { Icon(Icons.Default.Add, contentDescription = L("Nuevo documento", "New document")) }
             }
         }
     ) { padding ->
@@ -688,7 +688,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                                 editingC3Batch = null
                                 notice = if (language == "en") "C3 details updated." else "Datos del C3 actualizados."
                             }
-                            .onFailure { validation = it.message ?: "No se pudo actualizar el C3." }
+                            .onFailure { validation = it.message ?: if (language == "en") "Could not update the C3 group." else "No se pudo actualizar el C3." }
                     }
                 }, enabled = name.isNotBlank()) { Text(L("Guardar cambios", "Save changes")) }
             },
@@ -707,7 +707,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
             dateFormat = dateFormat,
             onDismiss = { showEditor = false },
             onSave = { draft ->
-                if (draft.clientId.isNullOrBlank()) { error = "Debes seleccionar un cliente antes de guardar la factura o la oferta." } else scope.launch {
+                if (draft.clientId.isNullOrBlank()) { error = if (language == "en") "Select a customer before saving the invoice or offer." else "Debes seleccionar un cliente antes de guardar la factura o la oferta." } else scope.launch {
                     runCatching { repository.saveDocument(editorOffer, editorDetails?.id, draft, roundToTwoDecimals) }
                         .onSuccess {
                             showEditor = false
@@ -1331,7 +1331,7 @@ private fun DocumentList(
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Text(document.number, style = MaterialTheme.typography.titleMedium)
                                 }
-                                Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
+                                Text(clients.firstOrNull { it.id == document.clientId }?.name ?: L("Sin cliente asignado", "No customer assigned"))
                                 Text(L("Fecha: ${formatDocumentDate(document.date, dateFormat)}", "Date: ${formatDocumentDate(document.date, dateFormat)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(L("Total: ${document.total}", "Total: ${document.total}"), style = MaterialTheme.typography.titleSmall)
                                 Row {
