@@ -679,8 +679,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
             },
             confirmButton = {
                 Button(onClick = {
-                    if (clientId.isBlank()) validation = L("Selecciona un cliente.", "Select a customer.")
-                    else if (parseDocumentDate(issueDate, dateFormat) == null) validation = L("Introduce una fecha válida con el formato $dateFormat.", "Enter a valid date using the $dateFormat format.")
+                    if (clientId.isBlank()) validation = if (language == "en") "Select a customer." else "Selecciona un cliente."
+                    else if (parseDocumentDate(issueDate, dateFormat) == null) validation = if (language == "en") "Enter a valid date using the $dateFormat format." else "Introduce una fecha válida con el formato $dateFormat."
                     else scope.launch {
                         runCatching { repository.updateC3(batch.id, name, clientId, parseDocumentDate(issueDate, dateFormat) ?: issueDate) }
                             .onSuccess {
@@ -2138,6 +2138,7 @@ private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>,
 
 @Composable
 private fun ClientEditorDialog(initial: ClientEntity?, onDismiss: () -> Unit, onSave: (ClientEntity) -> Unit) {
+    val english = LocalAppLanguage.current == "en"
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var taxCode by remember(initial) { mutableStateOf(initial?.taxCode ?: "") }
     var address by remember(initial) { mutableStateOf(initial?.address ?: "") }
@@ -2166,7 +2167,7 @@ private fun ClientEditorDialog(initial: ClientEntity?, onDismiss: () -> Unit, on
             validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { Button(onClick = {
-            if (name.isBlank()) validation = L("El nombre del cliente es obligatorio.", "Customer name is required.")
+            if (name.isBlank()) validation = if (english) "Customer name is required." else "El nombre del cliente es obligatorio."
             else onSave(ClientEntity(
                 id = initial?.id ?: UUID.randomUUID().toString(), name = name.trim(), taxCode = taxCode.trim(),
                 address = address.trim(), phone = phone.trim(), email = email.trim(),
@@ -2209,6 +2210,7 @@ private fun ProductCatalogScreen(modifier: Modifier, products: List<ProductEntit
 
 @Composable
 private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, onSave: (ProductEntity) -> Unit) {
+    val english = LocalAppLanguage.current == "en"
     var code by remember(initial) { mutableStateOf(initial?.code ?: "") }
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var unit by remember(initial) { mutableStateOf(initial?.unit ?: "") }
@@ -2224,8 +2226,8 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
         } },
         confirmButton = { Button(onClick = {
             val parsed = price.trim().replace(',', '.').toBigDecimalOrNull()
-            if (name.isBlank()) validation = L("La descripción del producto es obligatoria.", "Product description is required.")
-            else if (parsed == null || parsed.signum() < 0) validation = L("Introduce un precio válido, igual o mayor que cero.", "Enter a valid price greater than or equal to zero.")
+            if (name.isBlank()) validation = if (english) "Product description is required." else "La descripción del producto es obligatoria."
+            else if (parsed == null || parsed.signum() < 0) validation = if (english) "Enter a valid price greater than or equal to zero." else "Introduce un precio válido, igual o mayor que cero."
             else onSave(ProductEntity(initial?.id ?: UUID.randomUUID().toString(), code.trim(), name.trim(), unit.trim(), parsed.toPlainString(), "-1"))
         }) { Text(L("Guardar", "Save")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(L("Cancelar", "Cancel")) } })
