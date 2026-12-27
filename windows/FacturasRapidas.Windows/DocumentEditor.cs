@@ -427,7 +427,7 @@ namespace FacturasRapidas.Windows
                 foreach(var row in lines)
                 {
                     var description=Convert.ToString(row.Cells["description"].Value); if(String.IsNullOrWhiteSpace(description))throw new InvalidOperationException(T("Cada línea necesita una descripción.","Each line requires a description."));
-                    var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),"Cantidad");var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),"Precio");var s=String.IsNullOrWhiteSpace(Convert.ToString(row.Cells["surcharge"].Value))?0m:BillingRules.Parse(Convert.ToString(row.Cells["surcharge"].Value),"Recargo");
+                    var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),T("Cantidad","Quantity"));var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),T("Precio","Price"));var s=String.IsNullOrWhiteSpace(Convert.ToString(row.Cells["surcharge"].Value))?0m:BillingRules.Parse(Convert.ToString(row.Cells["surcharge"].Value),T("Recargo","Surcharge"));
                     var amount=BillingRules.Calculate(q,p,s,_roundPrices);subtotal+=amount.Subtotal;surTotal+=amount.Surcharge;
                     var selected=Convert.ToString(row.Cells["product"].Value);
                     var productId=String.IsNullOrWhiteSpace(selected)?null:selected;
