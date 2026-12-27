@@ -101,6 +101,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -139,6 +140,11 @@ import java.util.UUID
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val LocalAppLanguage = compositionLocalOf { "es" }
+
+@Composable
+private fun L(es: String, en: String): String = if (LocalAppLanguage.current == "en") en else es
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -345,6 +351,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
     }
     BackHandler(enabled = section == "Inicio" && !showEditor && details == null) { confirmExit = true }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalAppLanguage provides language) {
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
@@ -613,17 +620,17 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
 
     if (showNewInvoiceChoice) AlertDialog(
         onDismissRequest = { showNewInvoiceChoice = false },
-        title = { Text("¿Qué documento deseas crear?") },
+        title = { Text(L("¿Qué documento deseas crear?", "Which document would you like to create?")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SettingChoiceCard(
-                    "Factura simple",
-                    "Crear una factura independiente.",
+                    L("Factura simple", "Standard invoice"),
+                    L("Crear una factura independiente.", "Create a standalone invoice."),
                     newInvoiceChoice == "factura"
                 ) { newInvoiceChoice = "factura" }
                 SettingChoiceCard(
-                    "Comprobante C3",
-                    "Agrupar varias facturas por cliente y fecha.",
+                    L("Comprobante C3", "C3 batch"),
+                    L("Agrupar varias facturas por cliente y fecha.", "Group multiple invoices by customer and date."),
                     newInvoiceChoice == "c3"
                 ) { newInvoiceChoice = "c3" }
             }
@@ -639,9 +646,9 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                 } else {
                     section = "C3"
                 }
-            }) { Text("Continuar") }
+            }) { Text(L("Continuar", "Continue")) }
         },
-        dismissButton = { TextButton(onClick = { showNewInvoiceChoice = false }) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = { showNewInvoiceChoice = false }) { Text(L("Cancelar", "Cancel")) } }
     )
 
     editingC3Batch?.let { batch ->
@@ -652,13 +659,13 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
         var validation by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { editingC3Batch = null },
-            title = { Text("Editar comprobante C3") },
+            title = { Text(L("Editar comprobante C3", "Edit C3 batch")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it }, label = { Text("Nombre del grupo") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(name, { name = it }, label = { Text(L("Nombre del grupo", "Group name")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Box {
                         OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente")
+                            Text(clients.firstOrNull { it.id == clientId }?.name ?: L("Seleccionar cliente", "Select customer"))
                         }
                         DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
                             clients.forEach { client ->
@@ -666,26 +673,26 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                             }
                         }
                     }
-                    DateInputField(issueDate, dateFormat, "Fecha operativa") { issueDate = it; validation = null }
+                    DateInputField(issueDate, dateFormat, L("Fecha operativa", "Issue date")) { issueDate = it; validation = null }
                     validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    if (clientId.isBlank()) validation = "Selecciona un cliente."
-                    else if (parseDocumentDate(issueDate, dateFormat) == null) validation = "Introduce una fecha válida con el formato $dateFormat."
+                    if (clientId.isBlank()) validation = L("Selecciona un cliente.", "Select a customer.")
+                    else if (parseDocumentDate(issueDate, dateFormat) == null) validation = L("Introduce una fecha válida con el formato $dateFormat.", "Enter a valid date using the $dateFormat format.")
                     else scope.launch {
                         runCatching { repository.updateC3(batch.id, name, clientId, parseDocumentDate(issueDate, dateFormat) ?: issueDate) }
                             .onSuccess {
                                 selectedC3 = batch.copy(name = name.trim(), clientId = clientId, issueDate = parseDocumentDate(issueDate, dateFormat) ?: issueDate)
                                 editingC3Batch = null
-                                notice = "Datos del C3 actualizados."
+                                notice = L("Datos del C3 actualizados.", "C3 details updated.")
                             }
                             .onFailure { validation = it.message ?: "No se pudo actualizar el C3." }
                     }
-                }, enabled = name.isNotBlank()) { Text("Guardar cambios") }
+                }, enabled = name.isNotBlank()) { Text(L("Guardar cambios", "Save changes")) }
             },
-            dismissButton = { TextButton(onClick = { editingC3Batch = null }) { Text("Cancelar") } }
+            dismissButton = { TextButton(onClick = { editingC3Batch = null }) { Text(L("Cancelar", "Cancel")) } }
         )
     }
 
@@ -766,12 +773,12 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
         var suggestedNumber by remember(offerDetails.id) { mutableStateOf(conversionNumber) }
         AlertDialog(
             onDismissRequest = { convertingOffer = null },
-            title = { Text("Convertir a factura") },
+            title = { Text(L("Convertir a factura", "Convert to invoice")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("La oferta original se conservará. Revisa los datos de la nueva factura.")
-                    OutlinedTextField(conversionNumber, { conversionNumber = it }, label = { Text("Número de factura") }, supportingText = { Text("Número recomendado; puedes modificarlo.") }, singleLine = true)
-                    DateInputField(displayedDate, dateFormat, "Fecha de emisión") {
+                    Text(L("La oferta original se conservará. Revisa los datos de la nueva factura.", "The original offer will be kept. Review the new invoice details."))
+                    OutlinedTextField(conversionNumber, { conversionNumber = it }, label = { Text(L("Número de factura", "Invoice number")) }, supportingText = { Text(L("Número recomendado; puedes modificarlo.", "Suggested number; you can change it.")) }, singleLine = true)
+                    DateInputField(displayedDate, dateFormat, L("Fecha de emisión", "Issue date")) {
                         displayedDate = it
                         val rawDate = parseDocumentDate(it, dateFormat)
                         if (rawDate != null) scope.launch {
@@ -787,7 +794,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
             confirmButton = {
                 TextButton(onClick = {
                     val rawDate = parseDocumentDate(displayedDate, dateFormat)
-                    if (rawDate == null) error = "La fecha de conversión no es válida."
+                    if (rawDate == null) error = L("La fecha de conversión no es válida.", "The conversion date is invalid.")
                     else scope.launch {
                         runCatching { repository.convertOffer(offerDetails.id, conversionNumber, rawDate) }
                             .onSuccess { invoiceId ->
@@ -800,19 +807,19 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                     }
                 }) { Text("Convertir") }
             },
-            dismissButton = { TextButton(onClick = { convertingOffer = null }) { Text("Cancelar") } }
+            dismissButton = { TextButton(onClick = { convertingOffer = null }) { Text(L("Cancelar", "Cancel")) } }
         )
     }
 
     pendingDelete?.let { (id, isOffer) ->
-        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Eliminar documento") }, text = { Text("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?") }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDocument(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el documento" } } }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } })
+        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text(L("Eliminar documento", "Delete document")) }, text = { Text(L("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?", "This will permanently delete the document and its line items. Continue?")) }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDocument(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el documento" } } }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(L("Cancelar", "Cancel")) } })
     }
-    if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text("Salir de Facturas Rápidas") }, text = { Text("¿Deseas cerrar la aplicación?") }, confirmButton = { TextButton(onClick = { confirmExit = false; (context as? ComponentActivity)?.finish() }) { Text("Salir") } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Seguir trabajando") } })
+    if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text(L("Salir de Facturas Rápidas", "Exit Facturas Rápidas")) }, text = { Text(L("¿Deseas cerrar la aplicación?", "Do you want to close the app?")) }, confirmButton = { TextButton(onClick = { confirmExit = false; (context as? ComponentActivity)?.finish() }) { Text("Salir") } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(L("Seguir trabajando", "Keep working")) } })
 
     restoreUri?.let { selectedUri ->
         AlertDialog(
             onDismissRequest = { restoreUri = null },
-            title = { Text("Restaurar respaldo") },
+            title = { Text(L("Restaurar respaldo", "Restore backup")) },
             text = { Text("Esta operación sustituirá los datos actuales por los del respaldo seleccionado. Antes de continuar, crea una copia del estado actual. ¿Deseas restaurarlo?") },
             confirmButton = {
                 TextButton(onClick = {
@@ -828,24 +835,25 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                             if (!db.isOpen) (context as? ComponentActivity)?.recreate()
                         }
                     }
-                }) { Text("Restaurar") }
+                }) { Text(L("Restaurar", "Restore")) }
             },
-            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Cancelar") } }
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text(L("Cancelar", "Cancel")) } }
         )
     }
 
     notice?.let {
         AlertDialog(onDismissRequest = { notice = null }, title = { Text("Importación C3") }, text = { Text(it) },
-            confirmButton = { TextButton(onClick = { notice = null }) { Text("Aceptar") } })
+            confirmButton = { TextButton(onClick = { notice = null }) { Text(L("Aceptar", "OK")) } })
     }
 
     error?.let {
         AlertDialog(
             onDismissRequest = { error = null },
-            title = { Text("No se pudo completar") },
+            title = { Text(L("No se pudo completar", "Could not complete")) },
             text = { Text(it) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("Aceptar") } }
+            confirmButton = { TextButton(onClick = { error = null }) { Text(L(L("Aceptar", "OK"), "OK")) } }
         )
+    }
     }
 }
 
@@ -912,7 +920,7 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = onBackup, modifier = Modifier.weight(1f)) { Text("Crear respaldo") }
-                        OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f)) { Text("Restaurar") }
+                        OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f)) { Text(L("Restaurar", "Restore")) }
                     }
                 }
             }
@@ -1428,7 +1436,7 @@ private fun DocumentEditor(
                             clients.forEach { client -> DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false }) }
                         }
                     }
-                    DateInputField(issueDate, dateFormat, "Fecha de emisión") { issueDate = it }
+                    DateInputField(issueDate, dateFormat, L("Fecha de emisión", "Issue date")) { issueDate = it }
                 } else {
                     Text("C3: " + initialC3.number + " · " + clients.firstOrNull { it.id == initialC3.clientId }?.name.orEmpty() + " · " + formatDocumentDate(initialC3.issueDate, dateFormat))
                 }
@@ -1503,7 +1511,7 @@ private fun DocumentEditor(
             }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text(L("Cancelar", "Cancel")) }
                     Button(onClick = {
                         onSave(DocumentDraft(
                             clientId = clientId,
@@ -2167,7 +2175,7 @@ private fun ClientEditorDialog(initial: ClientEntity?, onDismiss: () -> Unit, on
                 contract = contract.trim(), category = category.trim()
             ))
         }) { Text("Guardar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L("Cancelar", "Cancel")) } })
 }
 
 @Composable
@@ -2220,7 +2228,7 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
             else if (parsed == null || parsed.signum() < 0) validation = "Introduce un precio válido, igual o mayor que cero."
             else onSave(ProductEntity(initial?.id ?: UUID.randomUUID().toString(), code.trim(), name.trim(), unit.trim(), parsed.toPlainString(), "-1"))
         }) { Text("Guardar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L("Cancelar", "Cancel")) } })
 }
 
 @Composable
