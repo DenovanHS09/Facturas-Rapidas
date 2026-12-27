@@ -348,7 +348,7 @@ namespace FacturasRapidas.Windows
         }
         private string NextNumber(bool offer,string issueDate)
         {
-            if(String.IsNullOrWhiteSpace(issueDate)||issueDate.Length<7)throw new InvalidOperationException("La fecha del documento no es válida.");
+            if(String.IsNullOrWhiteSpace(issueDate)||issueDate.Length<7)throw new InvalidOperationException(T("La fecha del documento no es válida.","The document date is invalid."));
             var month=issueDate.Substring(0,7);
             var t=_db.Query(offer?"SELECT number FROM offers WHERE substr(issueDate,1,7)=@month":"SELECT number FROM invoices WHERE substr(issueDate,1,7)=@month",Database.P("@month",month));
             long max=0;foreach(DataRow r in t.Rows){var digits=new string(Convert.ToString(r[0]).Reverse().TakeWhile(Char.IsDigit).Reverse().ToArray());long n;if(Int64.TryParse(digits,out n)&&n>max)max=n;}
@@ -697,7 +697,7 @@ namespace FacturasRapidas.Windows
             card.Controls.Add(detail);card.Controls.Add(heading);parent.Controls.Add(card,0,row);
         }
 
-        private static string LicenseText(string title)
+        private string LicenseText(string title)
         {
             string file=title.StartsWith("IBM Plex",StringComparison.OrdinalIgnoreCase)?"IBM-Plex-OFL.txt":
                 title.StartsWith("Apache",StringComparison.OrdinalIgnoreCase)?"Apache-2.0.txt":
@@ -707,7 +707,7 @@ namespace FacturasRapidas.Windows
             string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Licenses",file);
             string cached;
             if(_licenseTextCache.TryGetValue(path,out cached))return cached;
-            if(!File.Exists(path))throw new FileNotFoundException("No se encontró el texto completo de la licencia "+title+".",path);
+            if(!File.Exists(path))throw new FileNotFoundException(T("No se encontró el texto completo de la licencia ","The full license text was not found for ")+title+".",path);
             string text=File.ReadAllText(path);
             _licenseTextCache[path]=text;
             return text;
