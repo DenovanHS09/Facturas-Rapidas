@@ -377,7 +377,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                 navigationIcon = {
                     if (section != "Inicio") {
                         IconButton(onClick = { navigateBack() }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = L("Volver", "Back")")
+                            Icon(Icons.Default.ArrowBack, contentDescription = L("Volver", "Back"))
                         }
                     }
                 }
