@@ -377,7 +377,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                 navigationIcon = {
                     if (section != "Inicio") {
                         IconButton(onClick = { navigateBack() }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                            Icon(Icons.Default.ArrowBack, contentDescription = L("Volver", "Back")")
                         }
                     }
                 }
@@ -812,9 +812,9 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
     }
 
     pendingDelete?.let { (id, isOffer) ->
-        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text(L("Eliminar documento", "Delete document")) }, text = { Text(L("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?", "This will permanently delete the document and its line items. Continue?")) }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDocument(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el documento" } } }) { Text(L("Eliminar", "Delete")) } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(L("Cancelar", "Cancel")) } })
+        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text(L("Eliminar documento", "Delete document")) }, text = { Text(L("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?", "This will permanently delete the document and its line items. Continue?")) }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDocument(id, isOffer) }.onFailure { error = it.message ?: if (language == "en") "Could not delete the document." else "No se pudo eliminar el documento" } } }) { Text(L("Eliminar", "Delete")) } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(L("Cancelar", "Cancel")) } })
     }
-    if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text(L("Salir de Facturas Rápidas", "Exit Facturas Rápidas")) }, text = { Text(L("¿Deseas cerrar la aplicación?", "Do you want to close the app?")) }, confirmButton = { TextButton(onClick = { confirmExit = false; (context as? ComponentActivity)?.finish() }) { Text("Salir") } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(L("Seguir trabajando", "Keep working")) } })
+    if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text(L("Salir de Facturas Rápidas", "Exit Facturas Rápidas")) }, text = { Text(L("¿Deseas cerrar la aplicación?", "Do you want to close the app?")) }, confirmButton = { TextButton(onClick = { confirmExit = false; (context as? ComponentActivity)?.finish() }) { Text(L("Salir", "Exit")) } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(L("Seguir trabajando", "Keep working")) } })
 
     restoreUri?.let { selectedUri ->
         AlertDialog(
@@ -1236,10 +1236,10 @@ private fun shiftMonthKey(monthKey: String, amount: Int): String {
     return java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.ROOT).format(calendar.time)
 }
 
-private fun monthLabel(monthKey: String): String {
+private fun monthLabel(monthKey: String, language: String): String {
     return runCatching {
         val parsed = SimpleDateFormat("yyyy-MM", Locale.ROOT).parse(monthKey) ?: return monthKey
-        SimpleDateFormat("MMMM yyyy", Locale("es")).format(parsed).replaceFirstChar { it.uppercase() }
+        SimpleDateFormat("MMMM yyyy", Locale(if (language == "en") "en" else "es")).format(parsed).replaceFirstChar { it.uppercase() }
     }.getOrDefault(monthKey)
 }
 
@@ -1298,14 +1298,14 @@ private fun DocumentList(
             }
             OutlinedButton(onClick = {
                 android.app.DatePickerDialog(
-                    context,
+                    localizedContext(context, language),
                     { _, year, month, _ -> selectedMonth = monthKey(year, month + 1) },
                     monthValue.get(Calendar.YEAR), monthValue.get(Calendar.MONTH), 1
                 ).show()
             }) { Text(L("Cambiar mes", "Change month")) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(monthLabel(selectedMonth), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(monthLabel(selectedMonth, language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Row {
                 TextButton(onClick = { selectedMonth = shiftMonthKey(selectedMonth, -1) }) { Text("‹") }
                 TextButton(onClick = { selectedMonth = shiftMonthKey(selectedMonth, 1) }) { Text("›") }
@@ -1358,6 +1358,12 @@ private fun SimpleCatalogScreen(modifier: Modifier, title: String, values: List<
     }
 }
 
+private fun localizedContext(context: android.content.Context, language: String): android.content.Context {
+    val configuration = android.content.res.Configuration(context.resources.configuration)
+    configuration.setLocale(Locale(if (language == "en") "en" else "es"))
+    return context.createConfigurationContext(configuration)
+}
+
 @Composable
 private fun DateInputField(value: String, dateFormat: String, label: String, onValueChange: (String) -> Unit) {
     val context = LocalContext.current
@@ -1367,7 +1373,7 @@ private fun DateInputField(value: String, dateFormat: String, label: String, onV
             val raw = parseDocumentDate(value, dateFormat)
             val initial = raw?.let { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(it) } ?: Date()
             val cal = Calendar.getInstance().apply { time = initial }
-            android.app.DatePickerDialog(context, { _, year, month, day ->
+            android.app.DatePickerDialog(localizedContext(context, LocalAppLanguage.current), { _, year, month, day ->
                 val chosen = Calendar.getInstance().apply { set(year, month, day) }.time
                 onValueChange(SimpleDateFormat(dateFormat, Locale("es")).format(chosen))
             }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
@@ -1984,7 +1990,7 @@ This Agreement is governed by the laws of the State of New York and the intellec
                         Text(name, style = MaterialTheme.typography.titleSmall)
                         Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Icon(Icons.Default.ChevronRight, contentDescription = "Ver licencia")
+                    Icon(Icons.Default.ChevronRight, contentDescription = L("Ver licencia", "View license"))
                 }
             }
         }
