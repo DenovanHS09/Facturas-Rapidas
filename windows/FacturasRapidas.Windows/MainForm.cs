@@ -293,10 +293,10 @@ namespace FacturasRapidas.Windows
                 g.DataSource=data;g.Columns["id"].Visible=false;string[] h={"Número",T("Fecha","Date"),T("Cliente","Customer"),"Total"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];
             };
             Toolbar(g,monthButton,Button("＋ Nuevo",true,delegate{
-                using(var e=new DocumentEditor(_db,offer,null,null,_roundToTwoDecimals))
+                using(var e=new DocumentEditor(_db,offer,null,null,_roundToTwoDecimals,_language))
                     if(e.ShowDialog(this)==DialogResult.OK){selectedMonth=SetSelectedMonth(e.SavedIssueDate,selectedMonth,monthButton);reload();}
             }),Button(T("Editar","Edit"),false,delegate{
-                var id=Selected(g);if(id!=null)using(var e=new DocumentEditor(_db,offer,id,null,_roundToTwoDecimals))
+                var id=Selected(g);if(id!=null)using(var e=new DocumentEditor(_db,offer,id,null,_roundToTwoDecimals,_language))
                     if(e.ShowDialog(this)==DialogResult.OK){selectedMonth=SetSelectedMonth(e.SavedIssueDate,selectedMonth,monthButton);reload();}
             }),Button(T("Duplicar","Duplicate"),false,delegate{var id=Selected(g);if(id!=null){DuplicateDocument(id,offer);reload();}}),Button(T("Eliminar","Delete"),false,delegate{var id=Selected(g);if(id!=null){DeleteDocument(id,offer);reload();}}),Button(T("PDF","PDF"),false,delegate{var id=Selected(g);if(id!=null)ExportPdf(id,offer);}),offer?Button(T("Convertir","Convert"),true,delegate{var id=Selected(g);if(id!=null){ConvertOffer(id);reload();}}):Button(T("Actualizar","Refresh"),false,reload));
             reload();
@@ -412,7 +412,7 @@ namespace FacturasRapidas.Windows
                 reload();
             }),Button(T("Abrir grupo","Open group"),true,delegate{var id=Selected(g);if(id!=null)OpenC3Detail(id);}),Button(T("Editar C3","Edit C3"),false,delegate{
                 var id=Selected(g);if(id!=null){EditC3(id);var updated=_db.Query("SELECT issueDate FROM c3_batches WHERE id=@id",Database.P("@id",id));if(updated.Rows.Count>0)selectedMonth=SetSelectedMonth(Convert.ToString(updated.Rows[0]["issueDate"]),selectedMonth,monthButton);reload();}
-            }),Button(T("Añadir factura","Add invoice"),true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button(T("Añadir oferta","Add offer"),false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id,_roundToTwoDecimals))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button(T("PDF C3","C3 PDF"),false,delegate{var id=Selected(g);if(id!=null)ExportC3(id);}),Button(T("Importar XLSX","Import XLSX"),true,ImportC3Xlsx),Button(T("Eliminar grupo","Delete group"),false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show(T("El C3 contiene documentos. Elimina primero sus documentos.","This C3 group contains documents. Delete its documents first."));else if(MessageBox.Show(T("¿Eliminar el grupo C3?","Delete this C3 group?"),"Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button(T("Actualizar","Refresh"),false,reload));
+            }),Button(T("Añadir factura","Add invoice"),true,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,false,null,id,_roundToTwoDecimals,_language))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button(T("Añadir oferta","Add offer"),false,delegate{var id=Selected(g);if(id!=null){using(var e=new DocumentEditor(_db,true,null,id,_roundToTwoDecimals,_language))if(e.ShowDialog(this)==DialogResult.OK)reload();}}),Button(T("PDF C3","C3 PDF"),false,delegate{var id=Selected(g);if(id!=null)ExportC3(id);}),Button(T("Importar XLSX","Import XLSX"),true,ImportC3Xlsx),Button(T("Eliminar grupo","Delete group"),false,delegate{var id=Selected(g);if(id!=null){var n=Convert.ToInt32(_db.Query("SELECT (SELECT COUNT(*) FROM invoices WHERE c3Id=@id)+(SELECT COUNT(*) FROM offers WHERE c3Id=@id)",Database.P("@id",id)).Rows[0][0]);if(n>0)MessageBox.Show(T("El C3 contiene documentos. Elimina primero sus documentos.","This C3 group contains documents. Delete its documents first."));else if(MessageBox.Show(T("¿Eliminar el grupo C3?","Delete this C3 group?"),"Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM c3_batches WHERE id=@id",Database.P("@id",id));reload();}}}),Button(T("Actualizar","Refresh"),false,reload));
             reload();
         }
         private void OpenC3Detail(string id)
@@ -634,7 +634,7 @@ namespace FacturasRapidas.Windows
             var dateFormat=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};dateFormat.Items.AddRange(new object[]{"dd/MM/yyyy","yyyy/MM/dd","MM/dd/yyyy","yyyy/dd/MM"});
             var storedDateFormat=GetSetting("pdf_date_format","dd/MM/yyyy");dateFormat.SelectedItem=dateFormat.Items.Contains(storedDateFormat)?storedDateFormat:"dd/MM/yyyy";
             AddSettingRow(card,T(T("Formato de fecha","Date format"),"Date format"),dateFormat,7);
-            var layout=Button("Ubicación y tamaño de firma y cuño",false,delegate{using(var editor=new PdfLayoutEditorForm(_db))editor.ShowDialog(this);});
+            var layout=Button(T("Ubicación y tamaño de firma y cuño","Signature and stamp position and size"),false,delegate{using(var editor=new PdfLayoutEditorForm(_db,_language))editor.ShowDialog(this);});
             AddSettingRow(card,T(T("Diseño de PDF","PDF layout"),"PDF layout"),layout,8);
             var helper=new Label{Text=T("El cambio de tema se previsualiza inmediatamente. Guarda para conservarlo; Cancelar restaura el tema anterior.","Theme changes are previewed immediately. Save to keep them; Cancel restores the previous theme."),Dock=DockStyle.Top,Height=48,ForeColor=_muted};
             var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4,8,4,4)};
@@ -1008,7 +1008,7 @@ namespace FacturasRapidas.Windows
         }
         private void AddDocument(bool offer)
         {
-            using(var editor=new DocumentEditor(_db,offer,null,_id,_roundPrices))
+            using(var editor=new DocumentEditor(_db,offer,null,_id,_roundPrices,_language))
                 if(editor.ShowDialog(this)==DialogResult.OK)Reload();
         }
         private void EditSelected(bool? offer=null)
@@ -1017,7 +1017,7 @@ namespace FacturasRapidas.Windows
             var g=isOffer?_offers:_invoices;
             if(g.CurrentRow==null||!g.Columns.Contains("id"))return;
             var documentId=Convert.ToString(g.CurrentRow.Cells["id"].Value);
-            using(var editor=new DocumentEditor(_db,isOffer,documentId,null,_roundPrices))
+            using(var editor=new DocumentEditor(_db,isOffer,documentId,null,_roundPrices,_language))
                 if(editor.ShowDialog(this)==DialogResult.OK)Reload();
         }
         private void DuplicateSelected()
