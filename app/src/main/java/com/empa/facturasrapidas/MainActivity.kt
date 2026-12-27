@@ -351,16 +351,16 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
             TopAppBar(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        Text(if (section == "Acerca de") "Info" else section, style = MaterialTheme.typography.titleLarge)
+                        Text(if (language == "en") when (section) { "Inicio" -> "Home"; "Facturas" -> "Invoices"; "Ofertas" -> "Offers"; "C3" -> "C3"; "Clientes" -> "Clients"; "Productos" -> "Products"; "Empresa" -> "Company"; "Configuración" -> "Settings"; "Acerca de" -> "About"; else -> section } else if (section == "Acerca de") "Info" else section, style = MaterialTheme.typography.titleLarge)
                         Text(
                             when (section) {
-                                "Inicio" -> "Tu espacio de trabajo"
-                                "Facturas" -> "Documentos y comprobantes"
-                                "Ofertas" -> "Propuestas para tus clientes"
-                                "C3" -> "Listados agrupados"
-                                "Configuración" -> "Personaliza tu experiencia"
-                                "Acerca de" -> "Información del proyecto y licencias"
-                                else -> "Gestiona tu información"
+                                "Inicio" -> if (language == "en") "Your workspace" else "Tu espacio de trabajo"
+                                "Facturas" -> if (language == "en") "Invoices and receipts" else "Documentos y comprobantes"
+                                "Ofertas" -> if (language == "en") "Proposals for your customers" else "Propuestas para tus clientes"
+                                "C3" -> if (language == "en") "Grouped lists" else "Listados agrupados"
+                                "Configuración" -> if (language == "en") "Customize your experience" else "Personaliza tu experiencia"
+                                "Acerca de" -> if (language == "en") "Project information and licenses" else "Información del proyecto y licencias"
+                                else -> if (language == "en") "Manage your information" else "Gestiona tu información"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -379,10 +379,10 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
         bottomBar = {
             if (!showEditor && details == null) {
                 val destinations = listOf(
-                    Triple("Inicio", Icons.Default.Home, section == "Inicio"),
-                    Triple("Docs", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
-                    Triple("Ajustes", Icons.Default.Settings, section == "Configuración"),
-                    Triple("Info", Icons.Default.Info, section == "Acerca de")
+                    Triple(if (language == "en") "Home" else "Inicio", Icons.Default.Home, section == "Inicio"),
+                    Triple(if (language == "en") "Docs" else "Docs", Icons.Default.ReceiptLong, section in listOf("Facturas", "Ofertas", "C3", "Detalle C3")),
+                    Triple(if (language == "en") "Settings" else "Ajustes", Icons.Default.Settings, section == "Configuración"),
+                    Triple(if (language == "en") "About" else "Info", Icons.Default.Info, section == "Acerca de")
                 )
                 val selectedIndex = destinations.indexOfFirst { it.third }.coerceAtLeast(0)
                 val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
