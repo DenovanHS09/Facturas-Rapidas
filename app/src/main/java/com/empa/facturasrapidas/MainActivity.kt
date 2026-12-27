@@ -2058,7 +2058,7 @@ private fun DocumentDetailDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(number, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text("Cerrar") }
+                    TextButton(onClick = onDismiss) { Text(L("Cerrar", "Close")) }
                 }
                 Column(
                     Modifier.fillMaxWidth().weight(1f, fill = true).verticalScroll(rememberScrollState()),
@@ -2260,7 +2260,7 @@ private fun ProfileImagePreview(label: String, encoded: String?, modifier: Modif
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(label, style = MaterialTheme.typography.titleLarge)
                     Image(bitmap.asImageBitmap(), contentDescription = label, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp), contentScale = ContentScale.Fit)
-                    TextButton(onClick = { expanded = false }, modifier = Modifier.align(androidx.compose.ui.Alignment.End)) { Text("Cerrar") }
+                    TextButton(onClick = { expanded = false }, modifier = Modifier.align(androidx.compose.ui.Alignment.End)) { Text(L("Cerrar", "Close")) }
                 }
             }
         }
