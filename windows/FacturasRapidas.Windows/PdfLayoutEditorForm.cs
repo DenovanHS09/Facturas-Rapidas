@@ -12,6 +12,8 @@ namespace FacturasRapidas.Windows
     {
         private const double PageScale=420.0/595.0;
         private readonly Database _db;
+        private readonly string _language;
+        private string T(string es,string en){return _language=="en"?en:es;}
         private readonly Panel _page=new Panel();
         private LayoutBox _signature;
         private LayoutBox _stamp;
@@ -20,19 +22,19 @@ namespace FacturasRapidas.Windows
         private bool _resizing;
         private readonly Label _coordinates=new Label();
 
-        public PdfLayoutEditorForm(Database db)
+        public PdfLayoutEditorForm(Database db,string language="es")
         {
-            _db=db;Text="Ubicación y tamaño de firma y cuño";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;Width=640;Height=760;MinimumSize=new Size(520,560);AutoScaleMode=AutoScaleMode.Dpi;AutoScroll=false;Font=new Font(FontManager.SansFamily,9F);BackColor=Color.FromArgb(242,246,249);
-            var instructions=new Label{Dock=DockStyle.Top,Height=58,Text="MOVER: arrastra el interior del recuadro.\r\nREDIMENSIONAR: arrastra el tirador azul grande de la esquina inferior derecha.",Padding=new Padding(14,9,12,0),ForeColor=Color.FromArgb(45,58,72),Font=new Font(FontManager.SansFamily,9.5F,FontStyle.Bold)};
+            _db=db;_language=language;Text=T("Ubicación y tamaño de firma y cuño","Signature and stamp position and size");StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;Width=640;Height=760;MinimumSize=new Size(520,560);AutoScaleMode=AutoScaleMode.Dpi;AutoScroll=false;Font=new Font(FontManager.SansFamily,9F);BackColor=Color.FromArgb(242,246,249);
+            var instructions=new Label{Dock=DockStyle.Top,Height=58,Text=T("MOVER: arrastra el interior del recuadro.\r\nREDIMENSIONAR: arrastra el tirador azul grande de la esquina inferior derecha.","MOVE: drag inside the box.\r\nRESIZE: drag the large blue handle in the lower-right corner."),Padding=new Padding(14,9,12,0),ForeColor=Color.FromArgb(45,58,72),Font=new Font(FontManager.SansFamily,9.5F,FontStyle.Bold)};
             var pageScroll=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=Color.FromArgb(242,246,249)};
             _page.Size=new Size(420,594);_page.BackColor=Color.White;_page.BorderStyle=BorderStyle.FixedSingle;_page.Location=new Point(Math.Max(12,(pageScroll.ClientSize.Width-420)/2),0);_page.Anchor=AnchorStyles.Top;
             _page.Paint+=DrawSamplePage;
-            _signature=CreateBox("FIRMA",Color.FromArgb(100,103,80,190),"signature",GetInt("signature_x",45),GetInt("signature_y",735),GetInt("signature_width",110),GetInt("signature_height",45));
-            _stamp=CreateBox("CUÑO",Color.FromArgb(105,190,145,45),"stamp",GetInt("stamp_x",170),GetInt("stamp_y",720),GetInt("stamp_width",75),GetInt("stamp_height",75));
+            _signature=CreateBox(T("FIRMA","SIGNATURE"),Color.FromArgb(100,103,80,190),"signature",GetInt("signature_x",45),GetInt("signature_y",735),GetInt("signature_width",110),GetInt("signature_height",45));
+            _stamp=CreateBox(T("CUÑO","STAMP"),Color.FromArgb(105,190,145,45),"stamp",GetInt("stamp_x",170),GetInt("stamp_y",720),GetInt("stamp_width",75),GetInt("stamp_height",75));
             _page.Controls.Add(_signature);_page.Controls.Add(_stamp);
             _coordinates.Dock=DockStyle.Bottom;_coordinates.Height=42;_coordinates.TextAlign=ContentAlignment.MiddleCenter;_coordinates.ForeColor=Color.FromArgb(25,42,58);_coordinates.BackColor=Color.FromArgb(225,235,242);_coordinates.Font=new Font(FontManager.SansFamily,9F,FontStyle.Bold);
             var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=48,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8)};
-            var save=new MaterialButton{Text="Guardar",Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,Width=112,DialogResult=DialogResult.OK};var cancel=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,Width=100,DialogResult=DialogResult.Cancel};buttons.Controls.Add(save);buttons.Controls.Add(cancel);
+            var save=new MaterialButton{Text=T("Guardar","Save"),Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,Width=112,DialogResult=DialogResult.OK};var cancel=new MaterialButton{Text=T("Cancelar","Cancel"),Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,Width=100,DialogResult=DialogResult.Cancel};buttons.Controls.Add(save);buttons.Controls.Add(cancel);
             pageScroll.ContentPanel.Controls.Add(_page);
             Controls.Add(pageScroll);Controls.Add(_coordinates);Controls.Add(buttons);Controls.Add(instructions);AcceptButton=save;CancelButton=cancel;
             Resize+=delegate{_page.Left=Math.Max(12,(pageScroll.ClientSize.Width-_page.Width)/2);UpdateCoordinates();};pageScroll.Resize+=delegate{_page.Left=Math.Max(12,(pageScroll.ClientSize.Width-_page.Width)/2);};_page.Resize+=delegate{UpdateCoordinates();};UpdateCoordinates();
