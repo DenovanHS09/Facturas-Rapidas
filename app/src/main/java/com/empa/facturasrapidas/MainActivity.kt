@@ -1532,11 +1532,11 @@ private fun DocumentEditor(
 }
 
 @Composable
-private fun UpdateSection() {
+private fun UpdateSection(language: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var latest by remember { mutableStateOf<UpdateManager.ReleaseInfo?>(null) }
-    var status by remember { mutableStateOf("Consulta si existe una versión más reciente.") }
+    var status by remember { mutableStateOf(if (language == "en") "Check whether a newer version is available." else "Consulta si existe una versión más reciente.") }
     var checking by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
@@ -1559,22 +1559,22 @@ private fun UpdateSection() {
                 onClick = {
                     scope.launch {
                         checking = true
-                        status = "Comprobando versiones disponibles…"
+                        status = if (language == "en") "Checking for available versions…" else "Comprobando versiones disponibles…"
                         runCatching { withContext(Dispatchers.IO) { UpdateManager.checkLatestRelease() } }
                             .onSuccess { release ->
                                 latest = release
                                 status = if (UpdateManager.isNewer(release.version, currentVersion))
-                                    "Nueva versión disponible: ${release.version}"
-                                else "La aplicación está actualizada."
+                                    if (language == "en") "New version available: ${release.version}" else "Nueva versión disponible: ${release.version}"
+                                else if (language == "en") "The application is up to date." else "La aplicación está actualizada."
                             }
                             .onFailure {
                                 latest = null
-                                status = "No se pudo comprobar la versión. Comprueba tu conexión e inténtalo de nuevo."
+                                status = if (language == "en") "Could not check for updates. Check your connection and try again." else "No se pudo comprobar la versión. Comprueba tu conexión e inténtalo de nuevo."
                             }
                         checking = false
                     }
                 }
-            ) { Text(if (checking) "Comprobando…" else "Buscar actualizaciones") }
+            ) { Text(if (checking) { if (language == "en") "Checking…" else "Comprobando…" } else L("Buscar actualizaciones", "Check for updates")) }
 
             val release = latest
             if (release != null && UpdateManager.isNewer(release.version, currentVersion)) {
@@ -1585,7 +1585,7 @@ private fun UpdateSection() {
                         scope.launch {
                             downloading = true
                             progress = 0f
-                            status = "Descargando y verificando Facturas Rápidas…"
+                            status = if (language == "en") "Downloading and verifying Facturas Rápidas…" else "Descargando y verificando Facturas Rápidas…"
                             val updateDirectory = context.cacheDir.resolve("documentos").apply { mkdirs() }
                             val file = updateDirectory.resolve("Facturas-Rapidas-${release.version}.apk")
                             val result = runCatching {
@@ -1605,11 +1605,11 @@ private fun UpdateSection() {
                             }
                             downloading = false
                             result.onSuccess { verifiedApk ->
-                                status = "APK verificado. Preparando instalación…"
+                                status = if (language == "en") "APK verified. Preparing installation…" else "APK verificado. Preparando instalación…"
                                 val canInstall = android.os.Build.VERSION.SDK_INT < 26 ||
                                     context.packageManager.canRequestPackageInstalls()
                                 if (!canInstall) {
-                                    status = "Permite instalar aplicaciones desde esta fuente y vuelve a pulsar Descargar."
+                                    status = if (language == "en") "Allow installs from this source, then tap Download again." else "Permite instalar aplicaciones desde esta fuente y vuelve a pulsar Descargar."
                                     val settingsIntent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
                                         data = android.net.Uri.parse("package:${context.packageName}")
                                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1628,11 +1628,11 @@ private fun UpdateSection() {
                                     context.startActivity(installIntent)
                                 }
                             }.onFailure {
-                                status = "Actualización bloqueada: ${it.message ?: "no se pudo verificar el archivo"}"
+                                status = if (language == "en") "Update blocked: ${it.message ?: "the file could not be verified"}" else "Actualización bloqueada: ${it.message ?: "no se pudo verificar el archivo"}"
                             }
                         }
                     }
-                ) { Text(if (downloading) "Descargando…" else "Descargar actualización") }
+                ) { Text(if (downloading) { if (language == "en") "Downloading…" else "Descargando…" } else L("Descargar actualización", "Download update")) }
             }
             if (release != null) {
                 OutlinedButton(
@@ -1974,7 +1974,7 @@ This Agreement is governed by the laws of the State of New York and the intellec
                 Text("Daniel Antonio García Gutiérrez", style = MaterialTheme.typography.titleMedium)
             }
         }
-        UpdateSection()
+        UpdateSection(language)
         Text(L("Licencias de código abierto", "Open-source licenses"), style = MaterialTheme.typography.titleLarge)
         Text(L("Selecciona una licencia para consultar sus condiciones completas.", "Select a license to read its full terms."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         licenses.forEach { (name, details, fullText) ->
@@ -2302,17 +2302,17 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         }.onSuccess { (encoded, bytes) ->
             logoUri = encoded
             logoBytes = bytes
-        }.onFailure { imageError = it.message ?: "No se pudo guardar el logotipo." }
+        }.onFailure { imageError = it.message ?: if (english) "Could not save the logo." else "No se pudo guardar el logotipo." }
     }
     val signaturePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching { persistImage(uri) }
             .onSuccess { signatureUri = it }
-            .onFailure { imageError = it.message ?: "No se pudo guardar la firma." }
+            .onFailure { imageError = it.message ?: if (english) "Could not save the signature." else "No se pudo guardar la firma." }
     }
     val stampPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching { persistImage(uri) }
             .onSuccess { stampUri = it }
-            .onFailure { imageError = it.message ?: "No se pudo guardar el cuño." }
+            .onFailure { imageError = it.message ?: if (english) "Could not save the stamp." else "No se pudo guardar el cuño." }
     }
     Column(modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(L("Perfil de empresa", "Company profile"), style = MaterialTheme.typography.titleLarge)
