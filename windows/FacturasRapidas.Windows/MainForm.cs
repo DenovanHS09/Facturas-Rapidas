@@ -57,7 +57,7 @@ namespace FacturasRapidas.Windows
             var navigationToolTip=new ToolTip();
             foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos","Info"})
             {
-                var b=new MaterialButton{Text=NavigationText(item),Glyph=NavigationGlyph(item),Tag=item,AccessibleName=item,Width=150,Height=40,ButtonHeight=36,CornerRadius=18,Variant=MaterialButtonVariant.Text,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,0,0),Margin=new Padding(0,2,0,2),Cursor=Cursors.Hand};
+                var b=new MaterialButton{Text=NavigationText(item),Glyph=NavigationGlyph(item),Tag=item,AccessibleName=NavigationText(item),Width=150,Height=40,ButtonHeight=36,CornerRadius=18,Variant=MaterialButtonVariant.Text,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,0,0),Margin=new Padding(0,2,0,2),Cursor=Cursors.Hand};
                 navigationToolTip.SetToolTip(b,NavigationText(item));
                 b.Click+=delegate{Navigate(Convert.ToString(b.Tag));};_navigationButtons.Add(b);menu.Controls.Add(b);
             }
@@ -114,12 +114,12 @@ namespace FacturasRapidas.Windows
         {
             var counts=_db.Query("SELECT (SELECT COUNT(*) FROM invoices) invoices,(SELECT COUNT(*) FROM offers) offers,(SELECT COUNT(*) FROM clients) clients,(SELECT COUNT(*) FROM products) products,(SELECT COUNT(*) FROM c3_batches) c3");
             var r=counts.Rows[0];var cards=new FlowLayoutPanel{Dock=DockStyle.Top,Height=DesktopLayoutMetrics.DashboardPanelHeight(760,5),WrapContents=true,AutoScroll=false,Margin=new Padding(0)};
-            foreach(var pair in new[]{new[]{T("Facturas","Invoices"),r["invoices"].ToString()},new[]{T("Ofertas","Offers"),r["offers"].ToString()},new[]{"C3",r["c3"].ToString()},new[]{"Clientes",r["clients"].ToString()},new[]{"Productos",r["products"].ToString()}})
+            foreach(var pair in new[]{new[]{T("Facturas","Invoices"),r["invoices"].ToString()},new[]{T("Ofertas","Offers"),r["offers"].ToString()},new[]{"C3",r["c3"].ToString()},new[]{T("Clientes","Customers"),r["clients"].ToString()},new[]{T("Productos","Products"),r["products"].ToString()}})
             {var card=new MaterialCard(12){Width=160,Height=72,Variant=MaterialCardVariant.Elevated,Margin=new Padding(0,0,10,10),Padding=new Padding(11,7,11,7)};card.Controls.Add(new Label{Dock=DockStyle.Fill,Text=pair[1],Font=new Font(FontManager.SansFamily,22F,FontStyle.Bold),ForeColor=_ink});card.Controls.Add(new Label{Dock=DockStyle.Top,Height=19,Text=pair[0],ForeColor=_muted,Font=new Font(FontManager.SansFamily,8.5F,FontStyle.Regular)});cards.Controls.Add(card);}
             Action resizeCards=delegate{int cardWidth=DesktopLayoutMetrics.DashboardCardWidth(cards.ClientSize.Width);foreach(Control card in cards.Controls)card.Width=cardWidth;cards.Height=DesktopLayoutMetrics.DashboardPanelHeight(cards.ClientSize.Width,cards.Controls.Count);};
             cards.Resize+=delegate{resizeCards();};
             resizeCards();
-            var recent=Grid();var recentData=_db.Query("SELECT number AS Número,issueDate AS Fecha,total AS Total FROM invoices ORDER BY rowid DESC LIMIT 12");foreach(DataRow row in recentData.Rows)row["Fecha"]=FormatUiDate(Convert.ToString(row["Fecha"]));recent.DataSource=recentData;
+            var recent=Grid();var recentData=_db.Query("SELECT number,issueDate,total FROM invoices ORDER BY rowid DESC LIMIT 12");foreach(DataRow row in recentData.Rows)row["issueDate"]=FormatUiDate(Convert.ToString(row["issueDate"]));recent.DataSource=recentData;recent.Columns["number"].HeaderText=T("Número","Number");recent.Columns["issueDate"].HeaderText=T("Fecha","Date");recent.Columns["total"].HeaderText=T("Total","Total");
             var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=72,WrapContents=true,AutoScroll=false,BackColor=Color.Transparent,Padding=new Padding(0,3,0,3)};
             actions.Controls.Add(Button(T("Importar C3 XLSX","Import C3 XLSX"),true,ImportC3Xlsx));
             _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text=T("Facturas recientes","Recent invoices"),Font=TypeScale.TitleMedium,ForeColor=_ink});_content.Controls.Add(actions);_content.Controls.Add(cards);
