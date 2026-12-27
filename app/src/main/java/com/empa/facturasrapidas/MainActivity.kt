@@ -284,7 +284,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                     }
                 }
                 "Importación C3 terminada: $created factura(s) creada(s), $skipped ya existían y $unmatched sin cliente o número C3 válido."
-            }.onSuccess { notice = it }.onFailure { error = it.message ?: "No se pudo importar el archivo C3." }
+            }.onSuccess { notice = it }.onFailure { error = it.message ?: if (language == "en") "Could not import the C3 file." else "No se pudo importar el archivo C3." }
         }
     }
     var section by remember { mutableStateOf("Inicio") }
@@ -310,7 +310,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
         scope.launch {
             runCatching { repository.getDetails(id, isOffer) }
                 .onSuccess { details = it }
-                .onFailure { error = it.message ?: "No se pudo abrir el documento" }
+                .onFailure { error = it.message ?: if (language == "en") "Could not open the document." else "No se pudo abrir el documento" }
         }
     }
 
@@ -325,7 +325,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                     details = null
                     showEditor = true
                 }
-                .onFailure { error = it.message ?: "No se pudo abrir el editor." }
+                .onFailure { error = it.message ?: if (language == "en") "Could not open the editor." else "No se pudo abrir el editor." }
         }
     }
 
@@ -535,7 +535,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                 onRename = { batch, name -> scope.launch {
                     runCatching { repository.renameC3(batch.id, name) }
                         .onSuccess { selectedC3 = batch.copy(name = name.trim()) }
-                        .onFailure { error = it.message ?: "No se pudo renombrar el C3." }
+                        .onFailure { error = it.message ?: if (language == "en") "Could not rename the C3 group." else "No se pudo renombrar el C3." }
                 } },
                 onDelete = { batch -> scope.launch {
                     runCatching { repository.deleteC3(batch.id) }
@@ -557,7 +557,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                     onDeleteC3 = { scope.launch {
                         runCatching { repository.deleteC3(batch.id) }
                             .onSuccess { selectedC3 = null; section = "C3"; notice = if (language == "en") "C3 group deleted." else "Grupo C3 eliminado." }
-                            .onFailure { error = it.message ?: "No se pudo eliminar el C3." }
+                            .onFailure { error = it.message ?: if (language == "en") "Could not delete the C3 group." else "No se pudo eliminar el C3." }
                     } },
                     onEditInvoice = { editDocument(it, false) },
                     onDuplicateInvoice = { duplicateDocument(it, false) },
@@ -572,25 +572,25 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                                 val client = clients.firstOrNull { it.id == batch.clientId }
                                 withContext(Dispatchers.IO) { PdfExporter.createC3(context, batch.number, documents, companyProfile, client, documentFontColor, dateFormat) }
                             }.onSuccess { PdfExporter.print(context, it) }
-                                .onFailure { error = it.message ?: "No se pudo generar el PDF del C3." }
+                                .onFailure { error = it.message ?: if (language == "en") "Could not generate the C3 PDF." else "No se pudo generar el PDF del C3." }
                         }
                     }
                 )
             }
             "Clientes" -> ClientCatalogScreen(Modifier.padding(padding), clients,
-                onSave = { item -> scope.launch { runCatching { db.clientDao().upsert(item) }.onFailure { error = it.message ?: "No se pudo guardar el cliente" } } },
+                onSave = { item -> scope.launch { runCatching { db.clientDao().upsert(item) }.onFailure { error = it.message ?: if (language == "en") "Could not save the customer." else "No se pudo guardar el cliente" } } },
                 onDelete = { item -> scope.launch { runCatching {
                     require(db.clientDao().invoiceReferences(item.id) + db.clientDao().offerReferences(item.id) == 0) { "No se puede eliminar: el cliente está vinculado a facturas u ofertas." }
                     db.clientDao().deleteById(item.id)
-                }.onFailure { error = it.message ?: "No se pudo eliminar el cliente" } } })
+                }.onFailure { error = it.message ?: if (language == "en") "Could not delete the customer." else "No se pudo eliminar el cliente" } } })
             "Productos" -> ProductCatalogScreen(Modifier.padding(padding), products,
-                onSave = { item -> scope.launch { runCatching { db.productDao().upsert(item) }.onFailure { error = it.message ?: "No se pudo guardar el producto" } } },
+                onSave = { item -> scope.launch { runCatching { db.productDao().upsert(item) }.onFailure { error = it.message ?: if (language == "en") "Could not save the product." else "No se pudo guardar el producto" } } },
                 onDelete = { item -> scope.launch { runCatching {
                     require(db.productDao().documentReferences(item.id) == 0) { "No se puede eliminar: el producto aparece en documentos existentes." }
                     db.productDao().deleteById(item.id)
-                }.onFailure { error = it.message ?: "No se pudo eliminar el producto" } } })
+                }.onFailure { error = it.message ?: if (language == "en") "Could not delete the product." else "No se pudo eliminar el producto" } } })
             "Empresa" -> CompanyProfileScreen(Modifier.padding(padding), companyProfile ?: com.empa.facturasrapidas.data.local.CompanyProfileEntity(),
-                onSave = { profile -> scope.launch { runCatching { db.companyProfileDao().save(profile) }.onFailure { error = it.message ?: "No se pudo guardar el perfil" } } })
+                onSave = { profile -> scope.launch { runCatching { db.companyProfileDao().save(profile) }.onFailure { error = it.message ?: if (language == "en") "Could not save the company profile." else "No se pudo guardar el perfil" } } })
              "Acerca de" -> AboutScreen(Modifier.padding(padding))
             "Configuración" -> BillingSettingsScreen(
                 Modifier.padding(padding),
@@ -714,7 +714,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                             editorDetails = null
                             openDetails(it, editorOffer)
                         }
-                        .onFailure { error = it.message ?: "No se pudo guardar el documento" }
+                        .onFailure { error = it.message ?: if (language == "en") "Could not save the document." else "No se pudo guardar el documento" }
                 }
             }
         )
@@ -744,7 +744,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                             conversionDate = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
                             convertingOffer = document
                         }
-                        .onFailure { error = it.message ?: "No se pudo proponer el número de factura." }
+                        .onFailure { error = it.message ?: if (language == "en") "Could not suggest the invoice number." else "No se pudo proponer el número de factura." }
                 }
             },
             onPdfAction = { action ->
@@ -760,7 +760,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                             "share" -> PdfExporter.share(context, file)
                             "print" -> PdfExporter.print(context, file)
                         }
-                    }.onFailure { error = it.message ?: "No se pudo generar el PDF" }
+                    }.onFailure { error = it.message ?: if (language == "en") "Could not generate the PDF." else "No se pudo generar el PDF" }
                 }
             }
         )
@@ -803,9 +803,9 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                                 section = "Facturas"
                                 openDetails(invoiceId, false)
                             }
-                            .onFailure { error = it.message ?: "No se pudo convertir la oferta." }
+                            .onFailure { error = it.message ?: if (language == "en") "Could not convert the offer." else "No se pudo convertir la oferta." }
                     }
-                }) { Text("Convertir") }
+                }) { Text(L("Convertir", "Convert")) }
             },
             dismissButton = { TextButton(onClick = { convertingOffer = null }) { Text(L("Cancelar", "Cancel")) } }
         )
@@ -831,7 +831,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                                 (context as? ComponentActivity)?.recreate()
                             }
                             .onFailure {
-                            error = it.message ?: "No se pudo restaurar el respaldo."
+                            error = it.message ?: if (language == "en") "Could not restore the backup." else "No se pudo restaurar el respaldo."
                             if (!db.isOpen) (context as? ComponentActivity)?.recreate()
                         }
                     }
@@ -1317,7 +1317,7 @@ private fun DocumentList(
             Text(L("No hay documentos que coincidan con esos filtros.", "No documents match these filters."), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { searchText = ""; selectedClientId = null; selectedMonth = documents.maxOfOrNull { it.date.take(7) } ?: currentMonthKey() }) { Text(L("Limpiar filtros", "Clear filters")) }
         } else {
-            Text("${filteredDocuments.size} resultado(s)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(L("${filteredDocuments.size} resultado(s)", "${filteredDocuments.size} result(s)"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 grouped.forEach { (monthKey, monthDocuments) ->
                     item(key = "month-$monthKey") {
@@ -1333,7 +1333,7 @@ private fun DocumentList(
                                 }
                                 Text(clients.firstOrNull { it.id == document.clientId }?.name ?: "Sin cliente asignado")
                                 Text(L("Fecha: ${formatDocumentDate(document.date, dateFormat)}", "Date: ${formatDocumentDate(document.date, dateFormat)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
+                                Text(L("Total: ${document.total}", "Total: ${document.total}"), style = MaterialTheme.typography.titleSmall)
                                 Row {
                                     TextButton(onClick = { onOpen(document.id) }) { Text(L("Detalles", "Details")) }
                                     TextButton(onClick = { onEdit(document.id) }) { Text(L("Editar", "Edit")) }
@@ -1438,7 +1438,7 @@ private fun DocumentEditor(
                     }
                     DateInputField(issueDate, dateFormat, L("Fecha de emisión", "Issue date")) { issueDate = it }
                 } else {
-                    Text("C3: " + initialC3.number + " · " + clients.firstOrNull { it.id == initialC3.clientId }?.name.orEmpty() + " · " + formatDocumentDate(initialC3.issueDate, dateFormat))
+                    Text(L("C3: ", "C3: ") + initialC3.number + " · " + clients.firstOrNull { it.id == initialC3.clientId }?.name.orEmpty() + " · " + formatDocumentDate(initialC3.issueDate, dateFormat))
                 }
                 if (isOffer) {
                     DateInputField(validUntil, dateFormat, L("Válida hasta", "Valid until")) { validUntil = it }
@@ -1995,7 +1995,7 @@ This Agreement is governed by the laws of the State of New York and the intellec
             onDismissRequest = { selectedLicense = null },
             title = { Text(name) },
             text = { Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) { Text(fullText, style = MaterialTheme.typography.bodySmall) } },
-            confirmButton = { TextButton(onClick = { selectedLicense = null }) { Text("Cerrar") } }
+            confirmButton = { TextButton(onClick = { selectedLicense = null }) { Text(L("Cerrar", "Close")) } }
         )
     }
 }
@@ -2064,11 +2064,11 @@ private fun DocumentDetailDialog(
                     Modifier.fillMaxWidth().weight(1f, fill = true).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
-                    Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
-                    if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}")
+                    Text(L("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}", "Customer: ${clients.firstOrNull { it.id == clientId }?.name ?: "Unassigned"}"))
+                    Text(L("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}", "Date: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}"))
+                    if (invoice?.dueDate?.isNotBlank() == true) Text(L("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}", "Due date: ${formatDocumentDate(invoice.dueDate, dateFormat)}"))
                     if (offer?.validUntil?.isNotBlank() == true) Text(L("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}", "Valid until: ${formatDocumentDate(offer.validUntil, dateFormat)}"))
-                    Text("Conceptos", style = MaterialTheme.typography.titleMedium)
+                    Text(L("Conceptos", "Items"), style = MaterialTheme.typography.titleMedium)
                     details.lines.forEach { line ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(line.description, style = MaterialTheme.typography.bodyMedium)
@@ -2077,24 +2077,24 @@ private fun DocumentDetailDialog(
                             if (line.warehouse.isNotBlank()) Text(L("Bodega: ${line.warehouse}", "Warehouse: ${line.warehouse}"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Text("TOTAL: $total", style = MaterialTheme.typography.titleLarge)
+                    Text(L("TOTAL: $total", "TOTAL: $total"), style = MaterialTheme.typography.titleLarge)
                     val notes = invoice?.notes ?: offer?.notes.orEmpty()
                     val terms = invoice?.paymentTerms ?: offer?.paymentTerms.orEmpty()
-                    if (terms.isNotBlank()) Text("Condiciones: $terms")
-                    if (notes.isNotBlank()) Text("Observaciones: $notes")
+                    if (terms.isNotBlank()) Text(L("Condiciones: $terms", "Payment terms: $terms"))
+                    if (notes.isNotBlank()) Text(L("Observaciones: $notes", "Notes: $notes"))
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { onPdfAction("preview") }, modifier = Modifier.weight(1f)) { Text("Vista previa", maxLines = 1) }
-                    TextButton(onClick = { onPdfAction("share") }, modifier = Modifier.weight(1f)) { Text("Compartir", maxLines = 1) }
+                    TextButton(onClick = { onPdfAction("preview") }, modifier = Modifier.weight(1f)) { Text(L("Vista previa", "Preview"), maxLines = 1) }
+                    TextButton(onClick = { onPdfAction("share") }, modifier = Modifier.weight(1f)) { Text(L("Compartir", "Share"), maxLines = 1) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { onPdfAction("print") }, modifier = Modifier.weight(1f)) { Text("Imprimir", maxLines = 1) }
-                    TextButton(onClick = onDuplicate, modifier = Modifier.weight(1f)) { Text("Duplicar", maxLines = 1) }
+                    TextButton(onClick = { onPdfAction("print") }, modifier = Modifier.weight(1f)) { Text(L("Imprimir", "Print"), maxLines = 1) }
+                    TextButton(onClick = onDuplicate, modifier = Modifier.weight(1f)) { Text(L("Duplicar", "Duplicate"), maxLines = 1) }
                 }
                 if (canConvert || canEdit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (canConvert) TextButton(onClick = onConvert, modifier = Modifier.weight(1f)) { Text("Convertir", maxLines = 1) }
+                        if (canConvert) TextButton(onClick = onConvert, modifier = Modifier.weight(1f)) { Text(L("Convertir", "Convert"), maxLines = 1) }
                         if (canEdit) TextButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text(L("Editar", "Edit"), maxLines = 1) }
                     }
                 }
@@ -2114,7 +2114,7 @@ private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>,
     var creating by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Text(L("Clientes", "Customers"), style = MaterialTheme.typography.titleLarge); Text("${clients.size} registrados") }
+            Column { Text(L("Clientes", "Customers"), style = MaterialTheme.typography.titleLarge); Text(L("${clients.size} registrados", "${clients.size} registered")) }
             Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text(L("Nuevo", "New")) }
         }
         if (clients.isEmpty()) Text(L("Aún no hay clientes. Añade el primero para agilizar la facturación.", "There are no customers yet. Add one to speed up invoicing."))
@@ -2186,7 +2186,7 @@ private fun ProductCatalogScreen(modifier: Modifier, products: List<ProductEntit
     var creating by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Text(L("Productos", "Products"), style = MaterialTheme.typography.titleLarge); Text("${products.size} registrados") }
+            Column { Text(L("Productos", "Products"), style = MaterialTheme.typography.titleLarge); Text(L("${products.size} registrados", "${products.size} registered")) }
             Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text(L("Nuevo", "New")) }
         }
         if (products.isEmpty()) Text(L("Aún no hay productos. Añade los artículos y sus precios habituales.", "There are no products yet. Add items and their usual prices."))
@@ -2196,7 +2196,7 @@ private fun ProductCatalogScreen(modifier: Modifier, products: List<ProductEntit
                     Column(Modifier.padding(14.dp)) {
                         Text(product.name, style = MaterialTheme.typography.titleMedium)
                         Text(L("Código: ${product.code.ifBlank { "—" }} · Unidad: ${product.unit.ifBlank { "—" }}", "Code: ${product.code.ifBlank { "—" }} · Unit: ${product.unit.ifBlank { "—" }}"))
-                        Text("Precio: ${product.unitPrice}")
+                        Text(L("Precio: ${product.unitPrice}", "Price: ${product.unitPrice}"))
                         Row {
                             TextButton(onClick = { editing = product; creating = true }) { Text(L("Editar", "Edit")) }
                             TextButton(onClick = { onDelete(product) }) { Text(L("Eliminar", "Delete")) }
@@ -2325,7 +2325,7 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         OutlinedTextField(address, { address = it }, label = { Text(L("Dirección", "Address")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(nit, { nit = it }, label = { Text("NIT") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(bankPayee, { bankPayee = it }, label = { Text(L("Beneficiario bancario", "Bank beneficiary")) }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text("Cuenta bancaria") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text(L("Cuenta bancaria", "Bank account")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(bankBranch, { bankBranch = it }, label = { Text(L("Sucursal bancaria", "Bank branch")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(phone, { phone = it }, label = { Text(L("Teléfono", "Phone")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(email, { email = it }, label = { Text(L("Correo electrónico", "Email")) }, modifier = Modifier.fillMaxWidth())
