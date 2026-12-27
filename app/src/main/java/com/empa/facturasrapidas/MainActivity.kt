@@ -1090,12 +1090,12 @@ private fun BillingSettingsScreen(
                 ) { onChange(true) }
             }
         }
-        PdfImageLayoutSettingsCard()
+        PdfImageLayoutSettingsCard(language)
     }
 }
 
 @Composable
-private fun PdfImageLayoutSettingsCard() {
+private fun PdfImageLayoutSettingsCard(language: String) {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("pdf_layout_preferences", android.content.Context.MODE_PRIVATE) }
     val defaults = remember { mapOf("signature_x" to 45, "signature_y" to 735, "signature_width" to 110, "signature_height" to 45, "stamp_x" to 170, "stamp_y" to 720, "stamp_width" to 75, "stamp_height" to 75) }
