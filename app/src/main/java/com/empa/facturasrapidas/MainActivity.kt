@@ -1414,23 +1414,23 @@ private fun DocumentEditor(
             Column(Modifier.fillMaxSize().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (initial == null) if (isOffer) "Nueva oferta" else "Nueva factura" else "Editar ${if (isOffer) "oferta" else "factura"}", style = MaterialTheme.typography.titleLarge)
-                        Text("Edición de documento", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (initial == null) if (isOffer) L("Nueva oferta", "New offer") else L("Nueva factura", "New invoice") else L("Editar ${if (isOffer) "oferta" else "factura"}", "Edit ${if (isOffer) "offer" else "invoice"}"), style = MaterialTheme.typography.titleLarge)
+                        Text(L("Edición de documento", "Document editor"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = "Cerrar editor") }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = L("Cerrar editor", "Close editor")) }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = if (isOffer) offerNumber else invoiceNumber,
                     onValueChange = { if (isOffer) offerNumber = it else invoiceNumber = it },
-                    label = { Text(if (isOffer) "Número de oferta" else "Número de factura (vacío = automático)") },
+                    label = { Text(if (isOffer) L("Número de oferta", "Offer number") else L("Número de factura (vacío = automático)", "Invoice number (blank = automatic)")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true
                 )
                 if (initialC3 == null) {
                     Box {
                         OutlinedButton(onClick = { clientMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(clients.firstOrNull { it.id == clientId }?.name ?: "Seleccionar cliente (obligatorio)")
+                            Text(clients.firstOrNull { it.id == clientId }?.name ?: L("Seleccionar cliente (obligatorio)", "Select customer (required)"))
                         }
                         DropdownMenu(expanded = clientMenu, onDismissRequest = { clientMenu = false }) {
                             clients.forEach { client -> DropdownMenuItem(text = { Text(client.name) }, onClick = { clientId = client.id; clientMenu = false }) }
@@ -1441,19 +1441,19 @@ private fun DocumentEditor(
                     Text("C3: " + initialC3.number + " · " + clients.firstOrNull { it.id == initialC3.clientId }?.name.orEmpty() + " · " + formatDocumentDate(initialC3.issueDate, dateFormat))
                 }
                 if (isOffer) {
-                    DateInputField(validUntil, dateFormat, "Válida hasta") { validUntil = it }
+                    DateInputField(validUntil, dateFormat, L("Válida hasta", "Valid until")) { validUntil = it }
                 } else {
-                    DateInputField(dueDate, dateFormat, "Fecha de vencimiento") { dueDate = it }
+                    DateInputField(dueDate, dateFormat, L("Fecha de vencimiento", "Due date")) { dueDate = it }
                 }
-                Text("Conceptos", style = MaterialTheme.typography.titleMedium)
+                Text(L("Conceptos", "Line items"), style = MaterialTheme.typography.titleMedium)
                 lines.forEachIndexed { index, line ->
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Concepto ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                            Text(L("Concepto ${index + 1}", "Item ${index + 1}"), style = MaterialTheme.typography.labelLarge)
                             var productMenu by remember(line.id) { mutableStateOf(false) }
                             if (products.isNotEmpty()) {
                                 Box {
-                                    TextButton(onClick = { productMenu = true }) { Text("Elegir del catálogo") }
+                                    TextButton(onClick = { productMenu = true }) { Text(L("Elegir del catálogo", "Choose from catalog")) }
                                     DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
                                         products.forEach { product ->
                                             DropdownMenuItem(text = { Text("${product.code} · ${product.name}") }, onClick = {
@@ -1464,32 +1464,32 @@ private fun DocumentEditor(
                                     }
                                 }
                             }
-                            OutlinedTextField(line.productCode, { lines[index] = line.copy(productCode = it) }, label = { Text("Código") }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
-                            OutlinedTextField(line.description, { lines[index] = line.copy(description = it) }, label = { Text("Descripción") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(line.productCode, { lines[index] = line.copy(productCode = it) }, label = { Text(L("Código", "Code")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
+                            OutlinedTextField(line.description, { lines[index] = line.copy(description = it) }, label = { Text(L("Descripción", "Description")) }, modifier = Modifier.fillMaxWidth())
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(line.quantity, { lines[index] = line.copy(quantity = it) }, label = { Text("Cantidad") }, modifier = Modifier.weight(1f), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
-                                OutlinedTextField(line.unitPrice, { lines[index] = line.copy(unitPrice = it) }, label = { Text("Precio unitario") }, modifier = Modifier.weight(1f), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
+                                OutlinedTextField(line.quantity, { lines[index] = line.copy(quantity = it) }, label = { Text(L("Cantidad", "Quantity")) }, modifier = Modifier.weight(1f), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
+                                OutlinedTextField(line.unitPrice, { lines[index] = line.copy(unitPrice = it) }, label = { Text(L("Precio unitario", "Unit price")) }, modifier = Modifier.weight(1f), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
                             }
-                            OutlinedTextField(line.unit, { lines[index] = line.copy(unit = it) }, label = { Text("Unidad de medida") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                            OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text("Recargo de este producto (%) — 0 = sin recargo") }, supportingText = { Text("Se aplica únicamente a este concepto.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
+                            OutlinedTextField(line.unit, { lines[index] = line.copy(unit = it) }, label = { Text(L("Unidad de medida", "Unit of measure")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                            OutlinedTextField(line.surchargePercent, { lines[index] = line.copy(surchargePercent = it) }, label = { Text(L("Recargo de este producto (%) — 0 = sin recargo", "Item surcharge (%) — 0 = no surcharge")) }, supportingText = { Text(L("Se aplica únicamente a este concepto.", "Applies only to this line item.")) }, modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexMonoFontFamily))
                             val lineBase = lineTotal(line.quantity, line.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO
                             val linePercent = line.surchargePercent.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO }
                             val lineSurcharge = linePercent?.let { BillingRules.surchargeAmount(lineBase, it) } ?: BigDecimal.ZERO.setScale(2)
                             Text(buildAnnotatedString {
-                                append("Importe base: ")
+                                append(L("Importe base: ", "Base amount: "))
                                 withStyle(SpanStyle(fontFamily = PlexMonoFontFamily)) { append(formatMoney(lineBase)) }
-                                append(" · Recargo: ")
+                                append(L(" · Recargo: ", " · Surcharge: "))
                                 withStyle(SpanStyle(fontFamily = PlexMonoFontFamily)) { append(formatMoney(lineSurcharge)) }
-                                append(" · Total línea: ")
+                                append(L(" · Total línea: ", " · Line total: "))
                                 withStyle(SpanStyle(fontFamily = PlexMonoFontFamily)) { append(formatMoney(lineBase.add(lineSurcharge))) }
                             })
-                            if (lines.size > 1) TextButton(onClick = { lines.removeAt(index) }) { Text("Eliminar concepto") }
+                            if (lines.size > 1) TextButton(onClick = { lines.removeAt(index) }) { Text(L("Eliminar concepto", "Remove item")) }
                         }
                     }
                 }
                 OutlinedButton(onClick = { lines.add(LineForm()) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Add, contentDescription = null)
-                    Text("Agregar concepto")
+                    Text(L("Agregar concepto", "Add item"))
                 }
                 val baseTotalRaw = lines.map { lineTotal(it.quantity, it.unitPrice, roundToTwoDecimals).toBigDecimalOrNull() ?: BigDecimal.ZERO }.fold(BigDecimal.ZERO, BigDecimal::add)
                 val baseTotal = baseTotalRaw.setScale(2, RoundingMode.HALF_UP)
@@ -1499,15 +1499,15 @@ private fun DocumentEditor(
                     sum.add(BillingRules.surchargeAmount(base, percent))
                 }
                 val surchargeValue = surchargeRaw.setScale(2, RoundingMode.HALF_UP)
-                MoneyValueText("Subtotal", formatMoney(baseTotal))
-                MoneyValueText("Recargos por conceptos", formatMoney(surchargeValue))
-                MoneyValueText("Total", formatMoney(baseTotal.add(surchargeValue)), MaterialTheme.typography.titleMedium)
-                OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(operation, { operation = it }, label = { Text("Operación (MAYORISTA / MINORISTA)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(contract, { contract = it }, label = { Text("Contrato") }, modifier = Modifier.fillMaxWidth())
-                if (!isOffer) OutlinedTextField(c3Reference, { c3Reference = it }, label = { Text("Referencia C3") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(paymentTerms, { paymentTerms = it }, label = { Text("Condiciones de pago") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(notes, { notes = it }, label = { Text(if (isOffer) "Comentario / Observaciones de la oferta" else "Comentario / Observaciones de la factura") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                MoneyValueText(L("Subtotal", "Subtotal"), formatMoney(baseTotal))
+                MoneyValueText(L("Recargos por conceptos", "Item surcharges"), formatMoney(surchargeValue))
+                MoneyValueText(L("Total", "Total"), formatMoney(baseTotal.add(surchargeValue)), MaterialTheme.typography.titleMedium)
+                OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text(L("Forma de pago", "Payment method")) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(operation, { operation = it }, label = { Text(L("Operación (MAYORISTA / MINORISTA)", "Operation (WHOLESALE / RETAIL)")) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(contract, { contract = it }, label = { Text(L("Contrato", "Contract")) }, modifier = Modifier.fillMaxWidth())
+                if (!isOffer) OutlinedTextField(c3Reference, { c3Reference = it }, label = { Text(L("Referencia C3", "C3 reference")) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(paymentTerms, { paymentTerms = it }, label = { Text(L("Condiciones de pago", "Payment terms")) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(notes, { notes = it }, label = { Text(if (isOffer) L("Comentario / Observaciones de la oferta", "Offer notes / comments") else L("Comentario / Observaciones de la factura", "Invoice notes / comments")) }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1874,7 +1874,7 @@ private fun ReleaseNotesDialog(release: UpdateManager.ReleaseInfo, onDismiss: ()
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(L("Cerrar", "Close")) } }
     )
 }
 
@@ -2116,7 +2116,7 @@ private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>,
             Column { Text(L("Clientes", "Customers"), style = MaterialTheme.typography.titleLarge); Text("${clients.size} registrados") }
             Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text(L("Nuevo", "New")) }
         }
-        if (clients.isEmpty()) Text(L("Aún no hay clientes. Añade el primero para agilizar la facturación.", "There are no customers yet. Add one to speed up invoicing.")
+        if (clients.isEmpty()) Text(L("Aún no hay clientes. Añade el primero para agilizar la facturación.", "There are no customers yet. Add one to speed up invoicing."))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(clients, key = { it.id }) { client ->
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
@@ -2150,23 +2150,23 @@ private fun ClientEditorDialog(initial: ClientEntity?, onDismiss: () -> Unit, on
     var contract by remember(initial) { mutableStateOf(initial?.contract ?: "") }
     var category by remember(initial) { mutableStateOf(initial?.category ?: "") }
     var validation by remember { mutableStateOf<String?>(null) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo cliente" else "Editar cliente") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo cliente" else L("Editar cliente", "Edit customer")) },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(name, { name = it; validation = null }, label = { Text("Nombre o razón social *") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(taxCode, { taxCode = it }, label = { Text("NIF / identificación") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(address, { address = it }, label = { Text("Dirección") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(phone, { phone = it }, label = { Text("Teléfono") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(email, { email = it }, label = { Text("Correo electrónico") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text("Número de inscripción RCC") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text("Cuenta bancaria") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text("Forma de pago predeterminada") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(operation, { operation = it }, label = { Text("Operación predeterminada") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(contract, { contract = it }, label = { Text("Contrato") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(category, { category = it }, label = { Text("Categoría comercial / DONACION / PMA") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it; validation = null }, label = { Text(L("Nombre o razón social *", "Name or business name *")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(taxCode, { taxCode = it }, label = { Text(L("NIF / identificación", "Tax ID")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(address, { address = it }, label = { Text(L("Dirección", "Address")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(phone, { phone = it }, label = { Text(L("Teléfono", "Phone")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(email, { email = it }, label = { Text(L("Correo electrónico", "Email")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(registrationNumber, { registrationNumber = it }, label = { Text(L("Número de inscripción RCC", "RCC registration number")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text(L("Cuenta bancaria", "Bank account")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(paymentMethod, { paymentMethod = it }, label = { Text(L("Forma de pago predeterminada", "Default payment method")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(operation, { operation = it }, label = { Text(L("Operación predeterminada", "Default operation")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(contract, { contract = it }, label = { Text(L("Contrato", "Contract")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(category, { category = it }, label = { Text(L("Categoría comercial / DONACION / PMA", "Business category / DONATION / WFP")) }, modifier = Modifier.fillMaxWidth())
             validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { Button(onClick = {
-            if (name.isBlank()) validation = "El nombre del cliente es obligatorio."
+            if (name.isBlank()) validation = L("El nombre del cliente es obligatorio.", "Customer name is required.")
             else onSave(ClientEntity(
                 id = initial?.id ?: UUID.randomUUID().toString(), name = name.trim(), taxCode = taxCode.trim(),
                 address = address.trim(), phone = phone.trim(), email = email.trim(),
@@ -2187,7 +2187,7 @@ private fun ProductCatalogScreen(modifier: Modifier, products: List<ProductEntit
             Column { Text(L("Productos", "Products"), style = MaterialTheme.typography.titleLarge); Text("${products.size} registrados") }
             Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text(L("Nuevo", "New")) }
         }
-        if (products.isEmpty()) Text(L("Aún no hay productos. Añade los artículos y sus precios habituales.", "There are no products yet. Add items and their usual prices.")
+        if (products.isEmpty()) Text(L("Aún no hay productos. Añade los artículos y sus precios habituales.", "There are no products yet. Add items and their usual prices."))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(products, key = { it.id }) { product ->
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
@@ -2214,18 +2214,18 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
     var unit by remember(initial) { mutableStateOf(initial?.unit ?: "") }
     var price by remember(initial) { mutableStateOf(initial?.unitPrice ?: "0") }
     var validation by remember { mutableStateOf<String?>(null) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo producto" else "Editar producto") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo producto" else L("Editar producto", "Edit product")) },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(code, { code = it }, label = { Text("Código") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(name, { name = it; validation = null }, label = { Text("Descripción / producto *") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it; validation = null }, label = { Text(L("Descripción / producto *", "Description / product *")) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(unit, { unit = it }, label = { Text("Unidad de medida") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(price, { price = it; validation = null }, label = { Text("Precio unitario *") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(price, { price = it; validation = null }, label = { Text(L("Precio unitario *", "Unit price *")) }, modifier = Modifier.fillMaxWidth())
             validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { Button(onClick = {
             val parsed = price.trim().replace(',', '.').toBigDecimalOrNull()
-            if (name.isBlank()) validation = "La descripción del producto es obligatoria."
-            else if (parsed == null || parsed.signum() < 0) validation = "Introduce un precio válido, igual o mayor que cero."
+            if (name.isBlank()) validation = L("La descripción del producto es obligatoria.", "Product description is required.")
+            else if (parsed == null || parsed.signum() < 0) validation = L("Introduce un precio válido, igual o mayor que cero.", "Enter a valid price greater than or equal to zero.")
             else onSave(ProductEntity(initial?.id ?: UUID.randomUUID().toString(), code.trim(), name.trim(), unit.trim(), parsed.toPlainString(), "-1"))
         }) { Text(L("Guardar", "Save")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(L("Cancelar", "Cancel")) } })
@@ -2315,31 +2315,31 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         Text(L("Perfil de empresa", "Company profile"), style = MaterialTheme.typography.titleLarge)
         Text(L("Estos datos se utilizarán como encabezado y pie de los documentos PDF.", "These details will be used in PDF document headers and footers."))
         imageError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        OutlinedTextField(ministry, { ministry = it }, label = { Text("Organismo (MINCIN)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(ministry, { ministry = it }, label = { Text(L("Organismo (MINCIN)", "Organization (MINCIN)")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(legalName, { legalName = it }, label = { Text(L("Empresa", "Company")) }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(companyCode, { companyCode = it }, label = { Text("Código de empresa") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(unitName, { unitName = it }, label = { Text("UEB / Unidad") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(address, { address = it }, label = { Text("Dirección") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(companyCode, { companyCode = it }, label = { Text(L("Código de empresa", "Company code")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(unitName, { unitName = it }, label = { Text(L("UEB / Unidad", "Business unit")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(address, { address = it }, label = { Text(L("Dirección", "Address")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(nit, { nit = it }, label = { Text("NIT") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(bankPayee, { bankPayee = it }, label = { Text("Beneficiario bancario") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(bankPayee, { bankPayee = it }, label = { Text(L("Beneficiario bancario", "Bank beneficiary")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text("Cuenta bancaria") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(bankBranch, { bankBranch = it }, label = { Text("Sucursal bancaria") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(bankBranch, { bankBranch = it }, label = { Text(L("Sucursal bancaria", "Bank branch")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(phone, { phone = it }, label = { Text("Teléfono") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(email, { email = it }, label = { Text("Correo electrónico") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(footer, { footer = it }, label = { Text("Pie de documento / información adicional") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-        OutlinedTextField(preparedBy, { preparedBy = it }, label = { Text("Realizada por") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(preparedByRole, { preparedByRole = it }, label = { Text("Cargo del responsable") }, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (logoUri == null) "Seleccionar logotipo" else "Cambiar logotipo") }
-        OutlinedButton(onClick = { signaturePicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (signatureUri == null) "Seleccionar firma" else "Cambiar firma") }
-        if (signatureUri != null) TextButton(onClick = { signatureUri = null }) { Text("Quitar firma") }
-        OutlinedButton(onClick = { stampPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (stampUri == null) "Seleccionar cuño" else "Cambiar cuño") }
-        if (stampUri != null) TextButton(onClick = { stampUri = null }) { Text("Quitar cuño") }
+        OutlinedTextField(footer, { footer = it }, label = { Text(L("Pie de documento / información adicional", "Document footer / additional information")) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+        OutlinedTextField(preparedBy, { preparedBy = it }, label = { Text(L("Realizada por", "Prepared by")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(preparedByRole, { preparedByRole = it }, label = { Text(L("Cargo del responsable", "Responsible person role")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (logoUri == null) L("Seleccionar logotipo", "Select logo") else L("Cambiar logotipo", "Change logo")) }
+        OutlinedButton(onClick = { signaturePicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (signatureUri == null) L("Seleccionar firma", "Select signature") else L("Cambiar firma", "Change signature")) }
+        if (signatureUri != null) TextButton(onClick = { signatureUri = null }) { Text(L("Quitar firma", "Remove signature")) }
+        OutlinedButton(onClick = { stampPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (stampUri == null) L("Seleccionar cuño", "Select stamp") else L("Cambiar cuño", "Change stamp")) }
+        if (stampUri != null) TextButton(onClick = { stampUri = null }) { Text(L("Quitar cuño", "Remove stamp")) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProfileImagePreview("Logotipo", logoUri, Modifier.weight(1f))
-            ProfileImagePreview("Firma", signatureUri, Modifier.weight(1f))
-            ProfileImagePreview("Cuño", stampUri, Modifier.weight(1f))
+            ProfileImagePreview(L("Logotipo", "Logo"), logoUri, Modifier.weight(1f))
+            ProfileImagePreview(L("Firma", "Signature"), signatureUri, Modifier.weight(1f))
+            ProfileImagePreview(L("Cuño", "Stamp"), stampUri, Modifier.weight(1f))
         }
-        if (logoUri != null) TextButton(onClick = { logoUri = null; logoBytes = null }) { Text("Quitar logotipo") }
+        if (logoUri != null) TextButton(onClick = { logoUri = null; logoBytes = null }) { Text(L("Quitar logotipo", "Remove logo")) }
         Button(onClick = { onSave(profile.copy(
             legalName = legalName.trim(), address = address.trim(), ministry = ministry.trim(), logoBytes = logoBytes,
             companyCode = companyCode.trim(), unitName = unitName.trim(), nit = nit.trim(),
