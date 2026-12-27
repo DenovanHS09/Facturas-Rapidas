@@ -283,7 +283,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                         created++
                     }
                 }
-                "Importación C3 terminada: $created factura(s) creada(s), $skipped ya existían y $unmatched sin cliente o número C3 válido."
+                if (language == "en") "C3 import completed: $created invoice(s) created, $skipped already existed, and $unmatched had no matching customer or valid C3 number." else "Importación C3 terminada: $created factura(s) creada(s), $skipped ya existían y $unmatched sin cliente o número C3 válido."
             }.onSuccess { notice = it }.onFailure { error = it.message ?: if (language == "en") "Could not import the C3 file." else "No se pudo importar el archivo C3." }
         }
     }
@@ -873,9 +873,9 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
             DashboardModuleGroup(
                 title = L("Documentos", "Documents"),
                 modules = listOf(
-                    Triple("Facturas", "Crear y consultar facturas", Icons.Default.ReceiptLong),
-                    Triple("Ofertas", "Preparar ofertas convertibles", Icons.Default.Description),
-                    Triple("C3", "Agrupar facturas por cliente y fecha", Icons.Default.Description)
+                    Triple("Facturas", L("Crear y consultar facturas", "Create and view invoices"), Icons.Default.ReceiptLong),
+                    Triple("Ofertas", L("Preparar ofertas convertibles", "Prepare convertible offers"), Icons.Default.Description),
+                    Triple("C3", L("Agrupar facturas por cliente y fecha", "Group invoices by customer and date"), Icons.Default.Description)
                 ),
                 onOpen = onOpen
             )
@@ -884,9 +884,9 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
             DashboardModuleGroup(
                 title = L("Gestión", "Management"),
                 modules = listOf(
-                    Triple("Clientes", "Directorio de clientes", Icons.Default.People),
-                    Triple("Productos", "Catálogo y precios unitarios", Icons.Default.Inventory2),
-                    Triple("Empresa", "Datos para tus documentos PDF", Icons.Default.Business)
+                    Triple("Clientes", L("Directorio de clientes", "Customer directory"), Icons.Default.People),
+                    Triple("Productos", L("Catálogo y precios unitarios", "Catalog and unit prices"), Icons.Default.Inventory2),
+                    Triple("Empresa", L("Datos para tus documentos PDF", "Details for your PDF documents"), Icons.Default.Business)
                 ),
                 onOpen = onOpen
             )
@@ -895,7 +895,7 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
             DashboardModuleGroup(
                 title = L("Sistema", "System"),
                 modules = listOf(
-                    Triple("Configuración", "Precisión y presentación de precios", Icons.Default.Settings)
+                    Triple("Configuración", L("Precisión y presentación de precios", "Price precision and display"), Icons.Default.Settings)
                 ),
                 onOpen = onOpen
             )
@@ -1536,7 +1536,7 @@ private fun UpdateSection(language: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var latest by remember { mutableStateOf<UpdateManager.ReleaseInfo?>(null) }
-    var status by remember { mutableStateOf(if (language == "en") "Check whether a newer version is available." else "Consulta si existe una versión más reciente.") }
+    var status by remember(language) { mutableStateOf(if (language == "en") "Check whether a newer version is available." else "Consulta si existe una versión más reciente.") }
     var checking by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
