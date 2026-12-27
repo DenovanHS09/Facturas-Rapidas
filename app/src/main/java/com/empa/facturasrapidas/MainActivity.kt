@@ -1256,6 +1256,7 @@ private fun DocumentList(
     onDelete: (Pair<String, Boolean>) -> Unit
 ) {
     val context = LocalContext.current
+    val language = LocalAppLanguage.current
     var searchText by remember { mutableStateOf("") }
     var selectedClientId by remember { mutableStateOf<String?>(null) }
     var clientMenu by remember { mutableStateOf(false) }
@@ -1321,7 +1322,7 @@ private fun DocumentList(
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 grouped.forEach { (monthKey, monthDocuments) ->
                     item(key = "month-$monthKey") {
-                        Text(monthLabel(monthKey), style = MaterialTheme.typography.titleMedium,
+                        Text(monthLabel(monthKey, language), style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
                     }
                     items(monthDocuments, key = { it.id }) { document ->
