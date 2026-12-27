@@ -290,7 +290,7 @@ namespace FacturasRapidas.Windows
                 var data=_db.Query("SELECT d.id,d.number,d.issueDate,c.name AS client,d.total FROM "+table+" d LEFT JOIN clients c ON c.id=d.clientId WHERE substr(d.issueDate,1,7)=@month ORDER BY d.rowid DESC",
                     Database.P("@month",selectedMonth.ToString("yyyy-MM",CultureInfo.InvariantCulture)));
                 foreach(DataRow row in data.Rows)row["issueDate"]=FormatUiDate(Convert.ToString(row["issueDate"]));
-                g.DataSource=data;g.Columns["id"].Visible=false;string[] h={"Número",T("Fecha","Date"),T("Cliente","Customer"),"Total"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];
+                g.DataSource=data;g.Columns["id"].Visible=false;string[] h={T("Número","Number"),T("Fecha","Date"),T("Cliente","Customer"),"Total"};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];
             };
             Toolbar(g,monthButton,Button("＋ Nuevo",true,delegate{
                 using(var e=new DocumentEditor(_db,offer,null,null,_roundToTwoDecimals,_language))
@@ -402,7 +402,7 @@ namespace FacturasRapidas.Windows
                 var data=_db.Query("SELECT b.id,b.number,b.name,b.issueDate,c.name AS client,(SELECT COUNT(*) FROM invoices i WHERE i.c3Id=b.id) AS invoices,(SELECT COUNT(*) FROM offers o WHERE o.c3Id=b.id) AS offers FROM c3_batches b LEFT JOIN clients c ON c.id=b.clientId WHERE substr(b.issueDate,1,7)=@month ORDER BY b.rowid DESC",
                     Database.P("@month",selectedMonth.ToString("yyyy-MM",CultureInfo.InvariantCulture)));
                 foreach(DataRow row in data.Rows)row["issueDate"]=FormatUiDate(Convert.ToString(row["issueDate"]));
-                g.DataSource=data;g.Columns["id"].Visible=false;string[] h={"Número",T("Nombre","Name"),T("Fecha","Date"),T("Cliente","Customer"),T("Facturas","Invoices"),T("Ofertas","Offers")};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];
+                g.DataSource=data;g.Columns["id"].Visible=false;string[] h={T("Número","Number"),T("Nombre","Name"),T("Fecha","Date"),T("Cliente","Customer"),T("Facturas","Invoices"),T("Ofertas","Offers")};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];
             };
             g.CellDoubleClick+=delegate(object sender,DataGridViewCellEventArgs e){if(e.RowIndex>=0){var id=Selected(g);if(id!=null)OpenC3Detail(id);}};
             Toolbar(g,monthButton,Button(T("Nuevo C3","New C3"),true,delegate{
@@ -503,7 +503,7 @@ namespace FacturasRapidas.Windows
             page.Resize+=delegate{layoutFields();};
             layoutFields();
             var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4,8,4,4)};
-            var save=Button("Guardar cambios",true,delegate{
+            var save=Button(T("Guardar cambios","Save changes"),true,delegate{
                 try{
                     var v=controls.Select(x=>x.Text.Trim()).ToArray();
                     var logoUri=ResolveCompanyAsset(old,"logoUri",v[15]);var signatureUri=ResolveCompanyAsset(old,"signatureUri",v[16]);var stampUri=ResolveCompanyAsset(old,"stampUri",v[17]);
