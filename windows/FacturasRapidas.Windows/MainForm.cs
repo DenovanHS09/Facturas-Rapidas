@@ -226,9 +226,9 @@ namespace FacturasRapidas.Windows
             string value=(text??"").ToLowerInvariant();
             if(value.Contains("nuevo")||value.Contains("añadir")||value.Contains("crear"))return MaterialIcons.Add;
             if(value.Contains("editar"))return String.Empty;
-            if(value.Contains("eliminar")||value.Contains("quitar")||value.Contains("cancelar")||value.Contains("cerrar"))return MaterialIcons.Close;
+            if(value.Contains("eliminar")||value.Contains("remove")||value.Contains("delete")||value.Contains("quitar")||value.Contains("cancelar")||value.Contains("cancel")||value.Contains("cerrar")||value.Contains("close"))return MaterialIcons.Close;
             if(value.Contains("actualizar"))return MaterialIcons.Refresh;
-            if(value.Contains("guardar"))return MaterialIcons.Check;
+            if(value.Contains("guardar")||value.Contains("save"))return MaterialIcons.Check;
             if(value.Contains("importar")||value.Contains("descargar"))return MaterialIcons.Download;
             if(value.Contains("exportar"))return MaterialIcons.OpenInNew;
             if(value.Contains("pdf"))return MaterialIcons.DeployedCode;
@@ -285,7 +285,7 @@ namespace FacturasRapidas.Windows
                 if(chosen.HasValue){selectedMonth=new DateTime(chosen.Value.Year,chosen.Value.Month,1);monthButtonText(monthButton,selectedMonth,_language);if(reload!=null)reload();}
             });
             monthButton.Width=220;
-            monthButtonText(monthButton,selectedMonth);
+            monthButtonText(monthButton,selectedMonth,_language);
             reload=delegate{
                 var data=_db.Query("SELECT d.id,d.number,d.issueDate,c.name AS client,d.total FROM "+table+" d LEFT JOIN clients c ON c.id=d.clientId WHERE substr(d.issueDate,1,7)=@month ORDER BY d.rowid DESC",
                     Database.P("@month",selectedMonth.ToString("yyyy-MM",CultureInfo.InvariantCulture)));
@@ -312,7 +312,7 @@ namespace FacturasRapidas.Windows
             if(DateTime.TryParseExact(isoDate,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))
             {
                 selectedMonth=new DateTime(parsed.Year,parsed.Month,1);
-                monthButtonText(button,selectedMonth);
+                monthButtonText(button,selectedMonth,_language);
             }
             return selectedMonth;
         }
@@ -474,7 +474,7 @@ namespace FacturasRapidas.Windows
                     var browse=new MaterialButton{Text=T("Examinar…","Browse…"),Glyph=MaterialIcons.FolderOpen,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=32,Height=32,Dock=DockStyle.Right,Width=92};
                     var preview=new MaterialButton{Text=T("Ver","View"),Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=32,Height=32,Dock=DockStyle.Left,Width=56};
                     var field=controls[i];
-                    browse.Click+=delegate{using(var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title=T("Seleccionar ","Select ")+fieldLabel.ToLowerInvariant()})if(picker.ShowDialog(this)==DialogResult.OK)field.Text=picker.FileName;};
+                    browse.Click+=delegate{using(var picker=new OpenFileDialog{Filter=T("Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*","Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*"),Title=T("Seleccionar ","Select ")+fieldLabel.ToLowerInvariant()})if(picker.ShowDialog(this)==DialogResult.OK)field.Text=picker.FileName;};
                     preview.Click+=delegate{
                         var previewValue=field.Text;
                         if((previewValue=="[Imagen incrustada]"||previewValue=="[Imagen vinculada en Android]")&&old.Rows.Count>0)
@@ -765,7 +765,7 @@ namespace FacturasRapidas.Windows
                 root.RowStyles.Add(new RowStyle(SizeType.Absolute,36));
                 root.Controls.Add(new Label{Text=labels[i],Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft},0,i);
                 _fields[i]=new TextBox{Dock=DockStyle.Fill,Text=initial!=null&&i<initial.Length?initial[i]:""};
-                if(labels[i].StartsWith("Ruta ",StringComparison.OrdinalIgnoreCase))
+                if(labels[i].StartsWith("Ruta ",StringComparison.OrdinalIgnoreCase)||labels[i].StartsWith("Path ",StringComparison.OrdinalIgnoreCase))
                 {
                     var holder=new Panel{Dock=DockStyle.Fill};
                     var field=_fields[i];
@@ -797,7 +797,7 @@ namespace FacturasRapidas.Windows
                 }
                 else root.Controls.Add(_fields[i],1,i);
             }
-            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new MaterialButton{Text=T("Guardar","Save"),Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.OK,Width=108};var cancelButton=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.Cancel,Width=100};buttons.Controls.Add(ok);buttons.Controls.Add(cancelButton);root.Controls.Add(buttons,0,labels.Length);root.SetColumnSpan(buttons,2);scroll.ContentPanel.Controls.Add(root);Controls.Add(scroll);AcceptButton=ok;CancelButton=cancelButton;
+            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new MaterialButton{Text=T("Guardar","Save"),Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.OK,Width=108};var cancelButton=new MaterialButton{Text=T("Cancelar","Cancel"),Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.Cancel,Width=100};buttons.Controls.Add(ok);buttons.Controls.Add(cancelButton);root.Controls.Add(buttons,0,labels.Length);root.SetColumnSpan(buttons,2);scroll.ContentPanel.Controls.Add(root);Controls.Add(scroll);AcceptButton=ok;CancelButton=cancelButton;
         }
     }
     internal sealed class C3Dialog:Form
@@ -814,15 +814,15 @@ namespace FacturasRapidas.Windows
             Text=T("Nuevo comprobante C3","New C3 group");StartPosition=FormStartPosition.CenterParent;Width=520;Height=300;MinimumSize=new Size(380,250);FormBorderStyle=FormBorderStyle.Sizable;AutoScaleMode=AutoScaleMode.Dpi;MaximizeBox=true;MinimizeBox=false;_client.DataSource=clients;_client.DisplayMember="name";_client.ValueMember="id";_client.Dock=DockStyle.Fill;_date.Text=DateTime.Today.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
             var grid=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(18),ColumnCount=2,RowCount=4};grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,120));grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));Add(grid,T("Cliente","Customer"),_client,0);
             var dateHost=new Panel{Dock=DockStyle.Fill};_date.Dock=DockStyle.Fill;
-            var calendar=new MaterialButton{Text="▦",AccessibleName="Elegir fecha",Variant=MaterialButtonVariant.Text,Width=38,Height=30,ButtonHeight=28,CornerRadius=8,Dock=DockStyle.Right};
+            var calendar=new MaterialButton{Text="▦",AccessibleName=T("Elegir fecha","Choose date"),Variant=MaterialButtonVariant.Text,Width=38,Height=30,ButtonHeight=28,CornerRadius=8,Dock=DockStyle.Right};
             calendar.Click+=delegate{
                 DateTime initial;if(!DateTime.TryParseExact(_date.Text,GetDateFormat(),CultureInfo.InvariantCulture,DateTimeStyles.None,out initial))initial=DateTime.Today;
                 using(var pickerDialog=new Form()){
-                    pickerDialog.Text="Elegir fecha";pickerDialog.StartPosition=FormStartPosition.CenterParent;pickerDialog.FormBorderStyle=FormBorderStyle.FixedDialog;pickerDialog.MinimizeBox=false;pickerDialog.MaximizeBox=false;pickerDialog.ShowInTaskbar=false;pickerDialog.ClientSize=new Size(310,118);
+                    pickerDialog.Text=T("Elegir fecha","Choose date");pickerDialog.StartPosition=FormStartPosition.CenterParent;pickerDialog.FormBorderStyle=FormBorderStyle.FixedDialog;pickerDialog.MinimizeBox=false;pickerDialog.MaximizeBox=false;pickerDialog.ShowInTaskbar=false;pickerDialog.ClientSize=new Size(310,118);
                     var picker=new DateTimePicker{Dock=DockStyle.Top,Format=DateTimePickerFormat.Custom,CustomFormat=GetDateFormat(),Value=initial};
                     var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=46,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8,4,8,4)};
-                    var accept=new MaterialButton{Text="Aceptar",Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
-                    var cancel=new MaterialButton{Text="Cancelar",Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
+                    var accept=new MaterialButton{Text=T("Aceptar","OK"),Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
+                    var cancel=new MaterialButton{Text=T("Cancelar","Cancel"),Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
                     actions.Controls.Add(accept);actions.Controls.Add(cancel);pickerDialog.Controls.Add(picker);pickerDialog.Controls.Add(actions);pickerDialog.AcceptButton=accept;pickerDialog.CancelButton=cancel;
                     if(pickerDialog.ShowDialog(this)==DialogResult.OK)_date.Text=picker.Value.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
                 }
@@ -958,11 +958,11 @@ namespace FacturasRapidas.Windows
         private static string ActionGlyph(string text)
         {
             string value=(text??"").ToLowerInvariant();
-            if(value.Contains("añadir")||value.Contains("nuevo")||value.Contains("crear"))return MaterialIcons.Add;
+            if(value.Contains("añadir")||value.Contains("add")||value.Contains("nuevo")||value.Contains("new")||value.Contains("crear")||value.Contains("create"))return MaterialIcons.Add;
             if(value.Contains("eliminar")||value.Contains("quitar")||value.Contains("cancelar")||value.Contains("cerrar"))return MaterialIcons.Close;
             if(value.Contains("guardar"))return MaterialIcons.Check;
-            if(value.Contains("exportar")||value.Contains("pdf"))return MaterialIcons.OpenInNew;
-            if(value.Contains("duplicar"))return MaterialIcons.Copy;
+            if(value.Contains("exportar")||value.Contains("export")||value.Contains("pdf"))return MaterialIcons.OpenInNew;
+            if(value.Contains("duplicar")||value.Contains("duplicate"))return MaterialIcons.Copy;
             if(value.Contains("editar"))return String.Empty;
             return MaterialIcons.Info;
         }
@@ -985,8 +985,8 @@ namespace FacturasRapidas.Windows
             if(b.Rows.Count==0){Close();return;}
             var r=b.Rows[0];Text="C3 "+Convert.ToString(r["number"]);
             _summary.Text=Convert.ToString(r["number"])+"   ·   "+Convert.ToString(r["name"])+"   ·   "+FormatUiDate(Convert.ToString(r["issueDate"]))+"   ·   "+Convert.ToString(r["client"]);
-            Bind(_invoices,"SELECT i.id,i.number AS Número,i.issueDate AS Fecha,i.total AS Total FROM invoices i WHERE i.c3Id=@id ORDER BY i.rowid DESC");
-            Bind(_offers,"SELECT o.id,o.number AS Número,o.issueDate AS Fecha,o.total AS Total FROM offers o WHERE o.c3Id=@id ORDER BY o.rowid DESC");
+            Bind(_invoices,"SELECT i.id,i.number AS ["+T("Número","Number")+"],i.issueDate AS ["+T("Fecha","Date")+"],i.total AS ["+T("Total","Total")+"] FROM invoices i WHERE i.c3Id=@id ORDER BY i.rowid DESC");
+            Bind(_offers,"SELECT o.id,o.number AS ["+T("Número","Number")+"],o.issueDate AS ["+T("Fecha","Date")+"],o.total AS ["+T("Total","Total")+"] FROM offers o WHERE o.c3Id=@id ORDER BY o.rowid DESC");
         }
         private string FormatUiDate(string raw)
         {
