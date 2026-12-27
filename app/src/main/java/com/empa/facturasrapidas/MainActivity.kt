@@ -1974,7 +1974,7 @@ This Agreement is governed by the laws of the State of New York and the intellec
                 Text("Daniel Antonio García Gutiérrez", style = MaterialTheme.typography.titleMedium)
             }
         }
-        UpdateSection(language)
+        UpdateSection(if (english) "en" else "es")
         Text(L("Licencias de código abierto", "Open-source licenses"), style = MaterialTheme.typography.titleLarge)
         Text(L("Selecciona una licencia para consultar sus condiciones completas.", "Select a license to read its full terms."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         licenses.forEach { (name, details, fullText) ->
@@ -2270,6 +2270,7 @@ private fun ProfileImagePreview(label: String, encoded: String?, modifier: Modif
 @Composable
 private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasrapidas.data.local.CompanyProfileEntity, onSave: (com.empa.facturasrapidas.data.local.CompanyProfileEntity) -> Unit) {
     val context = LocalContext.current
+    val english = LocalAppLanguage.current == "en"
     var imageError by remember { mutableStateOf<String?>(null) }
     var legalName by remember(profile) { mutableStateOf(profile.legalName) }
     var address by remember(profile) { mutableStateOf(profile.address) }
