@@ -224,18 +224,18 @@ namespace FacturasRapidas.Windows
         private static string ActionGlyph(string text)
         {
             string value=(text??"").ToLowerInvariant();
-            if(value.Contains("nuevo")||value.Contains("añadir")||value.Contains("crear"))return MaterialIcons.Add;
-            if(value.Contains("editar"))return String.Empty;
+            if(value.Contains("nuevo")||value.Contains("añadir")||value.Contains("crear")||value.Contains("new")||value.Contains("add")||value.Contains("create"))return MaterialIcons.Add;
+            if(value.Contains("editar")||value.Contains("edit"))return String.Empty;
             if(value.Contains("eliminar")||value.Contains("remove")||value.Contains("delete")||value.Contains("quitar")||value.Contains("cancelar")||value.Contains("cancel")||value.Contains("cerrar")||value.Contains("close"))return MaterialIcons.Close;
-            if(value.Contains("actualizar"))return MaterialIcons.Refresh;
+            if(value.Contains("actualizar")||value.Contains("refresh"))return MaterialIcons.Refresh;
             if(value.Contains("guardar")||value.Contains("save"))return MaterialIcons.Check;
-            if(value.Contains("importar")||value.Contains("descargar"))return MaterialIcons.Download;
-            if(value.Contains("exportar"))return MaterialIcons.OpenInNew;
+            if(value.Contains("importar")||value.Contains("import")||value.Contains("descargar")||value.Contains("download"))return MaterialIcons.Download;
+            if(value.Contains("exportar")||value.Contains("export"))return MaterialIcons.OpenInNew;
             if(value.Contains("pdf"))return MaterialIcons.DeployedCode;
-            if(value.Contains("buscar"))return MaterialIcons.Search;
-            if(value.Contains("restaurar"))return MaterialIcons.Restore;
-            if(value.Contains("respaldo")||value.Contains("copia"))return MaterialIcons.Cloud;
-            if(value.Contains("examinar"))return MaterialIcons.FolderOpen;
+            if(value.Contains("buscar")||value.Contains("search"))return MaterialIcons.Search;
+            if(value.Contains("restaurar")||value.Contains("restore"))return MaterialIcons.Restore;
+            if(value.Contains("respaldo")||value.Contains("copia")||value.Contains("backup"))return MaterialIcons.Cloud;
+            if(value.Contains("examinar")||value.Contains("browse"))return MaterialIcons.FolderOpen;
             return MaterialIcons.Info;
         }
         private Button Button(string text,bool primary,Action action)
@@ -261,13 +261,13 @@ namespace FacturasRapidas.Windows
         }
         private void ShowProducts()
         {
-            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,code,name,unit,unitPrice,CASE WHEN surchargePercent IN ('-1','0') THEN '' ELSE surchargePercent END AS surchargePercent FROM products ORDER BY name");g.Columns["id"].Visible=false;string[] h={"Código",T("Descripción","Description"),T("UM","Unit"),T("Precio","Price"),T("Recargo %","Surcharge %")};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
-            Toolbar(g,Button(T("＋ Nuevo","＋ New"),true,delegate{EditProduct(null);reload();}),Button(T("Editar","Edit"),false,delegate{var id=Selected(g);if(id!=null){EditProduct(id);reload();}}),Button(T("Eliminar","Delete"),false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show(T("¿Eliminar el producto?","Delete this product?"),"Confirmar",MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM products WHERE id=@id",Database.P("@id",id));reload();}}),Button(T("Actualizar","Refresh"),false,reload));reload();
+            var g=Grid();Action reload=delegate{g.DataSource=_db.Query("SELECT id,code,name,unit,unitPrice,CASE WHEN surchargePercent IN ('-1','0') THEN '' ELSE surchargePercent END AS surchargePercent FROM products ORDER BY name");g.Columns["id"].Visible=false;string[] h={T("Código","Code"),T("Descripción","Description"),T("UM","Unit"),T("Precio","Price"),T("Recargo %","Surcharge %")};for(int i=0;i<h.Length;i++)g.Columns[i+1].HeaderText=h[i];};
+            Toolbar(g,Button(T("＋ Nuevo","＋ New"),true,delegate{EditProduct(null);reload();}),Button(T("Editar","Edit"),false,delegate{var id=Selected(g);if(id!=null){EditProduct(id);reload();}}),Button(T("Eliminar","Delete"),false,delegate{var id=Selected(g);if(id!=null&&MessageBox.Show(T("¿Eliminar el producto?","Delete this product?"),T("Confirmar","Confirm"),MessageBoxButtons.YesNo)==DialogResult.Yes){_db.Execute("DELETE FROM products WHERE id=@id",Database.P("@id",id));reload();}}),Button(T("Actualizar","Refresh"),false,reload));reload();
         }
         private void EditProduct(string id)
         {
-            var labels=new[]{"Código",T("Descripción","Description"),T("Unidad de medida","Unit of measure"),T("Precio","Price"),T("Recargo predeterminado (%)","Default surcharge (%)")};var old=id==null?null:_db.Query("SELECT * FROM products WHERE id=@id",Database.P("@id",id)).Rows[0];var storedSurcharge=old==null?"":Convert.ToString(old["surchargePercent"]);var vals=old==null?new[]{"","","","0",""}:new[]{Convert.ToString(old["code"]),Convert.ToString(old["name"]),Convert.ToString(old["unit"]),Convert.ToString(old["unitPrice"]),storedSurcharge=="-1"||storedSurcharge=="0"?"":storedSurcharge};
-            using(var d=new TextRecordDialog(T("Datos del producto","Product details"),labels,vals,"dd/MM/yyyy",_language)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;var price=BillingRules.Parse(v[3],T("Precio","Price"));if(price<0||String.IsNullOrWhiteSpace(v[1]))throw new InvalidOperationException(T("Descripción y precio válido son obligatorios.","Description and a valid price are required."));var surcharge=String.IsNullOrWhiteSpace(v[4])?"0":BillingRules.Store(BillingRules.Parse(v[4],"Recargo"));if(id==null){id=Guid.NewGuid().ToString();_db.Execute("INSERT INTO products(id,code,name,unit,unitPrice,surchargePercent) VALUES(@id,@c,@n,@u,@p,@s)",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",surcharge));}else _db.Execute("UPDATE products SET code=@c,name=@n,unit=@u,unitPrice=@p,surchargePercent=@s WHERE id=@id",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",surcharge));}
+            var labels=new[]{T("Código","Code"),T("Descripción","Description"),T("Unidad de medida","Unit of measure"),T("Precio","Price"),T("Recargo predeterminado (%)","Default surcharge (%)")};var old=id==null?null:_db.Query("SELECT * FROM products WHERE id=@id",Database.P("@id",id)).Rows[0];var storedSurcharge=old==null?"":Convert.ToString(old["surchargePercent"]);var vals=old==null?new[]{"","","","0",""}:new[]{Convert.ToString(old["code"]),Convert.ToString(old["name"]),Convert.ToString(old["unit"]),Convert.ToString(old["unitPrice"]),storedSurcharge=="-1"||storedSurcharge=="0"?"":storedSurcharge};
+            using(var d=new TextRecordDialog(T("Datos del producto","Product details"),labels,vals,"dd/MM/yyyy",_language)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;var price=BillingRules.Parse(v[3],T("Precio","Price"));if(price<0||String.IsNullOrWhiteSpace(v[1]))throw new InvalidOperationException(T("Descripción y precio válido son obligatorios.","Description and a valid price are required."));var surcharge=String.IsNullOrWhiteSpace(v[4])?"0":BillingRules.Store(BillingRules.Parse(v[4],T("Recargo","Surcharge")));if(id==null){id=Guid.NewGuid().ToString();_db.Execute("INSERT INTO products(id,code,name,unit,unitPrice,surchargePercent) VALUES(@id,@c,@n,@u,@p,@s)",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",surcharge));}else _db.Execute("UPDATE products SET code=@c,name=@n,unit=@u,unitPrice=@p,surchargePercent=@s WHERE id=@id",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",surcharge));}
         }
         private void ShowDocuments(bool offer)
         {
