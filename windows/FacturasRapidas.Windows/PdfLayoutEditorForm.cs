@@ -74,7 +74,7 @@ namespace FacturasRapidas.Windows
 
         private void UpdateCoordinates()
         {
-            _coordinates.Text=String.Format("Firma: X {0} · Y {1} · {2}×{3} pt     Cuño: X {4} · Y {5} · {6}×{7} pt",
+            _coordinates.Text=String.Format(T("Firma: X {0} · Y {1} · {2}×{3} pt     Cuño: X {4} · Y {5} · {6}×{7} pt","Signature: X {0} · Y {1} · {2}×{3} pt     Stamp: X {4} · Y {5} · {6}×{7} pt"),
                 Pt(_signature.Left),Pt(_signature.Top),Pt(_signature.Width),Pt(_signature.Height),
                 Pt(_stamp.Left),Pt(_stamp.Top),Pt(_stamp.Width),Pt(_stamp.Height));
         }
