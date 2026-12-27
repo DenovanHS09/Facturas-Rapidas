@@ -229,8 +229,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
     val backupSavePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) scope.launch {
             runCatching { withContext(Dispatchers.IO) { DatabaseBackup.export(context, db, uri) } }
-                .onSuccess { notice = "Respaldo creado correctamente." }
-                .onFailure { error = it.message ?: "No se pudo crear el respaldo." }
+                .onSuccess { notice = if (language == "en") "Backup created successfully." else "Respaldo creado correctamente." }
+                .onFailure { error = it.message ?: if (language == "en") "Could not create the backup." else "No se pudo crear el respaldo." }
         }
     }
     val backupOpenPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -340,9 +340,9 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                     editorC3 = c3Id?.let { value -> c3Batches.firstOrNull { it.id == value } }
                     details = null
                     showEditor = true
-                    notice = "Copia creada. Modifica lo necesario y guarda."
+                    notice = if (language == "en") "Copy created. Make the necessary changes and save." else "Copia creada. Modifica lo necesario y guarda."
                 }
-                .onFailure { error = it.message ?: "No se pudo duplicar el documento." }
+                .onFailure { error = it.message ?: if (language == "en") "Could not duplicate the document." else "No se pudo duplicar el documento." }
         }
     }
 
@@ -539,8 +539,8 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                 } },
                 onDelete = { batch -> scope.launch {
                     runCatching { repository.deleteC3(batch.id) }
-                        .onSuccess { notice = "Grupo C3 eliminado." }
-                        .onFailure { error = it.message ?: "No se pudo eliminar el C3." }
+                        .onSuccess { notice = if (language == "en") "C3 group deleted." else "Grupo C3 eliminado." }
+                        .onFailure { error = it.message ?: if (language == "en") "Could not delete the C3 group." else "No se pudo eliminar el C3." }
                 } }
             )
             "Detalle C3" -> selectedC3?.let { batch ->
@@ -556,7 +556,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
                     onEditC3 = { editingC3Batch = batch },
                     onDeleteC3 = { scope.launch {
                         runCatching { repository.deleteC3(batch.id) }
-                            .onSuccess { selectedC3 = null; section = "C3"; notice = "Grupo C3 eliminado." }
+                            .onSuccess { selectedC3 = null; section = "C3"; notice = if (language == "en") "C3 group deleted." else "Grupo C3 eliminado." }
                             .onFailure { error = it.message ?: "No se pudo eliminar el C3." }
                     } },
                     onEditInvoice = { editDocument(it, false) },
@@ -820,14 +820,14 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
         AlertDialog(
             onDismissRequest = { restoreUri = null },
             title = { Text(L("Restaurar respaldo", "Restore backup")) },
-            text = { Text("Esta operación sustituirá los datos actuales por los del respaldo seleccionado. Antes de continuar, crea una copia del estado actual. ¿Deseas restaurarlo?") },
+            text = { Text(L("Esta operación sustituirá los datos actuales por los del respaldo seleccionado. Antes de continuar, crea una copia del estado actual. ¿Deseas restaurarlo?", "This will replace the current data with the selected backup. Before continuing, create a backup of the current data. Do you want to restore it?")) },
             confirmButton = {
                 TextButton(onClick = {
                     restoreUri = null
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { DatabaseBackup.restore(context, db, selectedUri) } }
                             .onSuccess {
-                                notice = "Respaldo restaurado correctamente. La aplicación actualizará sus datos."
+                                notice = if (language == "en") "Backup restored successfully. The app will refresh its data." else "Respaldo restaurado correctamente. La aplicación actualizará sus datos."
                                 (context as? ComponentActivity)?.recreate()
                             }
                             .onFailure {
@@ -842,7 +842,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
     }
 
     notice?.let {
-        AlertDialog(onDismissRequest = { notice = null }, title = { Text("Importación C3") }, text = { Text(it) },
+        AlertDialog(onDismissRequest = { notice = null }, title = { Text(L("Importación C3", "C3 import")) }, text = { Text(it) },
             confirmButton = { TextButton(onClick = { notice = null }) { Text(L("Aceptar", "OK")) } })
     }
 
@@ -1354,7 +1354,7 @@ private fun SimpleCatalogScreen(modifier: Modifier, title: String, values: List<
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         values.forEach { Text(it) }
-        Text("La gestión completa de este catálogo se incorporará en el bloque correspondiente.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(L("La gestión completa de este catálogo se incorporará en el bloque correspondiente.", "Full management of this catalog will be added in the corresponding section."), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1548,8 +1548,8 @@ private fun UpdateSection() {
             .background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("Actualizaciones", style = MaterialTheme.typography.titleMedium)
-        Text("Versión instalada: $currentVersion", style = MaterialTheme.typography.bodyMedium)
+        Text(L("Actualizaciones", "Updates"), style = MaterialTheme.typography.titleMedium)
+        Text(L("Versión instalada: $currentVersion", "Installed version: $currentVersion"), style = MaterialTheme.typography.bodyMedium)
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (downloading) LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1639,7 +1639,7 @@ private fun UpdateSection() {
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !checking,
                     onClick = { showReleaseNotes = true }
-                ) { Text("Notas de versión") }
+                ) { Text(L("Notas de versión", "Release notes")) }
             }
         }
     }
@@ -1812,7 +1812,7 @@ private fun ReleaseNotesDialog(release: UpdateManager.ReleaseInfo, onDismiss: ()
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (blocks.isEmpty()) {
-                    Text("Esta publicación no incluye notas de versión.")
+                    Text(L("Esta publicación no incluye notas de versión.", "This release has no release notes."))
                 } else {
                     blocks.forEach { block ->
                         when (block) {
@@ -1967,15 +1967,15 @@ This Agreement is governed by the laws of the State of New York and the intellec
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Facturas Rápidas", style = MaterialTheme.typography.headlineSmall)
-                Text("Herramienta de facturación local y sin conexión para organizar facturas, ofertas, comprobantes C3, clientes, productos y documentos PDF. Los datos se guardan en el dispositivo y pueden intercambiarse mediante copias de seguridad con la edición de Windows.")
+                Text(L("Herramienta de facturación local y sin conexión para organizar facturas, ofertas, comprobantes C3, clientes, productos y documentos PDF. Los datos se guardan en el dispositivo y pueden intercambiarse mediante copias de seguridad con la edición de Windows.", "An offline, local invoicing tool to manage invoices, offers, C3 groups, customers, products, and PDF documents. Data is stored on the device and can be exchanged with the Windows edition through backups."))
                 HorizontalDivider()
-                Text("Creado por", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(L("Creado por", "Created by"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text("Daniel Antonio García Gutiérrez", style = MaterialTheme.typography.titleMedium)
             }
         }
         UpdateSection()
-        Text("Licencias de código abierto", style = MaterialTheme.typography.titleLarge)
-        Text("Selecciona una licencia para consultar sus condiciones completas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(L("Licencias de código abierto", "Open-source licenses"), style = MaterialTheme.typography.titleLarge)
+        Text(L("Selecciona una licencia para consultar sus condiciones completas.", "Select a license to read its full terms."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         licenses.forEach { (name, details, fullText) ->
             Card(Modifier.fillMaxWidth().clickable { selectedLicense = name to fullText }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1987,7 +1987,7 @@ This Agreement is governed by the laws of the State of New York and the intellec
                 }
             }
         }
-        Text("Facturas Rápidas es un proyecto independiente. Las marcas y bibliotecas de terceros pertenecen a sus respectivos titulares.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(L("Facturas Rápidas es un proyecto independiente. Las marcas y bibliotecas de terceros pertenecen a sus respectivos titulares.", "Facturas Rápidas is an independent project. Third-party trademarks and libraries belong to their respective owners."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     selectedLicense?.let { (name, fullText) ->
         AlertDialog(
@@ -2066,14 +2066,14 @@ private fun DocumentDetailDialog(
                     Text("Cliente: ${clients.firstOrNull { it.id == clientId }?.name ?: "No asignado"}")
                     Text("Fecha: ${formatDocumentDate(invoice?.issueDate ?: offer?.issueDate.orEmpty(), dateFormat)}")
                     if (invoice?.dueDate?.isNotBlank() == true) Text("Vencimiento: ${formatDocumentDate(invoice.dueDate, dateFormat)}")
-                    if (offer?.validUntil?.isNotBlank() == true) Text("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}")
+                    if (offer?.validUntil?.isNotBlank() == true) Text(L("Válida hasta: ${formatDocumentDate(offer.validUntil, dateFormat)}", "Valid until: ${formatDocumentDate(offer.validUntil, dateFormat)}"))
                     Text("Conceptos", style = MaterialTheme.typography.titleMedium)
                     details.lines.forEach { line ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(line.description, style = MaterialTheme.typography.bodyMedium)
                             Text("${line.productCode} · ${line.quantity} ${line.unit} × ${line.unitPrice}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Recargo: ${line.surchargePercent}% (${line.surchargeAmount}) · Total línea: ${(line.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO).add(line.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)}")
-                            if (line.warehouse.isNotBlank()) Text("Bodega: ${line.warehouse}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(L("Recargo: ${line.surchargePercent}% (${line.surchargeAmount}) · Total línea: ${(line.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO).add(line.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)}", "Surcharge: ${line.surchargePercent}% (${line.surchargeAmount}) · Line total: ${(line.lineTotal.toBigDecimalOrNull() ?: BigDecimal.ZERO).add(line.surchargeAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)}"))
+                            if (line.warehouse.isNotBlank()) Text(L("Bodega: ${line.warehouse}", "Warehouse: ${line.warehouse}"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Text("TOTAL: $total", style = MaterialTheme.typography.titleLarge)
@@ -2218,9 +2218,9 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
     var validation by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Nuevo producto" else L("Editar producto", "Edit product")) },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(code, { code = it }, label = { Text("Código") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(code, { code = it }, label = { Text(L("Código", "Code")) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(name, { name = it; validation = null }, label = { Text(L("Descripción / producto *", "Description / product *")) }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(unit, { unit = it }, label = { Text("Unidad de medida") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(unit, { unit = it }, label = { Text(L("Unidad de medida", "Unit of measure")) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(price, { price = it; validation = null }, label = { Text(L("Precio unitario *", "Unit price *")) }, modifier = Modifier.fillMaxWidth())
             validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
@@ -2326,8 +2326,8 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
         OutlinedTextField(bankPayee, { bankPayee = it }, label = { Text(L("Beneficiario bancario", "Bank beneficiary")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(bankAccount, { bankAccount = it }, label = { Text("Cuenta bancaria") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(bankBranch, { bankBranch = it }, label = { Text(L("Sucursal bancaria", "Bank branch")) }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(phone, { phone = it }, label = { Text("Teléfono") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(email, { email = it }, label = { Text("Correo electrónico") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(phone, { phone = it }, label = { Text(L("Teléfono", "Phone")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(email, { email = it }, label = { Text(L("Correo electrónico", "Email")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(footer, { footer = it }, label = { Text(L("Pie de documento / información adicional", "Document footer / additional information")) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
         OutlinedTextField(preparedBy, { preparedBy = it }, label = { Text(L("Realizada por", "Prepared by")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(preparedByRole, { preparedByRole = it }, label = { Text(L("Cargo del responsable", "Responsible person role")) }, modifier = Modifier.fillMaxWidth())
