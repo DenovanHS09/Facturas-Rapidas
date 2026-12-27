@@ -361,9 +361,9 @@ namespace FacturasRapidas.Windows
         private void LoadData()
         {
             _date.Text=DateTime.Today.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
-            if(_documentId==null){if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException("El C3 ya no existe.");_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=FormatDateForInput(Convert.ToString(batch.Rows[0]["issueDate"]));_date.ReadOnly=true;}_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;return;}
+            if(_documentId==null){if(_c3Id!=null){var batch=_db.Query("SELECT clientId,issueDate FROM c3_batches WHERE id=@id",Database.P("@id",_c3Id));if(batch.Rows.Count==0)throw new InvalidOperationException(T("El C3 ya no existe.","The C3 group no longer exists."));_client.SelectedValue=Convert.ToString(batch.Rows[0]["clientId"]);_client.Enabled=false;_date.Text=FormatDateForInput(Convert.ToString(batch.Rows[0]["issueDate"]));_date.ReadOnly=true;}_lastSuggestedNumber=NextNumber();_number.Text=_lastSuggestedNumber;return;}
             var h=_db.Query(_offer?"SELECT * FROM offers WHERE id=@id":"SELECT * FROM invoices WHERE id=@id",Database.P("@id",_documentId));
-            if(h.Rows.Count==0)throw new InvalidOperationException("El documento no existe.");
+            if(h.Rows.Count==0)throw new InvalidOperationException(T("El documento no existe.","The document does not exist."));
             var r=h.Rows[0]; _number.Text=Convert.ToString(r["number"]); _date.Text=FormatDateForInput(Convert.ToString(r["issueDate"])); _due.Text=FormatDateForInput(Convert.ToString(r[_offer?"validUntil":"dueDate"])); _notes.Text=Convert.ToString(r["notes"]); _terms.Text=Convert.ToString(r["paymentTerms"]); _payment.Text=Convert.ToString(r["paymentMethod"]); _operation.Text=Convert.ToString(r["operation"]); _contract.Text=Convert.ToString(r["contract"]);
             if(r["clientId"]!=DBNull.Value)_client.SelectedValue=Convert.ToString(r["clientId"]);
             var lines=_db.Query("SELECT * FROM document_lines WHERE documentId=@id AND documentType=@type ORDER BY rowid",Database.P("@id",_documentId),Database.P("@type",_offer?"OFERTA":"FACTURA"));
@@ -398,10 +398,10 @@ namespace FacturasRapidas.Windows
                 if(row.IsNewRow)continue;
                 try
                 {
-                    var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),"Cantidad");
-                    var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),"Precio");
+                    var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),T("Cantidad","Quantity"));
+                    var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),T("Precio","Price"));
                     var raw=Convert.ToString(row.Cells["surcharge"].Value);
-                    var percent=String.IsNullOrWhiteSpace(raw)?0m:BillingRules.Parse(raw,"Recargo");
+                    var percent=String.IsNullOrWhiteSpace(raw)?0m:BillingRules.Parse(raw,T("Recargo","Surcharge"));
                     var amount=BillingRules.Calculate(q,p,percent,_roundPrices);
                     subtotal+=amount.Subtotal;surcharge+=amount.Surcharge;
                     row.Cells["lineTotal"].Value=BillingRules.Money(amount.Total);
@@ -426,7 +426,7 @@ namespace FacturasRapidas.Windows
                 var normalized=new System.Collections.Generic.List<object[]>();
                 foreach(var row in lines)
                 {
-                    var description=Convert.ToString(row.Cells["description"].Value); if(String.IsNullOrWhiteSpace(description))throw new InvalidOperationException("Cada línea necesita una descripción.");
+                    var description=Convert.ToString(row.Cells["description"].Value); if(String.IsNullOrWhiteSpace(description))throw new InvalidOperationException(T("Cada línea necesita una descripción.","Each line requires a description."));
                     var q=BillingRules.Parse(Convert.ToString(row.Cells["quantity"].Value),"Cantidad");var p=BillingRules.Parse(Convert.ToString(row.Cells["unitPrice"].Value),"Precio");var s=String.IsNullOrWhiteSpace(Convert.ToString(row.Cells["surcharge"].Value))?0m:BillingRules.Parse(Convert.ToString(row.Cells["surcharge"].Value),"Recargo");
                     var amount=BillingRules.Calculate(q,p,s,_roundPrices);subtotal+=amount.Subtotal;surTotal+=amount.Surcharge;
                     var selected=Convert.ToString(row.Cells["product"].Value);
@@ -436,7 +436,7 @@ namespace FacturasRapidas.Windows
                 using(var unique=new SQLiteCommand("SELECT (SELECT COUNT(*) FROM invoices WHERE number=@number AND id<>@id)+(SELECT COUNT(*) FROM offers WHERE number=@number AND id<>@id)",connection,transaction))
                 {
                     unique.Parameters.AddWithValue("@number",_number.Text.Trim());unique.Parameters.AddWithValue("@id",id);
-                    if(Convert.ToInt32(unique.ExecuteScalar())>0)throw new InvalidOperationException("Ese número ya está utilizado por otro documento.");
+                    if(Convert.ToInt32(unique.ExecuteScalar())>0)throw new InvalidOperationException(T("Ese número ya está utilizado por otro documento.","That number is already used by another document."));
                 }
                 using(var cmd=new SQLiteCommand(connection))
                 {
