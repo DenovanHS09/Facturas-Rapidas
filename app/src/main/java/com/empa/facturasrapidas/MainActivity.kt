@@ -812,7 +812,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
     }
 
     pendingDelete?.let { (id, isOffer) ->
-        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text(L("Eliminar documento", "Delete document")) }, text = { Text(L("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?", "This will permanently delete the document and its line items. Continue?")) }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDocument(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el documento" } } }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(L("Cancelar", "Cancel")) } })
+        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text(L("Eliminar documento", "Delete document")) }, text = { Text(L("Esta acción eliminará definitivamente el documento y sus conceptos. ¿Continuar?", "This will permanently delete the document and its line items. Continue?")) }, confirmButton = { TextButton(onClick = { pendingDelete = null; scope.launch { runCatching { repository.deleteDocument(id, isOffer) }.onFailure { error = it.message ?: "No se pudo eliminar el documento" } } }) { Text(L("Eliminar", "Delete")) } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(L("Cancelar", "Cancel")) } })
     }
     if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text(L("Salir de Facturas Rápidas", "Exit Facturas Rápidas")) }, text = { Text(L("¿Deseas cerrar la aplicación?", "Do you want to close the app?")) }, confirmButton = { TextButton(onClick = { confirmExit = false; (context as? ComponentActivity)?.finish() }) { Text("Salir") } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(L("Seguir trabajando", "Keep working")) } })
 
@@ -851,7 +851,7 @@ private fun FacturasRapidasApp(db: AppDatabase, themeMode: String, language: Str
             onDismissRequest = { error = null },
             title = { Text(L("No se pudo completar", "Could not complete")) },
             text = { Text(it) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text(L(L("Aceptar", "OK"), "OK")) } }
+            confirmButton = { TextButton(onClick = { error = null }) { Text(L("Aceptar", "OK")) } }
         )
     }
     }
@@ -865,7 +865,7 @@ private fun DashboardScreen(modifier: Modifier = Modifier, onImportC3: () -> Uni
     ) {
         item {
             Column(Modifier.padding(top = 8.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Facturación, sin complicaciones", style = MaterialTheme.typography.headlineSmall)
+                Text(L("Facturación, sin complicaciones", "Invoicing, made simple"), style = MaterialTheme.typography.headlineSmall)
                 Text("Todo lo que necesitas para tu trabajo diario.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -1336,9 +1336,9 @@ private fun DocumentList(
                                 Text("Total: ${document.total}", style = MaterialTheme.typography.titleSmall)
                                 Row {
                                     TextButton(onClick = { onOpen(document.id) }) { Text("Detalles") }
-                                    TextButton(onClick = { onEdit(document.id) }) { Text("Editar") }
+                                    TextButton(onClick = { onEdit(document.id) }) { Text(L("Editar", "Edit")) }
                                     TextButton(onClick = { onDuplicate(document.id) }) { Text("Duplicar") }
-                                    TextButton(onClick = { onDelete(document.id to isOffer) }) { Text("Eliminar") }
+                                    TextButton(onClick = { onDelete(document.id to isOffer) }) { Text(L("Eliminar", "Delete")) }
                                 }
                             }
                         }
@@ -1524,7 +1524,7 @@ private fun DocumentEditor(
                             c3Id = initialC3?.id ?: initialHeader?.c3Id ?: initialOffer?.c3Id,
                             number = if (isOffer) offerNumber.trim() else invoiceNumber.trim()
                         ))
-                    }, modifier = Modifier.weight(1f)) { Text("Guardar") }
+                    }, modifier = Modifier.weight(1f)) { Text(L("Guardar", "Save")) }
                 }
             }
         }
@@ -2094,12 +2094,12 @@ private fun DocumentDetailDialog(
                 if (canConvert || canEdit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (canConvert) TextButton(onClick = onConvert, modifier = Modifier.weight(1f)) { Text("Convertir", maxLines = 1) }
-                        if (canEdit) TextButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Editar", maxLines = 1) }
+                        if (canEdit) TextButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text(L("Editar", "Edit"), maxLines = 1) }
                     }
                 }
                 if (canEdit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onDelete) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = onDelete) { Text(L("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
@@ -2113,20 +2113,20 @@ private fun ClientCatalogScreen(modifier: Modifier, clients: List<ClientEntity>,
     var creating by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Text("Clientes", style = MaterialTheme.typography.titleLarge); Text("${clients.size} registrados") }
-            Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text("Nuevo") }
+            Column { Text(L("Clientes", "Customers"), style = MaterialTheme.typography.titleLarge); Text("${clients.size} registrados") }
+            Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text(L("Nuevo", "New")) }
         }
-        if (clients.isEmpty()) Text("Aún no hay clientes. Añade el primero para agilizar la facturación.")
+        if (clients.isEmpty()) Text(L("Aún no hay clientes. Añade el primero para agilizar la facturación.", "There are no customers yet. Add one to speed up invoicing.")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(clients, key = { it.id }) { client ->
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(14.dp)) {
                         Text(client.name, style = MaterialTheme.typography.titleMedium)
-                        if (client.taxCode.isNotBlank()) Text("Identificación: ${client.taxCode}")
+                        if (client.taxCode.isNotBlank()) Text(L("Identificación: ${client.taxCode}", "Tax ID: ${client.taxCode}"))
                         if (client.address.isNotBlank()) Text(client.address)
                         Row {
-                            TextButton(onClick = { editing = client; creating = true }) { Text("Editar") }
-                            TextButton(onClick = { onDelete(client) }) { Text("Eliminar") }
+                            TextButton(onClick = { editing = client; creating = true }) { Text(L("Editar", "Edit")) }
+                            TextButton(onClick = { onDelete(client) }) { Text(L("Eliminar", "Delete")) }
                         }
                     }
                 }
@@ -2174,7 +2174,7 @@ private fun ClientEditorDialog(initial: ClientEntity?, onDismiss: () -> Unit, on
                 paymentMethod = paymentMethod.trim(), operation = operation.trim(),
                 contract = contract.trim(), category = category.trim()
             ))
-        }) { Text("Guardar") } },
+        }) { Text(L("Guardar", "Save")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(L("Cancelar", "Cancel")) } })
 }
 
@@ -2184,20 +2184,20 @@ private fun ProductCatalogScreen(modifier: Modifier, products: List<ProductEntit
     var creating by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Text("Productos", style = MaterialTheme.typography.titleLarge); Text("${products.size} registrados") }
-            Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text("Nuevo") }
+            Column { Text(L("Productos", "Products"), style = MaterialTheme.typography.titleLarge); Text("${products.size} registrados") }
+            Button(onClick = { editing = null; creating = true }) { Icon(Icons.Default.Add, null); Text(L("Nuevo", "New")) }
         }
-        if (products.isEmpty()) Text("Aún no hay productos. Añade los artículos y sus precios habituales.")
+        if (products.isEmpty()) Text(L("Aún no hay productos. Añade los artículos y sus precios habituales.", "There are no products yet. Add items and their usual prices.")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(products, key = { it.id }) { product ->
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(14.dp)) {
                         Text(product.name, style = MaterialTheme.typography.titleMedium)
-                        Text("Código: ${product.code.ifBlank { "—" }} · Unidad: ${product.unit.ifBlank { "—" }}")
+                        Text(L("Código: ${product.code.ifBlank { "—" }} · Unidad: ${product.unit.ifBlank { "—" }}", "Code: ${product.code.ifBlank { "—" }} · Unit: ${product.unit.ifBlank { "—" }}"))
                         Text("Precio: ${product.unitPrice}")
                         Row {
-                            TextButton(onClick = { editing = product; creating = true }) { Text("Editar") }
-                            TextButton(onClick = { onDelete(product) }) { Text("Eliminar") }
+                            TextButton(onClick = { editing = product; creating = true }) { Text(L("Editar", "Edit")) }
+                            TextButton(onClick = { onDelete(product) }) { Text(L("Eliminar", "Delete")) }
                         }
                     }
                 }
@@ -2227,7 +2227,7 @@ private fun ProductEditorDialog(initial: ProductEntity?, onDismiss: () -> Unit, 
             if (name.isBlank()) validation = "La descripción del producto es obligatoria."
             else if (parsed == null || parsed.signum() < 0) validation = "Introduce un precio válido, igual o mayor que cero."
             else onSave(ProductEntity(initial?.id ?: UUID.randomUUID().toString(), code.trim(), name.trim(), unit.trim(), parsed.toPlainString(), "-1"))
-        }) { Text("Guardar") } },
+        }) { Text(L("Guardar", "Save")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(L("Cancelar", "Cancel")) } })
 }
 
@@ -2312,11 +2312,11 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
             .onFailure { imageError = it.message ?: "No se pudo guardar el cuño." }
     }
     Column(modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Perfil de empresa", style = MaterialTheme.typography.titleLarge)
-        Text("Estos datos se utilizarán como encabezado y pie de los documentos PDF.")
+        Text(L("Perfil de empresa", "Company profile"), style = MaterialTheme.typography.titleLarge)
+        Text(L("Estos datos se utilizarán como encabezado y pie de los documentos PDF.", "These details will be used in PDF document headers and footers."))
         imageError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         OutlinedTextField(ministry, { ministry = it }, label = { Text("Organismo (MINCIN)") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(legalName, { legalName = it }, label = { Text("Empresa") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(legalName, { legalName = it }, label = { Text(L("Empresa", "Company")) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(companyCode, { companyCode = it }, label = { Text("Código de empresa") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(unitName, { unitName = it }, label = { Text("UEB / Unidad") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(address, { address = it }, label = { Text("Dirección") }, modifier = Modifier.fillMaxWidth())
@@ -2347,7 +2347,7 @@ private fun CompanyProfileScreen(modifier: Modifier, profile: com.empa.facturasr
             phone = phone.trim(), email = email.trim(), footer = footer.trim(), logoUri = logoUri,
             preparedBy = preparedBy.trim(), preparedByRole = preparedByRole.trim(),
             signatureUri = signatureUri, stampUri = stampUri
-        )) }, modifier = Modifier.fillMaxWidth()) { Text("Guardar perfil") }
+        )) }, modifier = Modifier.fillMaxWidth()) { Text(L("Guardar perfil", "Save profile")) }
     }
 }
 
