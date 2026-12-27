@@ -29,7 +29,7 @@ namespace FacturasRapidas.Windows
         private string _accentMode="cian";
         private string _language="es";
         private string T(string es,string en){return _language=="en"?en:es;}
-        private string NavigationText(string key){switch(key){case "Inicio":return T("Inicio","Home");case T("Facturas","Invoices"):return T(T("Facturas","Invoices"),"Invoices");case T("Ofertas","Offers"):return T(T("Ofertas","Offers"),"Offers");case "Clientes":return T("Clientes","Clients");case "Productos":return T("Productos","Products");case "Empresa":return T("Empresa","Company");case "Configuración":return T("Configuración","Settings");case "Respaldos":return T("Respaldos","Backups");case T("Info","About"):return T(T("Info","About"),"About");default:return key;}}
+        private string NavigationText(string key){switch(key){case "Inicio":return T("Inicio","Home");case "Facturas":return T("Facturas","Invoices");case "Ofertas":return T("Ofertas","Offers");case "Clientes":return T("Clientes","Clients");case "Productos":return T("Productos","Products");case "Empresa":return T("Empresa","Company");case "Configuración":return T("Configuración","Settings");case "Respaldos":return T("Respaldos","Backups");case "Info":return T("Info","About");default:return key;}}
         private readonly System.Collections.Generic.List<Button> _navigationButtons=new System.Collections.Generic.List<Button>();
         public MainForm()
         {
@@ -55,7 +55,7 @@ namespace FacturasRapidas.Windows
             var navScroll=new MaterialScrollPanel{Dock=DockStyle.Fill,BackColor=nav.BackColor};
             var menu=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=false,BackColor=nav.BackColor,Padding=new Padding(0,8,0,0)};
             var navigationToolTip=new ToolTip();
-            foreach(var item in new[]{"Inicio",T("Facturas","Invoices"),T("Ofertas","Offers"),"C3","Clientes","Productos","Empresa","Configuración","Respaldos",T("Info","About")})
+            foreach(var item in new[]{"Inicio","Facturas","Ofertas","C3","Clientes","Productos","Empresa","Configuración","Respaldos","Info"})
             {
                 var b=new MaterialButton{Text=NavigationText(item),Glyph=NavigationGlyph(item),Tag=item,AccessibleName=item,Width=150,Height=40,ButtonHeight=36,CornerRadius=18,Variant=MaterialButtonVariant.Text,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,0,0),Margin=new Padding(0,2,0,2),Cursor=Cursors.Hand};
                 navigationToolTip.SetToolTip(b,NavigationText(item));
@@ -108,7 +108,7 @@ namespace FacturasRapidas.Windows
         {
             _title.Text=NavigationText(page);_subtitle.Text=page=="Inicio"?T("Resumen de actividad y documentos","Activity and documents overview"):T("Administración local · Sin conexión","Local management · Offline");foreach(Control old in _content.Controls.Cast<Control>().ToArray()){_content.Controls.Remove(old);old.Dispose();}
             foreach(var item in _navigationButtons){item.Text=NavigationText(Convert.ToString(item.Tag));var active=String.Equals(Convert.ToString(item.Tag),page,StringComparison.OrdinalIgnoreCase);var material=item as MaterialButton;if(material!=null){material.Variant=active?MaterialButtonVariant.Filled:MaterialButtonVariant.Text;material.CornerRadius=22;material.ButtonHeight=40;material.Height=42;material.OutlineColor=Color.Transparent;}}
-            if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="Configuración")ShowSettings();else if(page==T("Info","About"))ShowAbout();else if(page=="C3")ShowC3();else ShowDocuments(page==T("Ofertas","Offers"));
+            if(page=="Inicio")Dashboard();else if(page=="Clientes")ShowClients();else if(page=="Productos")ShowProducts();else if(page=="Empresa")ShowCompany();else if(page=="Respaldos")ShowBackups();else if(page=="Configuración")ShowSettings();else if(page=="Info")ShowAbout();else if(page=="C3")ShowC3();else ShowDocuments(page=="Ofertas");
         }
         private void Dashboard()
         {
@@ -119,7 +119,7 @@ namespace FacturasRapidas.Windows
             Action resizeCards=delegate{int cardWidth=DesktopLayoutMetrics.DashboardCardWidth(cards.ClientSize.Width);foreach(Control card in cards.Controls)card.Width=cardWidth;cards.Height=DesktopLayoutMetrics.DashboardPanelHeight(cards.ClientSize.Width,cards.Controls.Count);};
             cards.Resize+=delegate{resizeCards();};
             resizeCards();
-            var recent=Grid();var recentData=_db.Query("SELECT number AS Número,issueDate AS Fecha,total AS Total FROM invoices ORDER BY rowid DESC LIMIT 12");foreach(DataRow row in recentData.Rows)row[T("Fecha","Date")]=FormatUiDate(Convert.ToString(row[T("Fecha","Date")]));recent.DataSource=recentData;
+            var recent=Grid();var recentData=_db.Query("SELECT number AS Número,issueDate AS Fecha,total AS Total FROM invoices ORDER BY rowid DESC LIMIT 12");foreach(DataRow row in recentData.Rows)row["Fecha"]=FormatUiDate(Convert.ToString(row["Fecha"]));recent.DataSource=recentData;
             var actions=new FlowLayoutPanel{Dock=DockStyle.Top,Height=72,WrapContents=true,AutoScroll=false,BackColor=Color.Transparent,Padding=new Padding(0,3,0,3)};
             actions.Controls.Add(Button(T("Importar C3 XLSX","Import C3 XLSX"),true,ImportC3Xlsx));
             _content.Controls.Add(recent);_content.Controls.Add(new Label{Dock=DockStyle.Top,Height=32,Text=T("Facturas recientes","Recent invoices"),Font=TypeScale.TitleMedium,ForeColor=_ink});_content.Controls.Add(actions);_content.Controls.Add(cards);
@@ -209,15 +209,15 @@ namespace FacturasRapidas.Windows
             switch(item)
             {
                 case "Inicio":return MaterialIcons.Layers;
-                case T("Facturas","Invoices"):return MaterialIcons.DeployedCode;
-                case T("Ofertas","Offers"):return MaterialIcons.FolderOpen;
+                case "Facturas":return MaterialIcons.DeployedCode;
+                case "Ofertas":return MaterialIcons.FolderOpen;
                 case "C3":return MaterialIcons.Layers;
                 case "Clientes":return MaterialIcons.TravelExplore;
                 case "Productos":return MaterialIcons.Folder;
                 case "Empresa":return MaterialIcons.Info;
                 case "Configuración":return MaterialIcons.Settings;
                 case "Respaldos":return MaterialIcons.Cloud;
-                case T("Info","About"):return MaterialIcons.Info;
+                case "Info":return MaterialIcons.Info;
                 default:return MaterialIcons.Layers;
             }
         }
@@ -775,7 +775,7 @@ namespace FacturasRapidas.Windows
                     };
                     holder.Controls.Add(_fields[i]);holder.Controls.Add(browse);root.Controls.Add(holder,1,i);
                 }
-                else if(labels[i].StartsWith(T("Fecha","Date"),StringComparison.OrdinalIgnoreCase))
+                else if((labels[i].StartsWith("Fecha",StringComparison.OrdinalIgnoreCase)||labels[i].StartsWith("Date",StringComparison.OrdinalIgnoreCase)))
                 {
                     var holder=new Panel{Dock=DockStyle.Fill};var field=_fields[i];
                     var calendar=new MaterialButton{Text="▦",AccessibleName="Elegir fecha",Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=30,Height=30,Dock=DockStyle.Right,Width=38};
@@ -997,7 +997,7 @@ namespace FacturasRapidas.Windows
         {
             var data=_db.Query(sql,Database.P("@id",_id));
             foreach(DataColumn column in data.Columns)
-                if(String.Equals(column.ColumnName,T("Fecha","Date"),StringComparison.OrdinalIgnoreCase)||String.Equals(column.ColumnName,"issueDate",StringComparison.OrdinalIgnoreCase))
+                if(String.Equals(column.ColumnName,"Fecha",StringComparison.OrdinalIgnoreCase)||String.Equals(column.ColumnName,"issueDate",StringComparison.OrdinalIgnoreCase))
                     foreach(DataRow row in data.Rows)row[column]=FormatUiDate(Convert.ToString(row[column]));
             g.DataSource=data;
             if(g.Columns.Contains("id"))g.Columns["id"].Visible=false;
