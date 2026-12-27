@@ -1367,13 +1367,14 @@ private fun localizedContext(context: android.content.Context, language: String)
 @Composable
 private fun DateInputField(value: String, dateFormat: String, label: String, onValueChange: (String) -> Unit) {
     val context = LocalContext.current
+    val language = LocalAppLanguage.current
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(value, onValueChange, label = { Text("$label ($dateFormat)") }, modifier = Modifier.weight(1f), singleLine = true)
         IconButton(onClick = {
             val raw = parseDocumentDate(value, dateFormat)
             val initial = raw?.let { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(it) } ?: Date()
             val cal = Calendar.getInstance().apply { time = initial }
-            android.app.DatePickerDialog(localizedContext(context, LocalAppLanguage.current), { _, year, month, day ->
+            android.app.DatePickerDialog(localizedContext(context, language), { _, year, month, day ->
                 val chosen = Calendar.getInstance().apply { set(year, month, day) }.time
                 onValueChange(SimpleDateFormat(dateFormat, Locale("es")).format(chosen))
             }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
