@@ -343,7 +343,7 @@ namespace FacturasRapidas.Windows
         private void DeleteDocument(string id,bool offer)
         {
             var table=offer?"offers":"invoices";var type=offer?"OFERTA":"FACTURA";var s=_db.Query(offer?"SELECT convertedInvoiceId FROM offers WHERE id=@id":"SELECT NULL AS convertedInvoiceId FROM invoices WHERE id=@id",Database.P("@id",id));if(s.Rows.Count==0)return;
-            if(offer&&s.Rows[0]["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show(T("No se puede eliminar una oferta que ya fue convertida.","An offer that has already been converted cannot be deleted."));return;}if(MessageBox.Show(T("¿Eliminar este documento y sus líneas?","Delete this document and its line items?"),"Confirmar",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+            if(offer&&s.Rows[0]["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show(T("No se puede eliminar una oferta que ya fue convertida.","An offer that has already been converted cannot be deleted."));return;}if(MessageBox.Show(T("¿Eliminar este documento y sus líneas?","Delete this document and its line items?"),T("Confirmar","Confirm"),MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
             _db.Transaction((c,t)=>{using(var q=new SQLiteCommand("DELETE FROM document_lines WHERE documentId=@id AND documentType=@type",c,t)){q.Parameters.AddWithValue("@id",id);q.Parameters.AddWithValue("@type",type);q.ExecuteNonQuery();}using(var q=new SQLiteCommand("DELETE FROM "+table+" WHERE id=@id",c,t)){q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();}return 0;});
         }
         private string NextNumber(bool offer,string issueDate)
@@ -1056,7 +1056,7 @@ namespace FacturasRapidas.Windows
         {
             var number=_db.Query("SELECT number FROM c3_batches WHERE id=@id",Database.P("@id",_id));
             if(number.Rows.Count==0)return;
-            using(var save=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=Convert.ToString(number.Rows[0][0])+".pdf"})
+            using(var save=new SaveFileDialog{Filter=T("Documento PDF (*.pdf)|*.pdf","PDF document (*.pdf)|*.pdf"),FileName=Convert.ToString(number.Rows[0][0])+".pdf"})
                 if(save.ShowDialog(this)==DialogResult.OK)
                     try{new PdfService(_db).ExportC3(_id,save.FileName);Process.Start(save.FileName);}
                     catch(Exception ex){MessageBox.Show(this,ex.Message,T("No se pudo generar el PDF C3","Could not generate C3 PDF"),MessageBoxButtons.OK,MessageBoxIcon.Warning);}
