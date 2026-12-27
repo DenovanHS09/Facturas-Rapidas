@@ -255,7 +255,7 @@ namespace FacturasRapidas.Windows
         {
             var fields=new[]{T("Nombre","Name"),T("NIT / Código","Tax ID / Code"),T("Dirección","Address"),T("Teléfono","Phone"),T("Correo","Email"),T("Número inscripción RCC","RCC registration number"),T("Cuenta bancaria","Bank account"),T("Forma de pago","Payment method"),T("Operación","Operation"),T("Contrato","Contract"),T("Categoría","Category")};var keys=new[]{"name","taxCode","address","phone","email","registrationNumber","bankAccount","paymentMethod","operation","contract","category"};
             var old=id==null?null:_db.Query("SELECT * FROM clients WHERE id=@id",Database.P("@id",id)).Rows[0];var vals=keys.Select(k=>old==null?(k=="paymentMethod"?"TRANSFERENCIA":k=="operation"?"MAYORISTA":""):Convert.ToString(old[k])).ToArray();
-            using(var d=new TextRecordDialog(T("Datos del cliente","Customer details"),fields,vals)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;if(String.IsNullOrWhiteSpace(v[0]))throw new InvalidOperationException(T("El nombre es obligatorio.","Name is required."));
+            using(var d=new TextRecordDialog(T("Datos del cliente","Customer details"),fields,vals,"dd/MM/yyyy",_language)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;if(String.IsNullOrWhiteSpace(v[0]))throw new InvalidOperationException(T("El nombre es obligatorio.","Name is required."));
                 if(id==null){id=Guid.NewGuid().ToString();_db.Execute("INSERT INTO clients(id,name,taxCode,address,phone,email,registrationNumber,bankAccount,paymentMethod,operation,contract,category) VALUES(@id,@v0,@v1,@v2,@v3,@v4,@v5,@v6,@v7,@v8,@v9,@v10)",Database.P("@id",id),Database.P("@v0",v[0]),Database.P("@v1",v[1]),Database.P("@v2",v[2]),Database.P("@v3",v[3]),Database.P("@v4",v[4]),Database.P("@v5",v[5]),Database.P("@v6",v[6]),Database.P("@v7",v[7]),Database.P("@v8",v[8]),Database.P("@v9",v[9]),Database.P("@v10",v[10]));}
                 else _db.Execute("UPDATE clients SET name=@v0,taxCode=@v1,address=@v2,phone=@v3,email=@v4,registrationNumber=@v5,bankAccount=@v6,paymentMethod=@v7,operation=@v8,contract=@v9,category=@v10 WHERE id=@id",Database.P("@id",id),Database.P("@v0",v[0]),Database.P("@v1",v[1]),Database.P("@v2",v[2]),Database.P("@v3",v[3]),Database.P("@v4",v[4]),Database.P("@v5",v[5]),Database.P("@v6",v[6]),Database.P("@v7",v[7]),Database.P("@v8",v[8]),Database.P("@v9",v[9]),Database.P("@v10",v[10]));}
         }
@@ -267,7 +267,7 @@ namespace FacturasRapidas.Windows
         private void EditProduct(string id)
         {
             var labels=new[]{"Código",T("Descripción","Description"),T("Unidad de medida","Unit of measure"),T("Precio","Price"),T("Recargo predeterminado (%)","Default surcharge (%)")};var old=id==null?null:_db.Query("SELECT * FROM products WHERE id=@id",Database.P("@id",id)).Rows[0];var storedSurcharge=old==null?"":Convert.ToString(old["surchargePercent"]);var vals=old==null?new[]{"","","","0",""}:new[]{Convert.ToString(old["code"]),Convert.ToString(old["name"]),Convert.ToString(old["unit"]),Convert.ToString(old["unitPrice"]),storedSurcharge=="-1"||storedSurcharge=="0"?"":storedSurcharge};
-            using(var d=new TextRecordDialog(T("Datos del producto","Product details"),labels,vals)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;var price=BillingRules.Parse(v[3],T("Precio","Price"));if(price<0||String.IsNullOrWhiteSpace(v[1]))throw new InvalidOperationException(T("Descripción y precio válido son obligatorios.","Description and a valid price are required."));var surcharge=String.IsNullOrWhiteSpace(v[4])?"0":BillingRules.Store(BillingRules.Parse(v[4],"Recargo"));if(id==null){id=Guid.NewGuid().ToString();_db.Execute("INSERT INTO products(id,code,name,unit,unitPrice,surchargePercent) VALUES(@id,@c,@n,@u,@p,@s)",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",surcharge));}else _db.Execute("UPDATE products SET code=@c,name=@n,unit=@u,unitPrice=@p,surchargePercent=@s WHERE id=@id",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",surcharge));}
+            using(var d=new TextRecordDialog(T("Datos del producto","Product details"),labels,vals,"dd/MM/yyyy",_language)){if(d.ShowDialog(this)!=DialogResult.OK)return;var v=d.Values;var price=BillingRules.Parse(v[3],T("Precio","Price"));if(price<0||String.IsNullOrWhiteSpace(v[1]))throw new InvalidOperationException(T("Descripción y precio válido son obligatorios.","Description and a valid price are required."));var surcharge=String.IsNullOrWhiteSpace(v[4])?"0":BillingRules.Store(BillingRules.Parse(v[4],"Recargo"));if(id==null){id=Guid.NewGuid().ToString();_db.Execute("INSERT INTO products(id,code,name,unit,unitPrice,surchargePercent) VALUES(@id,@c,@n,@u,@p,@s)",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",surcharge));}else _db.Execute("UPDATE products SET code=@c,name=@n,unit=@u,unitPrice=@p,surchargePercent=@s WHERE id=@id",Database.P("@id",id),Database.P("@c",v[0]),Database.P("@n",v[1]),Database.P("@u",v[2]),Database.P("@p",BillingRules.Store(price)),Database.P("@s",surcharge));}
         }
         private void ShowDocuments(bool offer)
         {
@@ -282,7 +282,7 @@ namespace FacturasRapidas.Windows
             Button monthButton=null;
             monthButton=Button(T("Cambiar mes","Change month"),false,delegate{
                 var chosen=PickMonth(selectedMonth);
-                if(chosen.HasValue){selectedMonth=new DateTime(chosen.Value.Year,chosen.Value.Month,1);monthButtonText(monthButton,selectedMonth);if(reload!=null)reload();}
+                if(chosen.HasValue){selectedMonth=new DateTime(chosen.Value.Year,chosen.Value.Month,1);monthButtonText(monthButton,selectedMonth,_language);if(reload!=null)reload();}
             });
             monthButton.Width=220;
             monthButtonText(monthButton,selectedMonth);
@@ -301,11 +301,12 @@ namespace FacturasRapidas.Windows
             }),Button(T("Duplicar","Duplicate"),false,delegate{var id=Selected(g);if(id!=null){DuplicateDocument(id,offer);reload();}}),Button(T("Eliminar","Delete"),false,delegate{var id=Selected(g);if(id!=null){DeleteDocument(id,offer);reload();}}),Button(T("PDF","PDF"),false,delegate{var id=Selected(g);if(id!=null)ExportPdf(id,offer);}),offer?Button(T("Convertir","Convert"),true,delegate{var id=Selected(g);if(id!=null){ConvertOffer(id);reload();}}):Button(T("Actualizar","Refresh"),false,reload));
             reload();
         }
-        private static void monthButtonText(Control button,DateTime month)
+        private static void monthButtonText(Control button,DateTime month,string language)
         {
-            button.Text="Cambiar mes: "+month.ToString("MMMM yyyy",new CultureInfo("es"));
+            var culture=language=="en"?new CultureInfo("en-US"):new CultureInfo("es");
+            button.Text=(language=="en"?"Change month: ":"Cambiar mes: ")+month.ToString("MMMM yyyy",culture);
         }
-        private static DateTime SetSelectedMonth(string isoDate,DateTime selectedMonth,Control button)
+        private DateTime SetSelectedMonth(string isoDate,DateTime selectedMonth,Control button)
         {
             DateTime parsed;
             if(DateTime.TryParseExact(isoDate,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))
@@ -367,7 +368,7 @@ namespace FacturasRapidas.Windows
             var o=_db.Query("SELECT * FROM offers WHERE id=@id",Database.P("@id",id));if(o.Rows.Count==0)return;var r=o.Rows[0];if(r["convertedInvoiceId"]!=DBNull.Value){MessageBox.Show(T("Esta oferta ya fue convertida.","This offer has already been converted."));return;}
             var invoiceId=Guid.NewGuid().ToString();var suggested=NextNumber(false,DateTime.Today.ToString("yyyy-MM-dd"));string number,invoiceDate;
             var dateFormat=GetSetting("pdf_date_format","dd/MM/yyyy");
-            using(var dialog=new TextRecordDialog(T("Convertir oferta en factura","Convert offer to invoice"),new[]{T("Fecha de factura","Invoice date"),T("Número de factura","Invoice number")},new[]{DateTime.Today.ToString(dateFormat,CultureInfo.InvariantCulture),suggested},dateFormat))
+            using(var dialog=new TextRecordDialog(T("Convertir oferta en factura","Convert offer to invoice"),new[]{T("Fecha de factura","Invoice date"),T("Número de factura","Invoice number")},new[]{DateTime.Today.ToString(dateFormat,CultureInfo.InvariantCulture),suggested},dateFormat,_language))
             {
                 if(dialog.ShowDialog(this)!=DialogResult.OK)return;
                 invoiceDate=ParseConfiguredDate(dialog.Values[0]);
@@ -416,7 +417,7 @@ namespace FacturasRapidas.Windows
         }
         private void OpenC3Detail(string id)
         {
-            using(var dialog=new C3DetailDialog(_db,id,_roundToTwoDecimals))
+            using(var dialog=new C3DetailDialog(_db,id,_roundToTwoDecimals,_language))
                 dialog.ShowDialog(this);
         }
 
@@ -425,7 +426,7 @@ namespace FacturasRapidas.Windows
             var batch=_db.Query("SELECT * FROM c3_batches WHERE id=@id",Database.P("@id",id));
             if(batch.Rows.Count==0)return;
             var clients=_db.Query("SELECT id,name FROM clients ORDER BY name");
-            using(var dialog=new C3Dialog(_db,clients,batch.Rows[0]))
+            using(var dialog=new C3Dialog(_db,clients,batch.Rows[0],_language))
             {
                 if(dialog.ShowDialog(this)!=DialogResult.OK)return;
                 DateTime parsed;
@@ -445,7 +446,7 @@ namespace FacturasRapidas.Windows
 
         private void CreateC3()
         {
-            var clients=_db.Query("SELECT id,name FROM clients ORDER BY name");if(clients.Rows.Count==0){MessageBox.Show(T("Registra primero un cliente.","Register a customer first."));return;}using(var d=new C3Dialog(_db,clients)){if(d.ShowDialog(this)!=DialogResult.OK)return;DateTime dt;if(!DateTime.TryParseExact(d.IssueDate,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out dt)){MessageBox.Show(T("Fecha no válida.","Invalid date."));return;}var nums=_db.Query("SELECT number FROM c3_batches");long max=0;foreach(DataRow r in nums.Rows){long n;if(Int64.TryParse(Convert.ToString(r[0]).Replace("C3-",""),out n)&&n>max)max=n;}_db.Execute("INSERT INTO c3_batches(id,number,clientId,issueDate,name) VALUES(@id,@num,@client,@date,@name)",Database.P("@id",Guid.NewGuid().ToString()),Database.P("@num","C3-"+(max+1).ToString("D6")),Database.P("@client",d.ClientId),Database.P("@date",d.IssueDate),Database.P("@name",d.BatchName));}
+            var clients=_db.Query("SELECT id,name FROM clients ORDER BY name");if(clients.Rows.Count==0){MessageBox.Show(T("Registra primero un cliente.","Register a customer first."));return;}using(var d=new C3Dialog(_db,clients,_language)){if(d.ShowDialog(this)!=DialogResult.OK)return;DateTime dt;if(!DateTime.TryParseExact(d.IssueDate,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out dt)){MessageBox.Show(T("Fecha no válida.","Invalid date."));return;}var nums=_db.Query("SELECT number FROM c3_batches");long max=0;foreach(DataRow r in nums.Rows){long n;if(Int64.TryParse(Convert.ToString(r[0]).Replace("C3-",""),out n)&&n>max)max=n;}_db.Execute("INSERT INTO c3_batches(id,number,clientId,issueDate,name) VALUES(@id,@num,@client,@date,@name)",Database.P("@id",Guid.NewGuid().ToString()),Database.P("@num","C3-"+(max+1).ToString("D6")),Database.P("@client",d.ClientId),Database.P("@date",d.IssueDate),Database.P("@name",d.BatchName));}
         }
         private void ShowCompany()
         {
@@ -750,11 +751,12 @@ namespace FacturasRapidas.Windows
     }
     internal sealed class TextRecordDialog:Form
     {
-        private readonly TextBox[] _fields;private readonly string _dateFormat;
+        private readonly TextBox[] _fields;private readonly string _dateFormat;private readonly string _language;
+        private string T(string es,string en){return _language=="en"?en:es;}
         public string[] Values{get{return _fields.Select(x=>x.Text.Trim()).ToArray();}}
-        public TextRecordDialog(string title,string[] labels,string[] initial,string dateFormat="dd/MM/yyyy")
+        public TextRecordDialog(string title,string[] labels,string[] initial,string dateFormat="dd/MM/yyyy",string language="es")
         {
-            _dateFormat=dateFormat;
+            _language=language;_dateFormat=dateFormat;
             Text=title;StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;ShowInTaskbar=false;Width=600;Height=Math.Min(760,Math.Max(300,150+labels.Length*38));MinimumSize=new Size(380,280);AutoScaleMode=AutoScaleMode.Dpi;Font=new Font(FontManager.SansFamily,9F);
             var scroll=new MaterialScrollPanel{Dock=DockStyle.Fill,Padding=new Padding(0)};
             var root=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Padding=new Padding(16),ColumnCount=2,RowCount=labels.Length+1};root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,145));root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));_fields=new TextBox[labels.Length];
@@ -770,7 +772,7 @@ namespace FacturasRapidas.Windows
                     var browse=new MaterialButton{Text="…",Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=32,Height=32,Dock=DockStyle.Right,Width=38};
                     browse.Click+=delegate
                     {
-                        using(var dialog=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title="Seleccionar imagen"})
+                        using(var dialog=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos|*.*",Title=T("Seleccionar imagen","Select image")})
                             if(dialog.ShowDialog(this)==DialogResult.OK)field.Text=dialog.FileName;
                     };
                     holder.Controls.Add(_fields[i]);holder.Controls.Add(browse);root.Controls.Add(holder,1,i);
@@ -778,15 +780,15 @@ namespace FacturasRapidas.Windows
                 else if((labels[i].StartsWith("Fecha",StringComparison.OrdinalIgnoreCase)||labels[i].StartsWith("Date",StringComparison.OrdinalIgnoreCase)))
                 {
                     var holder=new Panel{Dock=DockStyle.Fill};var field=_fields[i];
-                    var calendar=new MaterialButton{Text="▦",AccessibleName="Elegir fecha",Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=30,Height=30,Dock=DockStyle.Right,Width=38};
+                    var calendar=new MaterialButton{Text="▦",AccessibleName=T("Elegir fecha","Choose date"),Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=30,Height=30,Dock=DockStyle.Right,Width=38};
                     calendar.Click+=delegate{
                         DateTime initialDate;if(!DateTime.TryParseExact(field.Text,_dateFormat,CultureInfo.InvariantCulture,DateTimeStyles.None,out initialDate))initialDate=DateTime.Today;
                         using(var pickerDialog=new Form()){
-                            pickerDialog.Text="Elegir fecha";pickerDialog.StartPosition=FormStartPosition.CenterParent;pickerDialog.FormBorderStyle=FormBorderStyle.FixedDialog;pickerDialog.MinimizeBox=false;pickerDialog.MaximizeBox=false;pickerDialog.ShowInTaskbar=false;pickerDialog.ClientSize=new Size(310,118);
+                            pickerDialog.Text=T("Elegir fecha","Choose date");pickerDialog.StartPosition=FormStartPosition.CenterParent;pickerDialog.FormBorderStyle=FormBorderStyle.FixedDialog;pickerDialog.MinimizeBox=false;pickerDialog.MaximizeBox=false;pickerDialog.ShowInTaskbar=false;pickerDialog.ClientSize=new Size(310,118);
                             var picker=new DateTimePicker{Dock=DockStyle.Top,Format=DateTimePickerFormat.Custom,CustomFormat=_dateFormat,Value=initialDate};
                             var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=46,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8,4,8,4)};
-                            var accept=new MaterialButton{Text="Aceptar",Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
-                            var cancel=new MaterialButton{Text="Cancelar",Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
+                            var accept=new MaterialButton{Text=T("Aceptar","OK"),Variant=MaterialButtonVariant.Filled,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.OK};
+                            var cancel=new MaterialButton{Text=T("Cancelar","Cancel"),Variant=MaterialButtonVariant.Text,Width=92,Height=30,ButtonHeight=30,CornerRadius=8,DialogResult=DialogResult.Cancel};
                             actions.Controls.Add(accept);actions.Controls.Add(cancel);pickerDialog.Controls.Add(picker);pickerDialog.Controls.Add(actions);pickerDialog.AcceptButton=accept;pickerDialog.CancelButton=cancel;
                             if(pickerDialog.ShowDialog(this)==DialogResult.OK)field.Text=picker.Value.ToString(_dateFormat,CultureInfo.InvariantCulture);
                         }
@@ -795,21 +797,22 @@ namespace FacturasRapidas.Windows
                 }
                 else root.Controls.Add(_fields[i],1,i);
             }
-            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new MaterialButton{Text="Guardar",Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.OK,Width=108};var cancelButton=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.Cancel,Width=100};buttons.Controls.Add(ok);buttons.Controls.Add(cancelButton);root.Controls.Add(buttons,0,labels.Length);root.SetColumnSpan(buttons,2);scroll.ContentPanel.Controls.Add(root);Controls.Add(scroll);AcceptButton=ok;CancelButton=cancelButton;
+            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new MaterialButton{Text=T("Guardar","Save"),Glyph=MaterialIcons.Check,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.OK,Width=108};var cancelButton=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.Cancel,Width=100};buttons.Controls.Add(ok);buttons.Controls.Add(cancelButton);root.Controls.Add(buttons,0,labels.Length);root.SetColumnSpan(buttons,2);scroll.ContentPanel.Controls.Add(root);Controls.Add(scroll);AcceptButton=ok;CancelButton=cancelButton;
         }
     }
     internal sealed class C3Dialog:Form
     {
-        private readonly Database _db;
+        private readonly Database _db;private readonly string _language;
+        private string T(string es,string en){return _language=="en"?en:es;}
         private readonly ComboBox _client=new ComboBox();private readonly TextBox _date=new TextBox();private readonly TextBox _name=new TextBox();
         public string ClientId{get{return Convert.ToString(_client.SelectedValue);}}
         public string IssueDate{get{DateTime parsed;return DateTime.TryParseExact(_date.Text.Trim(),GetDateFormat(),CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed)?parsed.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture):String.Empty;}}
         public string BatchName{get{return _name.Text.Trim();}}
-        public C3Dialog(Database db,DataTable clients)
+        public C3Dialog(Database db,DataTable clients,string language="es")
         {
-            _db=db;
-            Text="Nuevo comprobante C3";StartPosition=FormStartPosition.CenterParent;Width=520;Height=300;MinimumSize=new Size(380,250);FormBorderStyle=FormBorderStyle.Sizable;AutoScaleMode=AutoScaleMode.Dpi;MaximizeBox=true;MinimizeBox=false;_client.DataSource=clients;_client.DisplayMember="name";_client.ValueMember="id";_client.Dock=DockStyle.Fill;_date.Text=DateTime.Today.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
-            var grid=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(18),ColumnCount=2,RowCount=4};grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,120));grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));Add(grid,"Cliente",_client,0);
+            _db=db;_language=language;
+            Text=T("Nuevo comprobante C3","New C3 group");StartPosition=FormStartPosition.CenterParent;Width=520;Height=300;MinimumSize=new Size(380,250);FormBorderStyle=FormBorderStyle.Sizable;AutoScaleMode=AutoScaleMode.Dpi;MaximizeBox=true;MinimizeBox=false;_client.DataSource=clients;_client.DisplayMember="name";_client.ValueMember="id";_client.Dock=DockStyle.Fill;_date.Text=DateTime.Today.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
+            var grid=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(18),ColumnCount=2,RowCount=4};grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,120));grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));Add(grid,T("Cliente","Customer"),_client,0);
             var dateHost=new Panel{Dock=DockStyle.Fill};_date.Dock=DockStyle.Fill;
             var calendar=new MaterialButton{Text="▦",AccessibleName="Elegir fecha",Variant=MaterialButtonVariant.Text,Width=38,Height=30,ButtonHeight=28,CornerRadius=8,Dock=DockStyle.Right};
             calendar.Click+=delegate{
@@ -824,13 +827,13 @@ namespace FacturasRapidas.Windows
                     if(pickerDialog.ShowDialog(this)==DialogResult.OK)_date.Text=picker.Value.ToString(GetDateFormat(),CultureInfo.InvariantCulture);
                 }
             };
-            dateHost.Controls.Add(_date);dateHost.Controls.Add(calendar);grid.Controls.Add(new Label{Text="Fecha",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft},0,1);grid.Controls.Add(dateHost,1,1);
-            Add(grid,"Nombre",_name,2);
-            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new MaterialButton{Text="Crear C3",Glyph=MaterialIcons.Add,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.OK,Width=112};var cancelButton=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.Cancel,Width=100};buttons.Controls.Add(ok);buttons.Controls.Add(cancelButton);grid.Controls.Add(buttons,0,3);grid.SetColumnSpan(buttons,2);Controls.Add(grid);AcceptButton=ok;CancelButton=cancelButton;
+            dateHost.Controls.Add(_date);dateHost.Controls.Add(calendar);grid.Controls.Add(new Label{Text=T("Fecha","Date"),Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft},0,1);grid.Controls.Add(dateHost,1,1);
+            Add(grid,T("Nombre","Name"),_name,2);
+            var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft};var ok=new MaterialButton{Text=T("Crear C3","Create C3"),Glyph=MaterialIcons.Add,Variant=MaterialButtonVariant.Filled,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.OK,Width=112};var cancelButton=new MaterialButton{Text="Cancelar",Glyph=MaterialIcons.Close,Variant=MaterialButtonVariant.Text,CornerRadius=8,ButtonHeight=34,Height=34,DialogResult=DialogResult.Cancel,Width=100};buttons.Controls.Add(ok);buttons.Controls.Add(cancelButton);grid.Controls.Add(buttons,0,3);grid.SetColumnSpan(buttons,2);Controls.Add(grid);AcceptButton=ok;CancelButton=cancelButton;
         }
-        public C3Dialog(Database db,DataTable clients,DataRow existing):this(db,clients)
+        public C3Dialog(Database db,DataTable clients,DataRow existing,string language="es"):this(db,clients,language)
         {
-            Text="Editar comprobante C3";
+            Text=T("Editar comprobante C3","Edit C3 group");
             _client.SelectedValue=Convert.ToString(existing["clientId"]);
             DateTime parsed;
             _date.Text=DateTime.TryParseExact(Convert.ToString(existing["issueDate"]),"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed)
@@ -905,33 +908,34 @@ namespace FacturasRapidas.Windows
     {
         private readonly Database _db;
         private readonly string _id;
-        private readonly bool _roundPrices;
+        private readonly bool _roundPrices;private readonly string _language;
+        private string T(string es,string en){return _language=="en"?en:es;}
         private readonly DataGridView _invoices = new MaterialDataGridView();
         private readonly DataGridView _offers = new MaterialDataGridView();
         private readonly Label _summary = new Label();
 
-        public C3DetailDialog(Database db,string id,bool roundPrices)
+        public C3DetailDialog(Database db,string id,bool roundPrices,string language="es")
         {
-            _db=db;_id=id;_roundPrices=roundPrices;
-            Text="Detalle del grupo C3";StartPosition=FormStartPosition.CenterParent;
+            _db=db;_id=id;_roundPrices=roundPrices;_language=language;
+            Text=T("Detalle del grupo C3","C3 group details");StartPosition=FormStartPosition.CenterParent;
             FormBorderStyle=FormBorderStyle.Sizable;MinimizeBox=false;MaximizeBox=true;
             MinimumSize=new Size(420,320);Size=new Size(920,620);
             BackColor=Color.FromArgb(244,247,250);Font=new Font("Segoe UI",9F);
             var header=new Panel{Dock=DockStyle.Top,Height=94,Padding=new Padding(20,14,20,10),BackColor=Color.White};
-            var title=new Label{Dock=DockStyle.Top,Height=34,Font=new Font(FontManager.SansFamily,17F,FontStyle.Bold),ForeColor=Color.FromArgb(31,42,54),Text="Grupo C3"};
+            var title=new Label{Dock=DockStyle.Top,Height=34,Font=new Font(FontManager.SansFamily,17F,FontStyle.Bold),ForeColor=Color.FromArgb(31,42,54),Text=T("Grupo C3","C3 group")};
             _summary.Dock=DockStyle.Fill;_summary.ForeColor=Color.FromArgb(105,120,135);
             header.Controls.Add(_summary);header.Controls.Add(title);
             var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(14,5)};
-            var invoicePage=new TabPage("Facturas");var offerPage=new TabPage("Ofertas");
+            var invoicePage=new TabPage(T("Facturas","Invoices"));var offerPage=new TabPage(T("Ofertas","Offers"));
             StyleGrid(_invoices);StyleGrid(_offers);
             invoicePage.Controls.Add(_invoices);offerPage.Controls.Add(_offers);tabs.TabPages.Add(invoicePage);tabs.TabPages.Add(offerPage);
             var footer=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=84,Padding=new Padding(12,7,12,5),FlowDirection=FlowDirection.LeftToRight,WrapContents=true,AutoScroll=false,BackColor=Color.White};
-            footer.Controls.Add(ActionButton("Añadir factura",true,delegate{AddDocument(false);}));
-            footer.Controls.Add(ActionButton("Añadir oferta",false,delegate{AddDocument(true);}));
-            footer.Controls.Add(ActionButton("Editar documento",false,delegate{EditSelected();}));
-            footer.Controls.Add(ActionButton("Duplicar",false,delegate{DuplicateSelected();}));
-            footer.Controls.Add(ActionButton("Exportar PDF C3",false,ExportBatch));
-            footer.Controls.Add(ActionButton("Cerrar",false,delegate{Close();}));
+            footer.Controls.Add(ActionButton(T("Añadir factura","Add invoice"),true,delegate{AddDocument(false);}));
+            footer.Controls.Add(ActionButton(T("Añadir oferta","Add offer"),false,delegate{AddDocument(true);}));
+            footer.Controls.Add(ActionButton(T("Editar documento","Edit document"),false,delegate{EditSelected();}));
+            footer.Controls.Add(ActionButton(T("Duplicar","Duplicate"),false,delegate{DuplicateSelected();}));
+            footer.Controls.Add(ActionButton(T("Exportar PDF C3","Export C3 PDF"),false,ExportBatch));
+            footer.Controls.Add(ActionButton(T("Cerrar","Close"),false,delegate{Close();}));
             Controls.Add(tabs);Controls.Add(footer);Controls.Add(header);
             _invoices.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex>=0)EditSelected(false);};
             _offers.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex>=0)EditSelected(true);};
@@ -1055,7 +1059,7 @@ namespace FacturasRapidas.Windows
             using(var save=new SaveFileDialog{Filter="Documento PDF (*.pdf)|*.pdf",FileName=Convert.ToString(number.Rows[0][0])+".pdf"})
                 if(save.ShowDialog(this)==DialogResult.OK)
                     try{new PdfService(_db).ExportC3(_id,save.FileName);Process.Start(save.FileName);}
-                    catch(Exception ex){MessageBox.Show(this,ex.Message,"No se pudo generar el PDF C3",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+                    catch(Exception ex){MessageBox.Show(this,ex.Message,T("No se pudo generar el PDF C3","Could not generate C3 PDF"),MessageBoxButtons.OK,MessageBoxIcon.Warning);}
         }
     }
 }
