@@ -28,7 +28,7 @@ jobs:
             runner: ubuntu-latest
     steps:
       - name: Descargar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Inicializar CodeQL
         uses: github/codeql-action/init@v3
         with:
